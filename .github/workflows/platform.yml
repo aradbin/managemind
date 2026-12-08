@@ -66,7 +66,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
       # The same domains as deploy.yml, for store and admin links.
-      PLATFORM_DOMAIN: ${{ vars.PLATFORM_DOMAIN || 'managemind.app' }}
+      PLATFORM_DOMAIN: ${{ vars.PLATFORM_DOMAIN || 'managemind.site' }}
       STORE_DOMAIN: ${{ vars.STORE_DOMAIN || 'managemind.store' }}
       COMMAND: ${{ inputs.command }}
       IN_SLUG: ${{ inputs.slug }}

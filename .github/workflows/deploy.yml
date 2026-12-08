@@ -39,7 +39,7 @@ jobs:
       DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       # Production's domains (phase-1-plan §10); repository variables override them.
-      PLATFORM_DOMAIN: ${{ vars.PLATFORM_DOMAIN || 'managemind.app' }}
+      PLATFORM_DOMAIN: ${{ vars.PLATFORM_DOMAIN || 'managemind.site' }}
       STORE_DOMAIN: ${{ vars.STORE_DOMAIN || 'managemind.store' }}
       # Turnstile (phase-4-plan §3.15): the widget's site key is a repository
       # variable, its secret a repository secret. The admin's build and the
