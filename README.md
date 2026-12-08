@@ -92,7 +92,7 @@ API_URL=http://localhost:8787 STOREFRONT_URL=http://localhost:4321 EXPECT_ENVIRO
 
 - **Without deploying:** `provision.yml` runs step 1 by hand, and can rotate the `mm_app` password.
 - **Secrets and variables:** see the table below. A missing optional one never fails the deploy: it warns and leaves its feature off.
-- **Domains:** the `PLATFORM_DOMAIN` and `STORE_DOMAIN` repository variables (`managemind.site` and `managemind.store`) put the admin on `admin.managemind.site`, webhooks and health checks on `api.managemind.site`, and every store on `<slug>.managemind.store`.
+- **Domains:** the `PLATFORM_DOMAIN` and `STORE_DOMAIN` repository variables (`managemind.app` and `managemind.store`) put the admin on `admin.managemind.app`, webhooks and health checks on `api.managemind.app`, and every store on `<slug>.managemind.store`.
 - **When a deploy goes wrong:** follow [docs/runbooks/rollback.md](docs/runbooks/rollback.md).
 
 | Name | Kind | Needed for | Without it |
@@ -101,7 +101,7 @@ API_URL=http://localhost:8787 STOREFRONT_URL=http://localhost:4321 EXPECT_ENVIRO
 | `DATABASE_URL_MIGRATIONS` | Secret | Migrations, provisioning and the Platform CLI | Nothing deploys |
 | `AUTH_SECRET` | Secret | Staff and shopper sessions; never regenerated, since a new one signs everyone out | The API deploy stops |
 | `RESEND_API_KEY` | Secret | Staff email, and shopper email until Brevo's key exists ([ADR 0014](docs/adr/0014-email-provider.md), [ADR 0022](docs/adr/0022-shopper-email.md)) | The API deploy stops |
-| `BREVO_API_KEY` | Secret | Shopper email from `managemind.store` | Shopper email goes through Resend from `managemind.site` |
+| `BREVO_API_KEY` | Secret | Shopper email from `managemind.store` | Shopper email goes through Resend from `managemind.app` |
 | `CF_STORE_TOKEN` | Secret | Page cache purges and custom domains ([ADR 0018](docs/adr/0018-page-tags-and-purges.md), [ADR 0019](docs/adr/0019-custom-domains.md)) | Store pages aren't cached, and custom domains are off |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Variable, secret | Turnstile on checkout, sign-in and return requests ([ADR 0023](docs/adr/0023-turnstile-hostnames.md)) | Rate limits alone |
 | `CREDENTIALS_KEY` | Secret, **with a copy kept offline** | Stores' SSLCommerz, SMS and email credentials ([ADR 0024](docs/adr/0024-credentials-vault.md)) | Online payment and SMS are off |
