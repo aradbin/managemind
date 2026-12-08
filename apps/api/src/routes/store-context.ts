@@ -30,7 +30,7 @@ const route = createRoute({
   summary: 'Resolve a store hostname to its store',
   request: {
     headers: z.object({
-      'x-forwarded-host': z.string().min(1).max(253).openapi({ example: 'demo-fashion.localhost' }),
+      'x-forwarded-host': z.string().min(1).max(253).openapi({ example: 'demo.localhost' }),
     }),
   },
   responses: {

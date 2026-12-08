@@ -1,5 +1,5 @@
 // The storefront flows on the preview (phase-3-plan §9): a shopper browses
-// the demo stores' home, a category with filters and sorting, a product with
+// the demo store's home, a category with filters and sorting, a product with
 // the variant picker, search in English and in Bangla (a spelling variant), a
 // static page, the language switch with hreflang, and a missing page. Axe on
 // every page, at a phone and a desktop viewport. The demo catalog is seeded
@@ -48,7 +48,7 @@ async function applyFilters(page: Page, label: string) {
 
 test('browsing the English demo store', async ({ page }) => {
   await test.step('the home page', async () => {
-    await openStore(page, 'demo-fashion');
+    await openStore(page, 'demo');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('link[rel=alternate][hreflang=bn]')).toHaveAttribute('href', /\/bn$/);
@@ -162,7 +162,7 @@ test('browsing the English demo store', async ({ page }) => {
 
 test('adding from a card, and recently viewed products', async ({ page }) => {
   await test.step('Add to cart on a card adds it there', async () => {
-    await openStore(page, 'demo-fashion', '/categories/sarees');
+    await openStore(page, 'demo', '/categories/sarees');
     const add = page.getByRole('button', { name: /^Add .+ to cart$/ }).first();
     await add.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await add.click();
@@ -208,7 +208,7 @@ test('adding from a card, and recently viewed products', async ({ page }) => {
 });
 
 test('the cart and checkout', async ({ page }) => {
-  await openStore(page, 'demo-fashion', '/categories/sarees');
+  await openStore(page, 'demo', '/categories/sarees');
   const add = page.getByRole('button', { name: /^Add .+ to cart$/ }).first();
   await add.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await add.click();
@@ -236,11 +236,11 @@ test('the cart and checkout', async ({ page }) => {
 });
 
 // The states the store or the server can put checkout in
-// (design/storefront-redesign: Checkout's scenarios). The demo stores stay
-// open and serve everywhere for the other tests, so the API's answers are
+// (design/storefront-redesign: Checkout's scenarios). The demo store stays
+// open and serves everywhere for the other tests, so the API's answers are
 // stood in for here; the answers themselves are tested in the API's suite.
 test('checkout when the store or the server says no', async ({ page }) => {
-  await openStore(page, 'demo-fashion', '/categories/sarees');
+  await openStore(page, 'demo', '/categories/sarees');
   const add = page.getByRole('button', { name: /^Add .+ to cart$/ }).first();
   await add.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await add.click();
@@ -319,7 +319,7 @@ test('checkout when the store or the server says no', async ({ page }) => {
 });
 
 test('the slim bar pinned on scroll, and search suggestions', async ({ page }) => {
-  await openStore(page, 'demo-fashion', '/categories/sarees');
+  await openStore(page, 'demo', '/categories/sarees');
   const pinned = page.locator('[data-pinned]');
   await expect(pinned).toBeHidden();
   await page.mouse.wheel(0, 1200);
@@ -337,8 +337,8 @@ test('the slim bar pinned on scroll, and search suggestions', async ({ page }) =
   await expectAccessible(page, 'search suggestions');
 });
 
-test('searching the Bangla demo store with another spelling', async ({ page }) => {
-  await openStore(page, 'demo-grocery');
+test('searching the demo store in Bangla with another spelling', async ({ page }) => {
+  await openStore(page, 'demo', '/bn');
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
   // The header's own search (the slim bar pinned on scroll has another).
   const search = page.getByRole('banner').getByRole('search');
@@ -348,16 +348,16 @@ test('searching the Bangla demo store with another spelling', async ({ page }) =
   await expect(page.getByRole('link', { name: 'সিলেটি চা পাতা', exact: true })).toBeVisible();
   await expectAccessible(page, 'Bangla search results');
 
-  await page.goto(`${STOREFRONT}/search?q=${encodeURIComponent('কফি')}`);
+  await page.goto(`${STOREFRONT}/bn/search?q=${encodeURIComponent('কফি')}`);
   await expect(page.getByRole('link', { name: 'ইনস্ট্যান্ট কফি', exact: true })).toBeVisible();
 
   // Banglish: the same product typed in Latin letters, however spelled.
   for (const q of ['sileti cha', 'shileti cha pata']) {
-    await page.goto(`${STOREFRONT}/search?q=${encodeURIComponent(q)}`);
+    await page.goto(`${STOREFRONT}/bn/search?q=${encodeURIComponent(q)}`);
     await expect(page.getByRole('link', { name: 'সিলেটি চা পাতা', exact: true })).toBeVisible();
   }
   // Nothing found: the store's own spelling, offered.
-  await page.goto(`${STOREFRONT}/search?q=${encodeURIComponent('ইনস্টেন্ট কফি')}`);
+  await page.goto(`${STOREFRONT}/bn/search?q=${encodeURIComponent('ইনস্টেন্ট কফি')}`);
   await page.getByRole('link', { name: 'ইনস্ট্যান্ট কফি', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('ইনস্ট্যান্ট কফি');
   // The header suggests a category from Banglish too.

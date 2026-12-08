@@ -13,14 +13,17 @@
 // - Database, as the migration role from DATABASE_URL_MIGRATIONS: the
 //   migrations, then the mm_app login role and its Hyperdrive config. The
 //   password is generated here and stored only in the role and the config.
-// - The two demo stores with their catalog and theme (phase-3-plan §12),
-//   once, and their store hosts in KV. demo-fashion carries the owner's
-//   test tracking IDs and chat links (phase-3-plan §1); edits in the admin
-//   are kept.
+// - The demo store, demo.<STORE_DOMAIN>, once: its catalog and theme
+//   (phase-3-plan §12), back office (phase-8-plan §9) and a month of sample
+//   orders (phase-5b-plan §3.12), as a demo reset makes them, and its store
+//   host in KV. It carries the owner's test tracking IDs and chat links
+//   (phase-3-plan §1); edits in the admin are kept.
 import { runMigrations } from '@managemind/db/migrate';
 import { DEMO_TENANTS, seed } from '@managemind/db/seed';
 import pg from 'pg';
+import { refreshDemoReports, seedDemoBackOffice } from '../demo/back-office';
 import { seedDemoCatalog } from '../demo/catalog';
+import { seedDemoOrders } from '../demo/orders';
 import { mask, notice, parseArgs, requireEnv, setOutput } from '../lib/actions';
 import { APP_ROLE, newPassword, setAppRole } from '../lib/app-role';
 import { Cloudflare, type LifecycleRule } from '../lib/cloudflare';
@@ -45,9 +48,9 @@ const LIFECYCLE: LifecycleRule[] = [
   { id: 'backups-weekly-35d', prefix: 'backups/weekly/', deleteAfterDays: 35 },
   { id: 'abort-incomplete-uploads-1d', prefix: '', abortUploadsAfterDays: 1 },
 ];
-/** The owner's test IDs and chat links (Oct 17), shown on demo-fashion after consent. */
+/** The owner's test IDs and chat links (Oct 17), shown on the demo store after consent. */
 const DEMO_STOREFRONT = {
-  'demo-fashion': {
+  demo: {
     indexing: false,
     tracking: { metaPixelId: '1648539040045157', ga4Id: 'G-HWPVYZDVYL' },
     chat: { whatsapp: '01748419892', messenger: 'aradbinpage', show: 'all' },
@@ -83,6 +86,22 @@ try {
   if (plans.length) notice(`Plans added: ${plans.join(', ')}`);
   const seeded = await seed(ownerUrl);
   const filled = await seedDemoCatalog(owner, DEMO_STOREFRONT);
+  // A catalog just added gets the rest of the sample data, as a demo reset
+  // gives it: the back office first, so the orders' lines take its costs.
+  for (const slug of filled) {
+    const tenant = DEMO_TENANTS.find((t) => t.slug === slug);
+    if (!tenant) continue;
+    const backOffice = await seedDemoBackOffice(owner, tenant.id);
+    const orders = await seedDemoOrders(owner, tenant.id);
+    if (backOffice) await refreshDemoReports(owner, tenant.id);
+    // Sample orders notify no one: their events are marked sent, as a reset does.
+    await owner.query(
+      `select app.outbox_mark_dispatched(array(
+         select id from store.outbox where tenant_id = $1 and dispatched_at is null))`,
+      [tenant.id],
+    );
+    notice(`Demo store ${slug}: back office ${backOffice ? 'added' : 'skipped'}, ${orders} orders`);
+  }
   const storeDomain = process.env.STORE_DOMAIN;
   if (storeDomain && (seeded.length || filled.length)) {
     const targets = {

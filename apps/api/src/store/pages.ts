@@ -35,7 +35,7 @@ import type { AppEnv } from '../env';
 import { createLimiter } from '../rate-limit/index';
 
 const Host = z.object({
-  'x-forwarded-host': z.string().min(1).max(253).openapi({ example: 'demo-fashion.localhost' }),
+  'x-forwarded-host': z.string().min(1).max(253).openapi({ example: 'demo.localhost' }),
 });
 const LocaleQuery = z.object({ locale: z.enum(['bn', 'en']).optional() });
 const Slug = z.object({ slug: z.string().min(1).max(400) });

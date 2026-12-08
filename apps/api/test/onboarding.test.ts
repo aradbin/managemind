@@ -49,7 +49,7 @@ describe('onboarding through the platform screen', () => {
       host: `${slug}.stores.example.test`,
     });
     expect(await check('admin')).toEqual({ available: false, reason: 'slug_reserved', host: null });
-    expect(await check('demo-fashion')).toMatchObject({ available: false, reason: 'slug_taken' });
+    expect(await check('second-store')).toMatchObject({ available: false, reason: 'slug_taken' });
     expect(await check('a')).toEqual({ available: false, reason: 'invalid', host: null });
   });
 
@@ -103,7 +103,7 @@ describe('onboarding through the platform screen', () => {
       (await support.call('PATCH', `/api/platform/plans/${first.id}`, { offered: false })).status,
     ).toBe(403);
     const { rows } = await owner.query<{ id: string }>(
-      `select id from platform.tenants where slug = 'demo-fashion'`,
+      `select id from platform.tenants where slug = 'demo'`,
     );
     const id = rows[0]?.id;
     expect(

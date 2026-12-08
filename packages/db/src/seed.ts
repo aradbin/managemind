@@ -1,29 +1,38 @@
-// Seeds two demo stores for local development, previews and tests. Idempotent:
-// a tenant that already exists is left alone. Runs as the migration role, but
-// writes store rows through the same tenant transaction the app uses.
+// Seeds the demo store for production, local development, previews and
+// tests. Idempotent: a tenant that already exists is left alone. Runs as the
+// migration role, but writes store rows through the same tenant transaction
+// the app uses.
 import pg from 'pg';
 
-export const DEMO_TENANTS = [
+export interface SeedTenant {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly defaultLocale: 'bn' | 'en';
+}
+
+/**
+ * The one demo store: `demo.<STORE_DOMAIN>`. `demo` is a reserved slug, so no
+ * client can take it; it is only ever made here.
+ */
+export const DEMO_TENANTS: readonly SeedTenant[] = [
   {
-    id: '0199d000-0000-7000-8000-00000000f001',
-    slug: 'demo-fashion',
-    name: 'Demo Fashion',
+    id: '0199d000-0000-7000-8000-00000000f003',
+    slug: 'demo',
+    name: 'Demo',
     defaultLocale: 'en',
   },
-  {
-    id: '0199d000-0000-7000-8000-00000000f002',
-    slug: 'demo-grocery',
-    name: 'ডেমো গ্রোসারি',
-    defaultLocale: 'bn',
-  },
-] as const;
+];
 
-export async function seed(connectionString: string): Promise<string[]> {
+export async function seed(
+  connectionString: string,
+  tenants: readonly SeedTenant[] = DEMO_TENANTS,
+): Promise<string[]> {
   const client = new pg.Client({ connectionString });
   await client.connect();
   const created: string[] = [];
   try {
-    for (const t of DEMO_TENANTS) {
+    for (const t of tenants) {
       await client.query('begin');
       const inserted = await client.query(
         `insert into platform.tenants (id, slug, name, default_locale, kind)
@@ -68,5 +77,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   }
   const created = await seed(url);
-  console.log(created.length ? `Seeded: ${created.join(', ')}` : 'Demo tenants already present.');
+  console.log(
+    created.length ? `Seeded: ${created.join(', ')}` : 'The demo store is already present.',
+  );
 }

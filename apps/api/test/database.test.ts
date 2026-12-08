@@ -56,25 +56,21 @@ describe('GET /v1/store/context', () => {
     call('/v1/store/context', host ? { headers: { 'x-forwarded-host': host } } : {});
 
   it('resolves {slug}.<STORE_DOMAIN> to the store', async () => {
-    const res = await lookup('Demo-Fashion.stores.example.test:443');
+    const res = await lookup('Demo.stores.example.test:443');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       id: TENANT_A,
-      slug: 'demo-fashion',
-      name: 'Demo Fashion',
+      slug: 'demo',
+      name: 'Demo',
       defaultLocale: 'en',
       status: 'active',
-      primaryHost: 'demo-fashion.stores.example.test',
+      primaryHost: 'demo.stores.example.test',
     });
     expect(res.headers.get('cache-control')).toBe('public, max-age=60');
   });
 
   it('returns store_not_found for unknown stores and foreign domains', async () => {
-    for (const host of [
-      'nope.stores.example.test',
-      'demo-fashion.evil.test',
-      'stores.example.test',
-    ]) {
+    for (const host of ['nope.stores.example.test', 'demo.evil.test', 'stores.example.test']) {
       const res = await lookup(host);
       expect(res.status, host).toBe(404);
       expect(await res.json()).toMatchObject({ code: 'store_not_found' });
@@ -88,16 +84,16 @@ describe('GET /v1/store/context', () => {
       [TENANT_B],
     );
     try {
-      const suspended = await lookup('demo-grocery.stores.example.test');
+      const suspended = await lookup('second-store.stores.example.test');
       expect(suspended.status).toBe(200);
-      expect(await suspended.json()).toMatchObject({ slug: 'demo-grocery', status: 'suspended' });
+      expect(await suspended.json()).toMatchObject({ slug: 'second-store', status: 'suspended' });
       await owner.query(
         `update platform.tenants set status = 'closed', status_reason = null, closed_at = now(),
            purge_after = now() where id = $1`,
         [TENANT_B],
       );
       // A closed store answers on its subdomain, for the 410 page (phase-5b-plan §3.1).
-      const closed = await lookup('demo-grocery.stores.example.test');
+      const closed = await lookup('second-store.stores.example.test');
       expect(closed.status).toBe(200);
       expect(await closed.json()).toMatchObject({ status: 'closed' });
     } finally {

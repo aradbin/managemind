@@ -1,5 +1,5 @@
-// The Phase 0 E2E smoke (phase-0-plan §10): both demo stores resolve with
-// their locale, the admin opens at the root of its host, and the API reaches
+// The Phase 0 E2E smoke (phase-0-plan §10): the demo store resolves in both
+// its languages, the admin opens at the root of its host, and the API reaches
 // the database.
 import { expect, test } from '@playwright/test';
 import { API, ENVIRONMENT, STOREFRONT } from './urls';
@@ -16,20 +16,20 @@ test('the API reaches the database', async ({ request }) => {
   expect(await res.json()).toMatchObject({ status: 'ok' });
 });
 
-test('demo-fashion is served in English', async ({ page }) => {
-  const res = await page.goto(`${STOREFRONT}/?store=demo-fashion`);
+test('the demo store is served in English', async ({ page }) => {
+  const res = await page.goto(`${STOREFRONT}/?store=demo`);
   expect(res?.status()).toBe(200);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page).toHaveTitle('Demo Fashion');
+  await expect(page).toHaveTitle('Demo');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole('note').first()).toContainText('Demo Fashion');
+  await expect(page.getByRole('note').first()).toContainText('Demo');
 });
 
-test('demo-grocery is served in Bangla', async ({ page }) => {
-  const res = await page.goto(`${STOREFRONT}/?store=demo-grocery`);
+test('the demo store is served in Bangla under /bn', async ({ page }) => {
+  const res = await page.goto(`${STOREFRONT}/bn?store=demo`);
   expect(res?.status()).toBe(200);
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
-  await expect(page).toHaveTitle('ডেমো গ্রোসারি');
+  await expect(page).toHaveTitle('Demo');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 });
 
@@ -85,18 +85,18 @@ test('an admin address opens when the service worker has lost its copy of the sh
 // Phase 4 (phase-4-plan §10): the shop API answers through the store's own
 // /api, never cached, and an anonymous read makes no cart.
 test('the cart and checkout answer on a demo store', async ({ request }) => {
-  const cart = await request.get(`${STOREFRONT}/api/cart?store=demo-grocery`);
+  const cart = await request.get(`${STOREFRONT}/api/cart?store=demo`);
   expect(cart.status()).toBe(200);
   expect(cart.headers()['cache-control']).toBe('no-store');
   expect(await cart.json()).toMatchObject({ itemCount: 0, lines: [] });
   expect(cart.headers()['set-cookie'] ?? '').not.toContain('mm_cart');
-  const checkout = await request.get(`${STOREFRONT}/api/checkout?store=demo-grocery`);
+  const checkout = await request.get(`${STOREFRONT}/api/checkout?store=demo`);
   expect(checkout.status()).toBe(200);
   expect(Object.keys(await checkout.json())).toContain('turnstileSiteKey');
 });
 
 test('a write from another site is refused', async ({ request }) => {
-  const res = await request.post(`${STOREFRONT}/api/cart/lines?store=demo-grocery`, {
+  const res = await request.post(`${STOREFRONT}/api/cart/lines?store=demo`, {
     headers: { origin: 'https://evil.example' },
     data: { variantId: '00000000-0000-4000-8000-000000000000', quantity: 1 },
   });
