@@ -63,7 +63,7 @@ These are the owner's rules, adjusted for this template, which is an Astro port 
   | Login | 19 KB | 19 KB | |
 
   The bridge and our extracted modules (phone code, Area field, events, consent) add an estimated 8–15 KB, depending on the page. For comparison, the old theme loads about 10–15 KB per page, and 32 KB for all its pages together. The old budget was 50 KB per page (phase-3-plan §8); D1 sets the new one.
-- **CSS per page:** 41–47 KB gzipped (`app.css` plus page CSS). Today our pages inline their CSS (Q8).
+- **CSS per page:** 41–47 KB gzipped (`app.css` plus page CSS). Today our pages inline their CSS; the template's is served as one cached file instead (D8).
 - **Fonts:** Poppins, from Google Fonts. It has no Bangla letters.
 
 ## 2. Pages
@@ -329,7 +329,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
    - the copy includes `legacy/`, `components/` and `layouts/`, but not `pages/`, `data/`, `mock/` or `public/media/`;
    - `legacy/` is excluded from Biome, so formatting never rewrites it.
 3. **Build setup:**
-   - Tailwind and Alpine in the storefront's Astro config;
+   - Tailwind and Alpine in the storefront's Astro config, and `inlineStylesheets: 'auto'` (D8);
    - the template's browser libraries in the workspace catalog;
    - the axios wrapper and its alias (D2), with unit tests for every part of axios the template uses;
    - the bridge's skeleton;
@@ -451,11 +451,12 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - **Contrast (C2):** the three failing pairs are fixed by changing two colour variables (`neutral-400` and `red-500`) to the smallest shade that passes, without touching the markup. They are listed as approved departures. axe's contrast rule stays on.
   - **Fonts:** self-hosted Poppins for Latin and Hind Siliguri for Bangla, matched per character by the font stack, weights 300–700. The font setting is `poppins` (preset) or `system`.
 
+- **D8. The CSS is one cached file** (owner, Dec 9; Q8). `inlineStylesheets` goes from `'always'` to `'auto'`: the template's `app.css` (41–47 KB gzipped) becomes a file under `/_astro/`, cached permanently, and only tiny page-specific CSS stays inline. A shopper downloads it once instead of with every page, and pages in the edge cache and in prerendering are about 41 KB lighter. The cost is one more request before the first page paints, about one round trip on a cold visit. If Lighthouse on the preview shows it pushing a page past 2.5 s LCP, the owner is asked before switching back. phase-3-plan §8's "CSS goes into each page" is updated by the ADR.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q7 are answered above as D1–D7.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q8 are answered above as D1–D8.
 
-8. **CSS:** inlined in every page, as today, or one cached file? It is 41–47 KB gzipped. *Recommendation: one cached file.*
 9. **View transitions** add motion the template doesn't have, against "not improving". *Recommendation: leave them out.*
 10. **Speculation Rules** prerender pages on hover. Most are page-cache hits, but some cost Worker requests and API queries on the free plan. *Recommendation: yes, at `moderate`, on cacheable pages only.*
 11. **The visual check's fixture:** FleetCart's demo products and images loaded into a local database and R2, used locally only. Its screenshots in the report would show FleetCart's demo images. *Recommendation: yes; delete the fixture's images afterwards.*
