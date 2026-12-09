@@ -1,0 +1,430 @@
+# Theme replacement plan: the FleetCart template replaces the `classic` theme
+
+- Status: **Step 0 (inventory). Waiting for the owner's OK. Questions in §12 are open, to be discussed.** Nothing is built yet.
+- Date: 2026-12-09
+- Branch: `storefront/fleetcart`. Small commits in the order of §10. No PR until the owner asks.
+- Replaces ADR 0035 (the storefront redesign) once approved; a new ADR records the switch (§11).
+
+## Inputs
+
+| Input | Value | Note |
+| --- | --- | --- |
+| `TEMPLATE_PATH` | `design/storefront-astro/` | Kept untouched as the reference until the visual check is done |
+| `THEME_NAME` | `classic` | Stored themes' `name` needs no change |
+| `PRESET_NAME` | `general` | The only preset. `fashion` and `grocery` go |
+| `EXISTING_STORES` | `reset` | There are no production stores. The only store is the seeded demo store (`demo`, preset `general`), which gets the new preset. So no compatibility work is needed for saved themes, and the schema may change shape freely (Q6) |
+
+## The job
+
+The template is the specification **and** the source code. The storefront must look and feel exactly like it, pixel for pixel where the content is the same. This is a replacement, not a redesign: the current theme (`apps/storefront/src/themes/classic/`) and its three presets are removed, the template's code goes in, and that code is wired to our API and theme settings. Nothing of the old design (markup, CSS, class names, spacing, icons, animations) remains.
+
+For features, neither side wins by default. Our good features are kept, drawn with the template's own components. The template's good features are added, with the backend they need, after the owner approves each one (§7, Q4).
+
+## Rules
+
+These are the owner's rules, adjusted for this template, which is an Astro port of FleetCart that runs on Alpine.js.
+
+1. **Copy first, then wire.** The first theme commit puts the template's files into `themes/classic/` unchanged: the same markup, the same CSS byte for byte, the same assets, class names and Alpine components. Every later commit is wiring, so `git diff <that commit>` shows exactly what changed in the template's code. `TEMPLATE_PATH` stays untouched.
+2. **The only changes allowed to the template's code:**
+   - a. Replace hardcoded content (text, prices, product data, images, links) with API data, `ctx.t()` keys, `ctx.d` number and date formatting, the store's URL helpers (`lib/links.ts`) and media helpers (`srcset`, `fileFor` in `lib/page.ts`).
+   - b. Replace literal colours, the font family and corner radii with CSS variables fed by the theme tokens. The preset's token values are the template's exact values.
+   - c. Split pages into Astro components, theme sections and the page templates the theme contract needs.
+   - d. Add `data-*` hooks and scripts so our features work. This includes **the bridge** (§5): a script that answers the template's own data requests from our API, so the template's Alpine components run unchanged.
+   - e. Repeat a pattern the template already has (a list item, a card, a state) for more data.
+
+   Anything else (accessibility, pages that work without JavaScript, performance budgets) is **stopped and asked**, with what and why. §12 holds the ones already known.
+3. **Nothing visual from the old theme**: no CSS, markup, icons or class names. Behaviour logic is the exception (rule 6).
+4. **The template's runtime stays**: Alpine.js and its components, unchanged. No React or other framework is added. The JavaScript budget is an open question (Q1).
+5. **Tailwind stays** with the template's exact config, at build time only. Every font and asset is self-hosted: no Google Fonts and no CDNs.
+6. **Business behaviour must not regress.** Before the old theme is deleted, its theme-independent logic moves to `apps/storefront/src/lib/client/` as DOM-free modules with tests (§8). The new theme's scripts and the bridge bind those modules to the template's markup. "Behaviour" means the rules: prices, stock, validation, the phone code, Turnstile, payments, the Meta and attribution events, consent. It doesn't mean the old UX patterns. Where the template has its own way of doing something (numbered pages, the side cart drawer, sending products with options to the product page), the template's way is used, and our old pattern goes.
+7. **When the template lacks a page, state or component** our features need, it is built only from the template's own components, tokens and patterns. It goes on the list **"Designed by the agent, not in the template"** (§3) for the owner's review. Never from the old design.
+
+## 1. The template, measured
+
+- **Pages:** home; shop and search, category, brand and tag listings; product; cart; checkout; order complete; login, register, password reset; account (dashboard, orders, order view, downloads, wishlist, notifications, reviews, addresses, profile); blog (posts, post, category, tag); brands; categories; compare; contact; CMS pages; 404.
+- **Source:** about 400 files of code and markup:
+  - 69 Alpine and TypeScript modules in `src/legacy/js`;
+  - 18 CSS files;
+  - 57 Lucide icons and the line-awesome icon font;
+  - 22 language files.
+
+  On top of that come 1,287 demo images (70 MB), never copied, and the demo data and fake backend (`src/data`, `src/mock`), also never copied.
+- **How it gets data:** pages render from JSON at build time. In the browser, the legacy code calls FleetCart's Laravel routes through axios, and `src/mock` answers them with an axios adapter. `src/mock/request.ts` fills in the parts Laravel would render from the session (cart count, signed-in parts, the order complete page).
+- **JavaScript per page**, gzipped. These are measured from the template's build with the fake backend removed, on Dec 9:
+
+  | Page | Today | Without axios | Note |
+  | --- | --- | --- | --- |
+  | Home | 62 KB | about 40 KB | Alpine 20 KB, embla 9 KB, the app's own code |
+  | Listing | 71 KB | about 49 KB | + noUiSlider 10 KB |
+  | Product | 85 KB | about 63 KB | + glightbox 16 KB, drift-zoom 4 KB |
+  | Cart | 60 KB | about 38 KB | |
+  | Checkout | 63 KB | about 41 KB | |
+  | Account | 60 KB | about 38 KB | |
+  | Login | 19 KB | 19 KB | |
+
+  The bridge and our extracted modules (phone code, Area field, events, consent) add an estimated 8–15 KB, depending on the page. Our budget is 50 KB per page (phase-3-plan §8).
+- **CSS per page:** 41–47 KB gzipped (`app.css` plus page CSS). Today our pages inline their CSS (Q8).
+- **Fonts:** Poppins, from Google Fonts. It has no Bangla letters.
+
+## 2. Pages
+
+### 2.1 The template's pages → our page templates
+
+`[...path].astro` renders one of twelve templates by route kind, plus `layouts/StoreMessage.astro` for store status pages.
+
+| Template page | Becomes | Our URL |
+| --- | --- | --- |
+| Home | `Home` | `/` |
+| Shop, search (`/products?query=`) | `Listing` (search) | `/search?q=` |
+| Category listing | `Listing` (category) | `/categories/{slug}` |
+| none (same markup) | `Listing` (collection) | `/collections/{slug}` |
+| Brand listing | `Listing` (brand): **new route kind** (Q5) | `/brands/{slug}` |
+| Tag listing | `Listing` (search for the tag) | `/search?q={tag}` |
+| Product | `Product` | `/products/{slug}` |
+| Cart | `Cart` | `/cart` |
+| Checkout | `Checkout` | `/checkout` |
+| Order complete | `Thanks` | `/orders/thanks` |
+| Account dashboard, orders, order view, addresses, profile | `Account`, one URL per tab (Q5) | `/account`, `/account/orders`, … |
+| Account wishlist | `Account` (Q4) | `/account/wishlist` |
+| Login, register | `Account`, signed out | `/account` |
+| Password reset | none: we sign in with a code (Q4) | none |
+| Account downloads, notifications, reviews | none, unless approved (Q4) | none |
+| Categories index | **new** `Categories` template (Q5) | `/categories` |
+| Brands index | **new** `Brands` template (Q4, Q5) | `/brands` |
+| Compare | **new** `Compare` template (Q4, Q5) | `/compare` |
+| Contact | **new** `Contact` template (Q4, Q5) | `/contact` |
+| CMS page | `StaticPage` | `/pages/{slug}` |
+| Blog pages | none, unless approved (Q4) | none |
+| 404 | `NotFound` | any |
+| none | `StoreMessage` (maintenance, closed, not found, busy): designed by the agent from the template's 404 | any |
+
+### 2.2 Our pages and states the template doesn't have
+
+These all go on the "Designed by the agent" list (§3).
+
+| Ours | Built from the template's |
+| --- | --- |
+| `Track`: find an order, status line, parcels, cancel, returns with photos | Account order view, `OrdersTable`, `Panel`, form fields |
+| `Confirm`: the SMS link to confirm or cancel a COD order | Order view, buttons |
+| `MetaCheckout`: no UI, it fills the cart and goes to checkout | none |
+| Checkout's phone-code dialog with resend countdown | Its modal and drawer patterns, form fields |
+| Checkout's searchable Area field | Its header search dropdown and form fields |
+| Checkout states: price changed, too many orders, COD refused, holiday mode, empty cart, no way to pay | `Badge`, `Panel`, its alert styles |
+| Thank-you details: what to pay and when, Pay now, Copy order number | Order complete page's panels |
+| Sign-in by code (email or phone, then the code) | The login page, its auth layout |
+| Account: saved addresses with the Area field, Make default, Delete with Undo; Order again | Account addresses page, order view, toast |
+| Delivery, COD and return-window box (product page and cart) | The product page's features list |
+| Order on WhatsApp, Buy now | Its buttons |
+| Floating WhatsApp and Messenger chat buttons | Its scroll-to-top button |
+| Consent banner with Accept and Decline | Its cookie bar |
+| Announcement bar and holiday notice | Its top nav |
+| In stock and On sale filters | Its filter sidebar blocks |
+| "Did you mean" on empty search | Its empty-results block |
+| Loading and error states not in the template | Its skeletons, loader, toasts |
+
+## 3. "Designed by the agent, not in the template"
+
+This list starts as §2.2. It grows during the build, and the owner reviews it at the end. Each item says which template components it was made from.
+
+## 4. Home sections
+
+The template's home, top to bottom (`pages/index.astro`, `data/home.json`). Each block gets a section type, so the preset reproduces the home page exactly.
+
+| Template block | Its settings | Section type |
+| --- | --- | --- |
+| Slider | Slides (image, two caption lines, link, text side left or right), speed, autoplay, autoplay speed, dots, arrows | **New** `slider`. The old `hero` has different fields |
+| Slider banners | 2 banners (image, link, new tab) beside the slider | Part of `slider` |
+| Features | 5 items (line-awesome icon, title, subtitle) | **New** `features`. The old `trust_badges` has a fixed icon list |
+| Featured categories | Title, subtitle, 6 categories with a logo; a product tab per category | **New** `featured_categories` |
+| Three-column full-width banners | Background image, 3 banners | **New** `banners` (style `full_width_3`) |
+| Product tabs one | 4 tabs, each a product list | **New** `product_tabs` |
+| Top brands | 12 brands (logo, link) | **New** `top_brands` (Q4) |
+| Flash sale | Title, a countdown campaign, 3 vertical product lists beside it | **New** `flash_sale` (Q4) |
+| Two-column banners | 2 banners | `banners` (style `columns_2`) |
+| Product grid | 4 tabs over a grid | **New** `product_grid_tabs`, or the old `product_grid` reshaped (Q6) |
+| Three-column banners | 3 banners | `banners` (style `columns_3`) |
+| Product tabs two | Title, 4 tabs, vertical lists on the right | `product_tabs` (style `right`) |
+| One-column banner | 1 banner | `banners` (style `columns_1`) |
+| Blog | Title, latest posts | **New** `blog` (Q4) |
+
+A tab's products come from newest, a collection, a category, or (new) recently viewed from the browser's storage.
+
+**Our section types with no template design:** `hero`, `category_grid`, `collection_carousel`, `product_grid`, `image_with_text`, `rich_text`, `trust_badges`, `help_strip`, `recently_viewed`. There are two ways to handle them (Q6):
+
+- **Keep them,** each with a renderer designed by the agent from the template's components (rule 7).
+- **Remove them.** No production store uses them, and the template's types cover most of their uses.
+
+## 5. The bridge
+
+In the template, `src/mock/index.ts` sets `axios.defaults.adapter`. The bridge replaces it in the same place. It turns each of the template's requests into a call to our `/api/*` (the storefront's existing proxy to `/v1/store/*`), using the modules of §8, and turns the answer back into FleetCart's shape. The legacy code keeps calling its own routes.
+
+| Template request | Our endpoint |
+| --- | --- |
+| `GET /cart/items` | `GET /cart` |
+| `POST /cart/items` | `POST /cart/lines` |
+| `PUT /cart/items/{id}` | `PATCH /cart/lines/{variantId}` |
+| `DELETE /cart/items/{id}` | `DELETE /cart/lines/{variantId}` |
+| `DELETE /cart/clear` | one `DELETE` per line |
+| `POST /cart/coupon`, `DELETE /cart/coupon` | `PUT /cart/code`, `DELETE /cart/code` |
+| `POST /cart/shipping-method` | `PUT /cart/area`: the delivery charge follows the area |
+| `POST /cart/taxes` | answered locally: we show no tax lines |
+| `GET /products` (listing, with filters, sort, page, price range) | the search, category, collection or brand page endpoint, as JSON |
+| `GET /suggestions` | categories from the layout, matched in the browser as today. Products in suggestions need a new endpoint (Q4) |
+| `POST /checkout` | `POST /checkout/orders`, after the phone code and Turnstile steps |
+| `GET /countries/{c}/states` | the geography file the Area field uses |
+| `storefront/featured-categories`, `tab-products`, `product-grid`, `vertical-products` | the listing endpoints, or the home page data sent with the HTML |
+| `storefront/flash-sale-products` | none, unless the flash sale is approved (Q4) |
+| `compare`, `account/wishlist`, `account/reviews`, `account/notifications`, `subscribers` | none, unless approved (Q4). Their UI stays hidden until then |
+| `DELETE /storefront/cookie-bar` | the consent cookie |
+
+`request.ts`'s job (session-dependent parts after load) is done by the bridge's `session.ts`: cart count, signed-in parts, and the account, order and thanks pages' data.
+
+axios is aliased at build time to a small `fetch` wrapper with the same interface (Q2), which saves about 22 KB per page without editing the template's files.
+
+## 6. Tokens
+
+The template's CSS uses one theme colour (`--theme-primary`), Tailwind's neutral scale (688 uses), white, red (78 uses), and a few amber, green and blue. Its font is `--base-font-family`, and its corners are Tailwind's radii plus `--radius-default: 8px`.
+
+| Ours | Template value | How |
+| --- | --- | --- |
+| `colors.primary` | `#0068e1` (`site.themeColor`) | Feeds `--theme-primary`; the template already mixes its hover shade from it |
+| `colors.onPrimary` | white | Text on primary buttons and badges |
+| `colors.background` | white | The page |
+| `colors.surface` | `neutral-50` / `neutral-100` (63 uses as panel backgrounds) | Q7: a token, or fixed |
+| `colors.text` | `neutral-900` (headings), `neutral-700` (body), `neutral-600`, `neutral-500`, `neutral-400` (muted) | Q7: `text` feeds headings and body, with the muted shades mixed from it by `color-mix()`, or all fixed |
+| `colors.accent` | `amber-500` (rating stars, a few badges) | Q7 |
+| `colors.sale` | `red-500` (sale and danger badges, errors) | Q7 |
+| `font` | Poppins | A new font value. Poppins has no Bangla, so Bangla pages pair it with the self-hosted Hind Siliguri |
+| `radius` | Tailwind's radii, with `rounded-default` 8 px, `rounded-xl` 12 px and `rounded-2xl` 16 px used most | A new radius value that keeps the template's sizes. `none`, `small` and `large` scale them (Q7) |
+| `card.imageRatio`, `showCompareAt`, `showBrand` | Square images, compare-at shown, no brand | They keep working on the template's card |
+| Fixed | Tailwind's neutral scale beyond what Q7 maps, green and blue | Listed as fixed in the ADR |
+
+**Two problems with the template's own values:**
+
+- **Tailwind 4 colours are defined in oklch, and our tokens are `#rrggbb`.** The preset's hex value for a Tailwind colour (red-500 is `#fb2c36`) can differ slightly from the template's rendering on wide-gamut screens. Where a token equals the preset's value, the template's own variable can be used unchanged.
+- **Several of the template's colours fail our contrast check (WCAG AA, 4.5:1):**
+  - white on `red-500`: 3.81;
+  - `red-500` on `red-50` (its danger badge): 3.48;
+  - `neutral-400` text on white (60 uses): 2.58.
+
+  As it stands, the preset would fail the admin's check, and Lighthouse's accessibility score of 95 is at risk (Q7).
+
+## 7. Features of both
+
+### 7.1 Ours, which the template doesn't have
+
+All are kept, built from the template's components (§2.2, §3):
+
+- Bangla and English with the language prefix, the numerals setting, taka formatting and the language switch.
+- SEO: canonical URLs, `hreflang`, Open Graph, JSON-LD, sitemaps, `noindex` rules.
+- Page cache with cache tags. Pages carry no personal data; the bridge fills in session parts.
+- Theme drafts, `/__preview`, and the admin's live preview.
+- The Bangladesh checkout: mobile number first, the Area field, delivery charge by zone, the phone code, Turnstile, COD with its limit, SSLCommerz, advance payment, holiday mode, the checkout states, the idempotency key, saving incomplete orders for recovery.
+- Tracking, cancel and returns; the SMS confirm link; the Meta checkout URL; the SSLCommerz return.
+- The thank-you page's payment details.
+- Order on WhatsApp, Buy now, the chat buttons.
+- Consent, the Meta pixel and GA4, purchase events matched with the server's, and click attribution.
+- The delivery, COD and returns box; recently viewed (as a home tab, like the template's demo).
+- The announcement and holiday notice.
+- Saved addresses with the Area field; Order again.
+- "Did you mean" and Banglish search (core features: they show in the template's own blocks).
+- In stock and On sale filters.
+- Optional shopper accounts: with accounts off, the template's account links are hidden.
+- Responsive images.
+
+**Our UX patterns that go**, because the template has its own (rule 6):
+
+- Load more, replaced by numbered pages.
+- Quick add, replaced by "Choose options" going to the product page.
+- The desktop mini-cart, replaced by the side cart drawer.
+- The phone filters sheet and chips, replaced by the template's filter sidebar.
+- The slim pinned header, replaced by the template's header.
+- The tab bar, replaced by its bottom navigation.
+
+### 7.2 The template's, which we don't have
+
+Each needs the owner's approval (Q4). "Backend" says what has to be added.
+
+| # | Feature | Backend |
+| --- | --- | --- |
+| T1 | Products in header search suggestions, and the category picker beside the field | A cached suggestions endpoint; a category filter on search |
+| T2 | Wishlist (cards, product page, account page, header count) | A table, three account endpoints |
+| T3 | Compare (cards, product page, page, bottom-nav item) | None: the list in the browser, products from the product endpoint |
+| T4 | Ratings and reviews (stars, Reviews tab, account page) | Tables, moderation, an admin screen |
+| T5 | Brands index, brand listing, Top Brands | Brands exist (the built-in brand attribute); a list endpoint, a route; logos (none today) |
+| T6 | Mega menu (icons, image panels) and the primary menu | The category tree exists; menu settings in the theme |
+| T7 | Flash sale with countdown | A promotion marked as flash sale, with its products |
+| T8 | Newsletter popup and footer form | A subscribers table, consent, unsubscribe |
+| T9 | Blog | Posts, categories, an admin editor |
+| T10 | Product custom options (text, date, … priced per choice) | Options on cart lines and orders |
+| T11 | Contact page with a form | Send to the store's email, with Turnstile |
+| T12 | Categories index | None |
+| T13 | Currency switcher | We sell in taka only |
+| T14 | Password sign-in, register, reset, social login | Better Auth supports it; we chose codes (ADR 0020, 0022) |
+| T15 | Account notifications and downloads | In-app notices; digital products |
+| T16 | Product page sidebar: up-sells and a banner | Up-sell links per product; a banner setting |
+| T17 | Cross-sells on the cart page | Cross-sell links per product |
+| T18 | Grid or list view, items per page | A page-size parameter |
+| T19 | Price slider | The result's price range (we have it) |
+| T20 | Photo zoom and lightbox | None |
+| T21 | Share links | None |
+| T22 | Most searched keywords | A search log |
+| T23 | Side cart drawer, bottom navigation, side menu, scroll to top | None |
+
+### 7.3 Both have, done differently
+
+| Feature | Template | Ours | Plan |
+| --- | --- | --- | --- |
+| Listing | Alpine draws the products from `GET /products` | Server-rendered | Template's; how the first page renders is Q3 |
+| Product options | FleetCart variations (text, colour, image) | Options and variants by ID; colour dots by name | Template's pickers on our data |
+| Cart | Coupon, shipping method, taxes | Promo code, delivery by area | Template's page; shipping method becomes the delivery note |
+| Checkout | Country, state, city, zip, shipping method, gateways, create account | Phone, name, Area, address line, email per setting, COD or online, phone code | Template's layout and fields' look; our fields and rules |
+| Order complete | Summary and thanks | Payment box, next steps | Template's page with our details in its panels |
+| Sign in | Email and password | Code by email or SMS | Template's auth layout with our two steps |
+| Account | Separate pages with a side menu | One page with tabs | Template's: a URL per page (Q5) |
+| Features vs trust badges | Free icon, title, subtitle | Fixed icons | Template's `features` |
+| Footer | About, contact, social links, menus, payment icons, newsletter | Contact, categories, pages, business details, legal pages, ways to pay, language | Template's footer; business details and legal pages are required (phase-3-plan §3.11) and go in its columns |
+| Cookie bar | OK only | Accept and Decline | Template's bar with our two buttons |
+
+## 8. Client logic to extract first (rule 6)
+
+From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-free modules with tests. The old theme keeps passing its tests after this commit.
+
+| Module | Logic, from |
+| --- | --- |
+| `api.ts` | Calls to `/api/*`, errors, retry, the idempotency key (`shop.ts`, `api-routes.test.ts`) |
+| `cart.ts` | Lines, quantities, the code, the area; plural and money text (`cart.ts`, `cart-view.ts`, `card.ts`) |
+| `checkout.ts` | Fields and rules, the phone code's state, price-changed and blocked states, the draft for recovery (`checkout.ts`) |
+| `area.ts` | Searching the geography file by sound and spelling (`area-field.ts`) |
+| `turnstile.ts` | Loading and token (`turnstile.ts`) |
+| `order.ts`, `returns.ts`, `confirm.ts` | Tracking, cancel, returns, the SMS link (`order.ts`, `returns.ts`, `confirm.ts`) |
+| `account.ts` | Sign-in by code, addresses, Order again (`account.ts`) |
+| `recent.ts` | Recently viewed storage (`recent.ts`) |
+| `events.ts`, `attribution.ts`, `consent.ts` | Pixel and GA4 events, attribution, the consent choice (`events.ts`, `attribution.ts`, `consent.ts`) |
+| `meta.ts` | The Meta checkout URL's cart (`meta-cart.ts`, `meta-checkout.ts`) |
+| `listing.ts` | Turning filters into the query and back (`listing.ts`, `shop.ts`) |
+
+`header.ts`, `product.ts`, `quick-add.ts` and the DOM parts of the files above are not moved: their UI is replaced by the template's.
+
+## 9. Deletions
+
+- `apps/storefront/src/themes/classic/`: all of it (13 components, 9 sections, 12 templates, 24 scripts, `theme.css`), in the same commit that adds the template (§10, 1.2).
+- `packages/shared/src/storefront/presets.ts`: the `fashion` and `grocery` presets. `THEME_PRESETS = ['general']`.
+- The removed presets in:
+  - the admin's new-store form and Theme screen, and their bn and en strings;
+  - `apps/api/src/platform/routes.ts`;
+  - `scripts/platform/commands.ts`, its test and its README example;
+  - the demo catalog type;
+  - core and API tests.
+- Section types and colour tokens the owner decides to drop (Q6, Q7), with their admin editors (`apps/admin/src/components/theme/section-editor.tsx`).
+- Messages in `apps/storefront/src/i18n.ts` that only the old theme used. Every new key is added in **both** Bangla and English, in real Bangla.
+- ADR 0035 is marked superseded. `design/storefront-redesign/` is removed or kept as history (Q12).
+- `design/storefront-astro/` is kept until the visual check is done (Q12).
+- **Check:** `grep` for the old preset names, the old theme's component names and the class names only it used: zero hits outside migrations and ADRs.
+
+## 10. Steps
+
+### Step 1: the replacement
+
+1. **Extract** the client logic (§8). The old theme still passes its tests.
+2. **Copy** the template unchanged into `apps/storefront/src/themes/classic/`, deleting the old folder in the same commit:
+   - the copy includes `legacy/`, `components/` and `layouts/`, but not `pages/`, `data/`, `mock/` or `public/media/`;
+   - `legacy/` is excluded from Biome, so formatting never rewrites it.
+3. **Build setup:**
+   - Tailwind and Alpine in the storefront's Astro config;
+   - the template's browser libraries in the workspace catalog;
+   - the axios alias (Q2);
+   - the bridge's skeleton.
+4. **Wire the layout:** head (SEO, fonts, tokens as CSS variables, the preview listener), top nav, header and search, menus, side menu, side cart, bottom navigation, footer, consent, chat buttons, scroll to top. Every template takes the same props as today (`[...path].astro`), so `[...path].astro` and `lib/` change only where new routes need it (Q5).
+5. **Wire the pages** in this order:
+   - home and its sections;
+   - listing and product;
+   - cart, checkout and thanks;
+   - track, confirm and Meta checkout;
+   - account and sign-in;
+   - static pages, 404 and store messages;
+   - then whatever Q4 approves.
+6. **Settings:** every setting the admin edits must visibly work on the new theme:
+   - colours with the contrast check;
+   - font and radius;
+   - logo and favicon;
+   - card settings;
+   - the announcement;
+   - every section type: add, remove, reorder, edit;
+   - `pages.product.showRelated` and `specifications`;
+   - draft, `/__preview` and publish.
+
+   The admin's live preview matches the storefront.
+7. **Preset:** `presetTheme('general')` reproduces the template's home page. `defaultTheme()` returns it. The preset mechanism stays for future presets. The admin's preset picker, onboarding's `preset=`, the CLI and the demo seed accept only `general`.
+8. **Demo store:** a migration in `packages/db/migrations` replaces the demo store's `theme` and `themeDraft` with the new preset, keeping its logo and favicon. It is tested against a theme saved with each old preset.
+9. **Clean up** (§9), Bangla for every new message, and the grep check.
+
+### Step 2: faster page changes, with no framework
+
+- **Speculation Rules:** prerender same-store links at `moderate` eagerness, for cacheable pages only: home, products, categories, collections, brands, static pages. Never for `/api/*`, cart, checkout, account, track, confirm, `/__preview` or `/orders/*`. Q10 covers the cost.
+- **While a page is prerendering** (`document.prerendering`): no analytics, pixel, attribution or consent side effects. They fire on `prerenderingchange`.
+- **View transitions:** Q9.
+- **Browsers without support** work exactly as before. No `<ClientRouter />`.
+
+## 11. Checks and documents
+
+- **CI checks:**
+  - `pnpm check`;
+  - `pnpm build`;
+  - `pnpm --filter @managemind/sdk generate` with no diff;
+  - `scripts/bundle-size.mjs`.
+- **JavaScript budget per page**, measured as `e2e/tests/helpers.ts` does, against the number Q1 settles.
+- **E2E:** the full suite against local Workers (README: "Run the smoke test against local Workers"):
+  - the selectors are updated to the new markup;
+  - no flow is deleted and no assertion weakened, so every flow that passes today passes after;
+  - a flow that tests a pattern the template replaces (Load more, quick add, the slim bar, the mini-cart) is rewritten as the template's equivalent, and the report lists each one.
+- **Lighthouse:** the same pages and limits (LCP 2.5 s, CLS 0.1, TBT 200 ms, accessibility 95).
+- **Visual check:**
+  - the demo store is loaded with the template's sample content as a local fixture: the same products, texts and images (Q11);
+  - the original template and the wired theme are screenshotted at 1440 px and 390 px for every page the template has;
+  - the screenshots go side by side, with a pixel diff, in `docs/phases/theme-replacement-report.md`;
+  - a difference not caused by content is a bug. Taka instead of dollars, and features hidden until Q4 approves them, count as content and are listed.
+- **Bangla:** screenshots of home, product and checkout in bn at 390 px.
+- **Documents:**
+  - a new ADR, "The storefront theme is replaced with the FleetCart template", superseding ADR 0035. It records the rules, the token and section mapping, the migration and the "Designed by the agent" list;
+  - README and phase docs are updated only where they name the removed presets.
+- **Delivery:** at the end, three lists:
+  - "Designed by the agent, not in the template";
+  - data the design shows that the API doesn't provide;
+  - every departure from the template's code with its reason (there should be none beyond rule 2).
+
+## 12. Open questions
+
+To be discussed with the owner. Each has a recommendation, not a decision.
+
+1. **JavaScript budget.** After dropping axios and adding our modules, pages come to about 50–65 KB, and the product page to about 75 KB (§1). The budget is 50 KB. Options: raise it (to about 80 KB), or load the product page's glightbox and drift-zoom on first tap, which is a change to the template's code. *Recommendation: raise it to 80 KB.*
+2. **The axios alias.** Point `axios` at a small `fetch` wrapper at build time, without editing the template's files? *Recommendation: yes; it saves about 22 KB per page.*
+3. **The listing's first page, and pages without JavaScript.** The template's listing is drawn by Alpine after load: no products without JavaScript, a later largest paint, and crawlers must run scripts. Options:
+   - render the first page on the server in the template's own card markup, which Alpine then takes over;
+   - send its data with the HTML only;
+   - leave it as the template does.
+
+   *Recommendation: the first option.*
+4. **The template's features** (§7.2). Which to build now, later or never? *Recommendation:*
+   - now: T1, T2, T3, T5, T6, T11, T12, T18–T21, T23;
+   - later: T4, T7, T8, T16 up-sells, T17, T22;
+   - never: T10, T13, T14, T15;
+   - T9 (blog) later or never.
+5. **Routes beyond the twelve templates:** brand listing, categories and brands indexes, compare, contact, account pages with their own URLs. Add the route kinds and templates? *Recommendation: yes for those Q4 approves.*
+6. **Section types.** With no production stores, the schema can be reshaped. Options:
+   - keep our nine section types, with agent-designed renderers, and add the template's;
+   - replace them with the template's set.
+
+   *Recommendation: the template's set, with recently viewed as a tab source.*
+7. **Tokens:**
+   - which of the template's colours become tokens (surface, text and its muted shades, accent, sale), and which are fixed;
+   - how `radius` scales the template's corners;
+   - what to do where the template's own colours fail the contrast check (white on red, red on light red, light grey text): keep them exactly and relax the check for the preset, or darken them by a shade, which is a change to the template.
+
+   *Recommendation: map them as in §6, and ask the owner on each failing colour.*
+8. **CSS:** inlined in every page, as today, or one cached file? It is 41–47 KB gzipped. *Recommendation: one cached file.*
+9. **View transitions** add motion the template doesn't have, against "not improving". *Recommendation: leave them out.*
+10. **Speculation Rules** prerender pages on hover. Most are page-cache hits, but some cost Worker requests and API queries on the free plan. *Recommendation: yes, at `moderate`, on cacheable pages only.*
+11. **The visual check's fixture:** FleetCart's demo products and images loaded into a local database and R2, used locally only. Its screenshots in the report would show FleetCart's demo images. *Recommendation: yes; delete the fixture's images afterwards.*
+12. **Leftovers:** remove `design/storefront-redesign/` (the old boards), and remove `design/storefront-astro/` after the visual check? *Recommendation: remove both, as git history keeps them.*
+13. **Licence.** FleetCart is a paid CodeCanyon item. Its licences don't, as we read them, cover a platform where many customers build their own shops. Does your licence cover this?
