@@ -39,7 +39,7 @@ export const Job = z
  */
 export function dispatchJobs(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>): void {
   const config = getConfig(env);
-  if (config.ENVIRONMENT !== 'production' || !env.GITHUB_DISPATCH_TOKEN || !env.GITHUB_REPOSITORY) {
+  if (config.ENVIRONMENT !== 'production' || !env.JOBS_DISPATCH_TOKEN || !env.GITHUB_REPOSITORY) {
     return;
   }
   const url = `https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW}/dispatches`;
@@ -47,7 +47,7 @@ export function dispatchJobs(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>)
     fetch(url, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`,
+        authorization: `Bearer ${env.JOBS_DISPATCH_TOKEN}`,
         accept: 'application/vnd.github+json',
         'user-agent': 'managemind-api',
         'x-github-api-version': '2022-11-28',

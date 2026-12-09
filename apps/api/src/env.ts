@@ -113,7 +113,7 @@ export interface Env {
    * Actions write on this repository). Without it the workflow's daily run
    * picks the job up.
    */
-  GITHUB_DISPATCH_TOKEN?: string;
+  JOBS_DISPATCH_TOKEN?: string;
   /** owner/repo, for the dispatch (set by the deploy). */
   GITHUB_REPOSITORY?: string;
 }

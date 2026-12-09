@@ -23,7 +23,7 @@ A yellow warning is a feature that stays off, not a failure:
 | `Web push` | Staff alerts come by email only | The VAPID pair from the same command |
 | `Shopper email` (notice) | Shopper codes come from the platform domain through Resend | `BREVO_API_KEY` |
 | `Invoice payment` (notice) | The pay-online button on our invoices is off | `PLATFORM_SSLCOMMERZ_STORE_ID` and `_PASSWORD` |
-| `Store jobs` (notice) | Exports, purges, resets and report rebuilds start at the daily run, not at once | `GITHUB_DISPATCH_TOKEN` |
+| `Store jobs` (notice) | Exports, purges, resets and report rebuilds start at the daily run, not at once | `JOBS_DISPATCH_TOKEN` |
 
 A red step stops the deploy. Nothing after it ran: production keeps the previous Workers, but migrations up to that point did apply (they must be backward compatible).
 
