@@ -12,7 +12,7 @@
 | `TEMPLATE_PATH` | `design/storefront-astro/` | Kept untouched as the reference until the visual check is done |
 | `THEME_NAME` | `classic` | Stored themes' `name` needs no change |
 | `PRESET_NAME` | `general` | The only preset. `fashion` and `grocery` go |
-| `EXISTING_STORES` | `reset` | There are no production stores. The only store is the seeded demo store (`demo`, preset `general`), which gets the new preset. So no compatibility work is needed for saved themes, and the schema may change shape freely (Q6) |
+| `EXISTING_STORES` | `reset` | There are no production stores. The only store is the seeded demo store (`demo`, preset `general`), which gets the new preset. So no compatibility work is needed for saved themes, and the schema changes shape freely (D6) |
 
 ## The job
 
@@ -141,18 +141,15 @@ The template's home, top to bottom (`pages/index.astro`, `data/home.json`). Each
 | Top brands | 12 brands (logo, link) | **New** `top_brands` (D4: now) |
 | Flash sale | Title, a countdown campaign, 3 vertical product lists beside it | **New** `flash_sale` (D4: later) |
 | Two-column banners | 2 banners | `banners` (style `columns_2`) |
-| Product grid | 4 tabs over a grid | **New** `product_grid_tabs`, or the old `product_grid` reshaped (Q6) |
+| Product grid | 4 tabs over a grid | `product_grid`, reshaped to the template's tabs over a grid (D6) |
 | Three-column banners | 3 banners | `banners` (style `columns_3`) |
 | Product tabs two | Title, 4 tabs, vertical lists on the right | `product_tabs` (style `right`) |
 | One-column banner | 1 banner | `banners` (style `columns_1`) |
 | Blog | Title, latest posts | **New** `blog` (D4: later or never) |
 
-A tab's products come from newest, a collection, a category, or (new) recently viewed from the browser's storage.
+A tab's products come from newest, best selling, on sale, a collection, a category, or recently viewed from the browser's storage (D6).
 
-**Our section types with no template design:** `hero`, `category_grid`, `collection_carousel`, `product_grid`, `image_with_text`, `rich_text`, `trust_badges`, `help_strip`, `recently_viewed`. There are two ways to handle them (Q6):
-
-- **Keep them,** each with a renderer designed by the agent from the template's components (rule 7).
-- **Remove them.** No production store uses them, and the template's types cover most of their uses.
+**The section set is the template's** (D6): `slider`, `features`, `featured_categories`, `banners`, `product_tabs`, `product_grid` and `top_brands`, plus `flash_sale` and `blog` once they are built. Our nine old types are removed: `hero`, `category_grid`, `collection_carousel`, `image_with_text`, `rich_text`, `trust_badges`, `help_strip` and `recently_viewed`, and `product_grid` in its old shape. The theme settings become version 2, with no conversion code: the demo store gets the new preset. `MAX_SECTIONS` goes from 12 to 16. The product page settings (`showRelated`, `specifications`) stay.
 
 ## 5. The bridge
 
@@ -320,7 +317,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - `scripts/platform/commands.ts`, its test and its README example;
   - the demo catalog type;
   - core and API tests.
-- Section types and colour tokens the owner decides to drop (Q6, Q7), with their admin editors (`apps/admin/src/components/theme/section-editor.tsx`).
+- The nine old section types (D6) and their editors in `apps/admin/src/components/theme/section-editor.tsx`, which is rewritten for the template's types; colour tokens Q7 drops.
 - Messages in `apps/storefront/src/i18n.ts` that only the old theme used. Every new key is added in **both** Bangla and English, in real Bangla.
 - ADR 0035 is marked superseded. `design/storefront-redesign/` is removed or kept as history (Q12).
 - `design/storefront-astro/` is kept until the visual check is done (Q12).
@@ -361,7 +358,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
    The admin's live preview matches the storefront.
 7. **Preset:** `presetTheme('general')` reproduces the template's home page. `defaultTheme()` returns it. The preset mechanism stays for future presets. The admin's preset picker, onboarding's `preset=`, the CLI and the demo seed accept only `general`.
-8. **Demo store:** a migration in `packages/db/migrations` replaces the demo store's `theme` and `themeDraft` with the new preset, keeping its logo and favicon. It is tested against a theme saved with each old preset.
+8. **Demo store:** a migration in `packages/db/migrations` replaces every store's `theme` and `themeDraft` with the new preset (version 2), keeping the logo and favicon. Only the demo store exists, so there is no conversion of old sections (D6). It is tested against a theme saved with each old preset.
 9. **Clean up** (§9), Bangla for every new message, and the grep check.
 
 ### Step 2: faster page changes, with no framework
@@ -441,15 +438,22 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
   Not added: `/login`, `/register` and `/password/reset` (sign-up and sign-in are one screen by code; the template's register page and "Create account" link go unused, on the "Designed by the agent" list), tag listings (tags link to `/search?q=`), the blog. `robots.txt` disallows `/compare` and `/account/*`; `/categories`, `/brands` and `/contact` go in the sitemap's `pages` part.
 
+- **D6. The home sections are the template's set** (owner, Dec 9; Q6, option 2 with 2a). The schema becomes version 2 with the template's types only (§4), and the admin's section editor is rewritten for them. Where the old types' uses go:
+  - hero → `slider`, its text as the slide's captions;
+  - image with text → `banners`, with the text in the image, as FleetCart does;
+  - collection carousel → collections as a tab source;
+  - category grid → `featured_categories`;
+  - trust badges → `features`;
+  - help strip → the store's WhatsApp and phone on the contact page and in the footer;
+  - recently viewed → a tab source;
+  - rich text → dropped: the template has no free text block; text goes in store pages.
+
+  Tab sources: newest, best selling, on sale, a collection, a category, recently viewed. `MAX_SECTIONS` is 16.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q5 are answered above as D1–D5.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q6 are answered above as D1–D6.
 
-6. **Section types.** With no production stores, the schema can be reshaped. Options:
-   - keep our nine section types, with agent-designed renderers, and add the template's;
-   - replace them with the template's set.
-
-   *Recommendation: the template's set, with recently viewed as a tab source.*
 7. **Tokens:**
    - which of the template's colours become tokens (surface, text and its muted shades, accent, sale), and which are fixed;
    - how `radius` scales the template's corners;
