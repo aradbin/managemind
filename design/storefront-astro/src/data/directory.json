@@ -1,0 +1,829 @@
+{
+ "brands": [
+  {
+   "slug": "apple",
+   "name": "Apple",
+   "logo": "/media/jZG1juhijMhWSrn8B4jgsX5x4Vb8dOTdZTtGNACo.png"
+  },
+  {
+   "slug": "samsung",
+   "name": "Samsung",
+   "logo": "/media/nshpkDL124reDq8apPXBcpVrnV8ABDzC88R5gg3K.png"
+  },
+  {
+   "slug": "huawei",
+   "name": "Huawei",
+   "logo": "/media/SbgS1CCecSpvvnBeBmG6xP49q2NymXQzJpiHbMAi.png"
+  },
+  {
+   "slug": "oneplus",
+   "name": "OnePlus",
+   "logo": "/media/JwT1Wydv8ADuSHBh7ZtCaWLkuO2Jy9WYZRovQW1W.png"
+  },
+  {
+   "slug": "hp",
+   "name": "HP",
+   "logo": "/media/j2WP3lfi8JTanXQsxrNDclJAb2RHKxBOtlQwlK2g.png"
+  },
+  {
+   "slug": "dell",
+   "name": "Dell",
+   "logo": "/media/8bmlnpJluQBwAAJolyS708652aY6Kj8dEmYQ7woo.png"
+  },
+  {
+   "slug": "acer",
+   "name": "Acer",
+   "logo": "/media/rCfwklCfNTBKz4JGeloPqqI7BTS8PdYibzEkB8mS.png"
+  },
+  {
+   "slug": "asus",
+   "name": "ASUS",
+   "logo": "/media/JnH5uK3QY3mOamQ8NsHCbtqj0xULHsjOTHtHTbeO.png"
+  },
+  {
+   "slug": "microsoft",
+   "name": "Microsoft",
+   "logo": "/media/HSvr36xBFke3Jh6mbDaeAG8jJZ4RH78ousrLr1i2.png"
+  },
+  {
+   "slug": "xiaomi",
+   "name": "Lenovo",
+   "logo": "/media/vW30vojYODrqYBs9x3ToIpBHm1zyrKU7ZhmD9SQG.png"
+  },
+  {
+   "slug": "google",
+   "name": "Reebok",
+   "logo": "/media/RlQnH51zyXArkeBhIT0BCaJiyqAIcdCHCNjnsiZW.png"
+  },
+  {
+   "slug": "msi",
+   "name": "MSI",
+   "logo": "/media/8DfT3LNUhYbei3YrhJ1FscMVKiPPQi43LdCY29Am.png"
+  },
+  {
+   "slug": "lg",
+   "name": "LG",
+   "logo": "/media/P9UF8sprnzBNqEnbAd2j82UA4b0fzk85uIZp4H4s.png"
+  },
+  {
+   "slug": "beats",
+   "name": "Beats",
+   "logo": "/media/3IcUp71JfyiH3wkWU0omhlcs0xqgdWzmY3Z4imMO.png"
+  },
+  {
+   "slug": "adidas",
+   "name": "Adidas",
+   "logo": "/media/H0BnQ6XoB6vBb1YAkRg22mncLS76Yv0zGz4T4M04.png"
+  },
+  {
+   "slug": "nike",
+   "name": "NIKE",
+   "logo": "/media/DbwfoaPYxERzjV8qsFUSpS9UMjskuZ5yauWC3Wtn.png"
+  },
+  {
+   "slug": "levis",
+   "name": "SONY",
+   "logo": "/media/Quysi8IloZADWNe2ZxeK98PN4FgHpoQWBXSnhlQV.png"
+  },
+  {
+   "slug": "nokia",
+   "name": "NOKIA",
+   "logo": "/media/cpX550XTke137wP71XC4bd6vGf68l6emVynXq3HJ.png"
+  },
+  {
+   "slug": "bose",
+   "name": "Bose",
+   "logo": null
+  }
+ ],
+ "categories": [
+  {
+   "slug": "mens-fashion",
+   "name": "Men's Fashion",
+   "logo": "/media/4vy12UtugCqB76AoWvy0cAHlzKb1HZsklmkOQ6hK.jpeg",
+   "items": [
+    {
+     "slug": "clothing",
+     "name": "Clothing",
+     "items": [
+      {
+       "slug": "all-clothing",
+       "name": "All Clothing"
+      },
+      {
+       "slug": "shirts",
+       "name": "Shirts"
+      },
+      {
+       "slug": "sportswear",
+       "name": "Sportswear"
+      },
+      {
+       "slug": "tees-polos",
+       "name": "Belts"
+      },
+      {
+       "slug": "pants",
+       "name": "Pants"
+      },
+      {
+       "slug": "formal-shoes",
+       "name": "Formal Shoes"
+      }
+     ]
+    },
+    {
+     "slug": "shoes",
+     "name": "Shoes",
+     "items": [
+      {
+       "slug": "all-shoes",
+       "name": "All Shoes"
+      },
+      {
+       "slug": "sneakers",
+       "name": "Sneakers"
+      },
+      {
+       "slug": "boots",
+       "name": "Boots"
+      },
+      {
+       "slug": "sandals",
+       "name": "Sandals"
+      },
+      {
+       "slug": "slippers-flip-flops",
+       "name": "Slippers & Flip-flops"
+      },
+      {
+       "slug": "sports-shoes",
+       "name": "Sports Shoes"
+      }
+     ]
+    },
+    {
+     "slug": "outerwear-jackets",
+     "name": "Outerwear & Jackets",
+     "items": [
+      {
+       "slug": "trench",
+       "name": "Trench"
+      },
+      {
+       "slug": "genuine-leather",
+       "name": "Genuine Leather"
+      },
+      {
+       "slug": "down-jackets",
+       "name": "Down Jackets"
+      },
+      {
+       "slug": "wool-blends",
+       "name": "Wool & Blends"
+      },
+      {
+       "slug": "suits-blazer",
+       "name": "Suits & Blazer"
+      }
+     ]
+    },
+    {
+     "slug": "hot-sale",
+     "name": "Hot Sale",
+     "items": [
+      {
+       "slug": "hoodies-sweatshirts",
+       "name": "Glasses"
+      },
+      {
+       "slug": "jackets",
+       "name": "Jackets"
+      },
+      {
+       "slug": "t-shirts",
+       "name": "T-Shirts"
+      },
+      {
+       "slug": "shirts-Qfb3u0OP",
+       "name": "Shirts"
+      },
+      {
+       "slug": "sweaters",
+       "name": "Belts"
+      }
+     ]
+    },
+    {
+     "slug": "bottoms",
+     "name": "Bottoms",
+     "items": [
+      {
+       "slug": "casual-pants",
+       "name": "Casual Pants"
+      },
+      {
+       "slug": "sweatpants",
+       "name": "Sweatpants"
+      },
+      {
+       "slug": "cargo-pants",
+       "name": "Cargo Pants"
+      },
+      {
+       "slug": "jeans",
+       "name": "Jeans"
+      },
+      {
+       "slug": "harem-pants",
+       "name": "Harem Pants"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "consumer-electronics",
+   "name": "Consumer Electronics",
+   "logo": null,
+   "items": [
+    {
+     "slug": "gadgets",
+     "name": "Gadgets",
+     "items": []
+    },
+    {
+     "slug": "computers-office-supplies",
+     "name": "Office Supplies",
+     "items": []
+    },
+    {
+     "slug": "all-computers",
+     "name": "All Computers",
+     "items": []
+    },
+    {
+     "slug": "desktops-monitors",
+     "name": "Desktops & Monitors",
+     "items": []
+    },
+    {
+     "slug": "drives-storage",
+     "name": "Drives & Storage",
+     "items": []
+    },
+    {
+     "slug": "networking",
+     "name": "Networking",
+     "items": []
+    },
+    {
+     "slug": "keyboards-mice",
+     "name": "Keyboards & Mice",
+     "items": []
+    },
+    {
+     "slug": "pc-gaming",
+     "name": "PC Gaming",
+     "items": []
+    },
+    {
+     "slug": "all-computer-accessories",
+     "name": "Computer Accessories",
+     "items": []
+    },
+    {
+     "slug": "printers-ink",
+     "name": "Printers & Ink",
+     "items": []
+    },
+    {
+     "slug": "office-school-supplies",
+     "name": "Office Supplies",
+     "items": []
+    },
+    {
+     "slug": "accessories-supplies",
+     "name": "Supplies",
+     "items": []
+    },
+    {
+     "slug": "camera-photo",
+     "name": "Camera & Photo",
+     "items": []
+    },
+    {
+     "slug": "car-vehicle-electronics",
+     "name": "Car & Vehicle",
+     "items": []
+    },
+    {
+     "slug": "cell-phones-accessories",
+     "name": "Cell Phones",
+     "items": []
+    },
+    {
+     "slug": "computers-accessories",
+     "name": "Computer",
+     "items": []
+    },
+    {
+     "slug": "gps-navigation",
+     "name": "GPS & Navigation",
+     "items": []
+    },
+    {
+     "slug": "headphones",
+     "name": "Headphones",
+     "items": []
+    },
+    {
+     "slug": "home-audio",
+     "name": "Home Audio",
+     "items": []
+    },
+    {
+     "slug": "office-electronics",
+     "name": "Office Electronics",
+     "items": []
+    },
+    {
+     "slug": "portable-audio-video",
+     "name": "Audio & Video",
+     "items": []
+    },
+    {
+     "slug": "security-surveillance",
+     "name": "Security",
+     "items": []
+    },
+    {
+     "slug": "service-plans",
+     "name": "Service Plans",
+     "items": []
+    },
+    {
+     "slug": "televisions",
+     "name": "Televisions",
+     "items": []
+    },
+    {
+     "slug": "video-game-consoles-accessories",
+     "name": "Video Game",
+     "items": []
+    },
+    {
+     "slug": "video-projectors",
+     "name": "Video Projectors",
+     "items": []
+    },
+    {
+     "slug": "wearable-technology",
+     "name": "Wearable Technology",
+     "items": []
+    },
+    {
+     "slug": "ebook-readers-accessories",
+     "name": "eBook Readers",
+     "items": []
+    },
+    {
+     "slug": "drone",
+     "name": "Drones",
+     "items": []
+    }
+   ]
+  },
+  {
+   "slug": "watches",
+   "name": "Watches",
+   "logo": "/media/0Ae4WkaGunLTgTDf24i2ui0hhGB2kZPRVS5k7rn8.jpeg",
+   "items": [
+    {
+     "slug": "mens-watches",
+     "name": "Men's Watches",
+     "items": [
+      {
+       "slug": "quartz-watches",
+       "name": "Analog Watches"
+      },
+      {
+       "slug": "sports-watches",
+       "name": "Sports Watches"
+      },
+      {
+       "slug": "mechanical-watches",
+       "name": "Mechanical Watches"
+      },
+      {
+       "slug": "digital-watches",
+       "name": "Digital Watches"
+      }
+     ]
+    },
+    {
+     "slug": "womens-watches",
+     "name": "Women's Watches",
+     "items": []
+    },
+    {
+     "slug": "childrens-watches",
+     "name": "Children's Watches",
+     "items": []
+    },
+    {
+     "slug": "pocket-fob-watches",
+     "name": "Pocket Watches",
+     "items": []
+    },
+    {
+     "slug": "watch-accessories",
+     "name": "Watch Accessories",
+     "items": []
+    },
+    {
+     "slug": "womens-bracelet-watches",
+     "name": "Women's Bracelets",
+     "items": []
+    }
+   ]
+  },
+  {
+   "slug": "backpacks",
+   "name": "Backpacks",
+   "logo": null,
+   "items": [
+    {
+     "slug": "mens-bags",
+     "name": "Men's Bags",
+     "items": []
+    },
+    {
+     "slug": "womens-bags",
+     "name": "Women's Bags",
+     "items": []
+    },
+    {
+     "slug": "wallets",
+     "name": "Wallets",
+     "items": []
+    },
+    {
+     "slug": "kids-babys-bags",
+     "name": "Kids & Baby's Bags",
+     "items": []
+    },
+    {
+     "slug": "luggage-travel-bags",
+     "name": "Travel Bags",
+     "items": []
+    },
+    {
+     "slug": "functional-bags",
+     "name": "Functional Bags",
+     "items": []
+    },
+    {
+     "slug": "coin-purses-holders",
+     "name": "Coin Purses",
+     "items": []
+    },
+    {
+     "slug": "bag-parts-accessories",
+     "name": "Bag Parts",
+     "items": []
+    }
+   ]
+  },
+  {
+   "slug": "womens-fashion",
+   "name": "Women's Fashion",
+   "logo": null,
+   "items": [
+    {
+     "slug": "all-beauty",
+     "name": "All Beauty",
+     "items": []
+    },
+    {
+     "slug": "make-up",
+     "name": "Make-up",
+     "items": []
+    },
+    {
+     "slug": "luxury-beauty",
+     "name": "Luxury Beauty",
+     "items": []
+    },
+    {
+     "slug": "mens-grooming",
+     "name": "Watches",
+     "items": []
+    },
+    {
+     "slug": "skin-care",
+     "name": "Glasses",
+     "items": []
+    },
+    {
+     "slug": "all-perfumes",
+     "name": "All Perfumes",
+     "items": []
+    },
+    {
+     "slug": "perfumes-for-men",
+     "name": "Rings",
+     "items": []
+    },
+    {
+     "slug": "perfumes-for-women",
+     "name": "Women Perfumes",
+     "items": []
+    },
+    {
+     "slug": "gift-sets",
+     "name": "Gift Sets",
+     "items": []
+    },
+    {
+     "slug": "all-health-personal-care",
+     "name": "All Health",
+     "items": []
+    },
+    {
+     "slug": "personal-care-appliances-9wjMnr3m",
+     "name": "Personal Care",
+     "items": []
+    },
+    {
+     "slug": "hair-care-styling",
+     "name": "Hair Care & Styling",
+     "items": []
+    },
+    {
+     "slug": "bath-body",
+     "name": "Bath & Body",
+     "items": []
+    },
+    {
+     "slug": "dental-care",
+     "name": "Dental Care",
+     "items": []
+    },
+    {
+     "slug": "diet-nutrition",
+     "name": "Diet & Nutrition",
+     "items": []
+    },
+    {
+     "slug": "necklace",
+     "name": "Necklace",
+     "items": []
+    }
+   ]
+  },
+  {
+   "slug": "home-appliances",
+   "name": "Home Appliances",
+   "logo": null,
+   "items": [
+    {
+     "slug": "bedding",
+     "name": "Bedding",
+     "items": []
+    },
+    {
+     "slug": "furniture",
+     "name": "Furniture",
+     "items": []
+    },
+    {
+     "slug": "decor",
+     "name": "Decor",
+     "items": []
+    },
+    {
+     "slug": "curtains",
+     "name": "Curtains",
+     "items": []
+    },
+    {
+     "slug": "kitcher-utensils",
+     "name": "Kitchen Utensils",
+     "items": []
+    },
+    {
+     "slug": "cooking-baking",
+     "name": "Cooking & Baking",
+     "items": []
+    },
+    {
+     "slug": "gas-stove",
+     "name": "Gas & Stove",
+     "items": []
+    },
+    {
+     "slug": "plastics-melamine",
+     "name": "Plastics & Melamine",
+     "items": []
+    },
+    {
+     "slug": "ceramics-dinnerware",
+     "name": "Ceramics & Dinnerware",
+     "items": []
+    },
+    {
+     "slug": "storage-organisation",
+     "name": "Storage & Organisation",
+     "items": []
+    },
+    {
+     "slug": "home-care",
+     "name": "Home Care",
+     "items": []
+    },
+    {
+     "slug": "cleaning-tools",
+     "name": "Cleaning Tools",
+     "items": []
+    },
+    {
+     "slug": "laundry",
+     "name": "Laundry",
+     "items": []
+    },
+    {
+     "slug": "towel",
+     "name": "Towel",
+     "items": []
+    },
+    {
+     "slug": "travel-accessories",
+     "name": "Travel Accessories",
+     "items": []
+    },
+    {
+     "slug": "pest-control",
+     "name": "Pest Control",
+     "items": []
+    }
+   ]
+  },
+  {
+   "slug": "electronics",
+   "name": "Electronics",
+   "logo": null,
+   "items": [
+    {
+     "slug": "laptops",
+     "name": "Laptops",
+     "items": [
+      {
+       "slug": "mackbook",
+       "name": "Mackbook"
+      },
+      {
+       "slug": "gaming",
+       "name": "Gaming"
+      },
+      {
+       "slug": "ultraslim",
+       "name": "Ultraslim"
+      },
+      {
+       "slug": "tablets",
+       "name": "Tablets"
+      },
+      {
+       "slug": "all-laptops",
+       "name": "All Laptops"
+      }
+     ]
+    },
+    {
+     "slug": "mobiles",
+     "name": "Mobiles",
+     "items": [
+      {
+       "slug": "smartphones",
+       "name": "Smartphones"
+      },
+      {
+       "slug": "android",
+       "name": "Android"
+      },
+      {
+       "slug": "iphone",
+       "name": "iPhone"
+      },
+      {
+       "slug": "featured",
+       "name": "Featured"
+      },
+      {
+       "slug": "refurbished",
+       "name": "Refurbished"
+      },
+      {
+       "slug": "brands",
+       "name": "Brands"
+      }
+     ]
+    },
+    {
+     "slug": "hot-brands",
+     "name": "Hot Brands",
+     "items": [
+      {
+       "slug": "oneplus",
+       "name": "OnePlus"
+      },
+      {
+       "slug": "apple",
+       "name": "Apple"
+      },
+      {
+       "slug": "samsung",
+       "name": "Samsung"
+      },
+      {
+       "slug": "huawei",
+       "name": "Huawei"
+      },
+      {
+       "slug": "sony",
+       "name": "Sony"
+      }
+     ]
+    },
+    {
+     "slug": "mobile-accessories",
+     "name": "Mobile Accessories",
+     "items": [
+      {
+       "slug": "cases-covers",
+       "name": "Cases & Covers"
+      },
+      {
+       "slug": "cables",
+       "name": "Cables"
+      },
+      {
+       "slug": "chargers",
+       "name": "Chargers"
+      },
+      {
+       "slug": "power-bank",
+       "name": "Power Bank"
+      },
+      {
+       "slug": "mobile-headphones",
+       "name": "Headphones"
+      },
+      {
+       "slug": "screen-protectors",
+       "name": "Screen Protectors"
+      }
+     ]
+    },
+    {
+     "slug": "computer-accessories",
+     "name": "Computer Accessories",
+     "items": [
+      {
+       "slug": "monitors",
+       "name": "Monitors"
+      },
+      {
+       "slug": "keyboard-mouse",
+       "name": "Keyboard & Mouse"
+      },
+      {
+       "slug": "pendrive",
+       "name": "Pendrive"
+      },
+      {
+       "slug": "speaker",
+       "name": "Speaker"
+      }
+     ]
+    },
+    {
+     "slug": "bluetooth",
+     "name": "Bluetooth",
+     "items": []
+    },
+    {
+     "slug": "earbuds",
+     "name": "Earbuds",
+     "items": []
+    },
+    {
+     "slug": "wireless-headphones",
+     "name": "Wireless Headphones",
+     "items": []
+    }
+   ]
+  }
+ ]
+}

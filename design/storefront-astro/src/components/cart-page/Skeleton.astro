@@ -1,0 +1,17 @@
+---
+// cart/index/skeleton.blade.php
+import Header from "./Header.astro";
+import CartItems from "./CartItems.astro";
+import CartSummary from "./CartSummary.astro";
+---
+<div class="cart-skeleton">
+    <div class="flex items-start gap-8 max-lg:flex-col max-lg:items-stretch max-lg:gap-6 xl:gap-10">
+        <div class="min-w-0 grow">
+            <Header skeleton />
+
+            <CartItems skeleton />
+        </div>
+
+        <CartSummary skeleton />
+    </div>
+</div>

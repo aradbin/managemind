@@ -1,0 +1,11 @@
+---
+import ProductIndexPage from "../../../../components/products/ProductIndexPage.astro";
+import { catalog } from "../../../../lib/data";
+
+export function getStaticPaths() {
+    return Object.entries(catalog.brands).map(([slug, brand]: [string, any]) => ({ params: { brand: slug }, props: { brand: { slug, ...brand } } }));
+}
+
+const { brand } = Astro.props;
+---
+<ProductIndexPage route="brands.products.index" brand={brand} />

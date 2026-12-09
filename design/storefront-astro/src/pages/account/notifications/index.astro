@@ -1,0 +1,38 @@
+---
+// account/notifications/index.blade.php. The rows and the pagination (?page=)
+// are written by src/mock/account-pages.ts.
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Panel from "../../../components/Panel.astro";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const title = trans("storefront::account.pages.my_notifications");
+---
+<AccountLayout
+    route="account.notifications.index"
+    title={title}
+    breadcrumb={[{ label: trans("storefront::account.pages.my_account"), url: route("account.dashboard.index") }, { label: title }]}
+>
+    <div x-data>
+        <Panel data-notifications>
+            <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-6.25 py-4 max-lg:px-5" data-notifications-header>
+                <h4 class="text-lg">{title}</h4>
+
+                <form
+                    method="POST"
+                    action={route("account.notifications.read_all")}
+                    @submit.prevent="$store.notification.markAllAsRead().then(() => window.location.reload())"
+                >
+                    <input type="hidden" name="_token" value="static">
+
+                    <button
+                        type="submit"
+                        class="cursor-pointer rounded-default border border-neutral-300 px-4 py-1.5 text-sm font-medium text-neutral-700 transition-colors duration-150 hover:border-primary hover:text-primary"
+                    >
+                        {trans("storefront::account.notifications.mark_all_as_read")}
+                    </button>
+                </form>
+            </div>
+        </Panel>
+    </div>
+</AccountLayout>

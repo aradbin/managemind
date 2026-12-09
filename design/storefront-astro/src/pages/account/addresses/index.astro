@@ -1,0 +1,337 @@
+---
+// account/addresses/index.blade.php. The customer's addresses and default
+// address are passed to Addresses() by src/mock/request.ts.
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Panel from "../../../components/Panel.astro";
+import Field from "../../../components/form/Field.astro";
+import Input from "../../../components/form/Input.astro";
+import Select from "../../../components/form/Select.astro";
+import Icon from "../../../components/Icon.astro";
+import checkout from "../../../data/checkout.json";
+import { route } from "../../../lib/route";
+import { phpJson, trans, transJs } from "../../../lib/trans";
+
+const { countries } = checkout;
+const title = trans("storefront::account.pages.my_addresses");
+---
+<AccountLayout
+    route="account.addresses.index"
+    title={title}
+    breadcrumb={[{ label: trans("storefront::account.pages.my_account"), url: route("account.dashboard.index") }, { label: title }]}
+>
+    <div
+        x-data={`Addresses({
+            initialAddresses: {},
+            initialDefaultAddress: {},
+            countries: ${phpJson(countries)}
+        })`}
+        x-effect="document.body.classList.toggle('overflow-hidden', formOpen || deleting !== null)"
+        @keydown.escape.window="formOpen ? cancel() : closeDelete()"
+    >
+        <Panel title={title}>
+            <div x-cloak class="p-6.25 max-lg:p-5">
+                <template x-if="hasAddress">
+                    <div class="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+                        <template x-for="address in addresses" :key="address.id">
+                            <address
+                                class="flex flex-col rounded-xl border px-5 py-4 not-italic transition-colors duration-150"
+                                :class="defaultAddress.address_id === address.id ? 'border-primary bg-primary/3' : 'cursor-pointer border-neutral-200 hover:border-primary/40'"
+                                @click="changeDefaultAddress(address)"
+                            >
+                                <div class="mb-3 flex items-start justify-between gap-3">
+                                    <span class="truncate text-base font-medium text-neutral-900" x-text="address.full_name"></span>
+
+                                    <div class="-me-2 -mt-1 flex shrink-0 gap-0.5" @click.stop>
+                                        <button
+                                            type="button"
+                                            aria-label={trans("storefront::account.addresses.edit")}
+                                            class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-primary/10 hover:text-primary disabled:pointer-events-none disabled:opacity-65"
+                                            @click="edit(address)"
+                                        >
+                                            <Icon name="square-pen" class="size-4.5" />
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            aria-label={trans("storefront::account.addresses.delete")}
+                                            class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-red-50 hover:text-red-500 disabled:pointer-events-none disabled:opacity-65"
+                                            @click="askDelete(address)"
+                                        >
+                                            <Icon name="trash-2" class="size-4.5" />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-1 items-end justify-between gap-3">
+                                    <div class="flex flex-col text-sm/6 text-neutral-600">
+                                        <span x-text="address.address_1"></span>
+
+                                        <template x-if="address.address_2">
+                                            <span x-text="address.address_2"></span>
+                                        </template>
+
+                                        <span x-html="`${address.city}, ${address.state_name ?? address.state} ${address.zip}`"></span>
+                                        <span x-text="address.country_name"></span>
+                                    </div>
+
+                                    <template x-if="defaultAddress.address_id === address.id">
+                                        <span class="-me-1 shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                                            {trans("storefront::account.addresses.default")}
+                                        </span>
+                                    </template>
+                                </div>
+                            </address>
+                        </template>
+                    </div>
+                </template>
+
+                <template x-if="!hasAddress">
+                    <p class="text-neutral-600">{trans("storefront::account.addresses.empty")}</p>
+                </template>
+
+                <button
+                    type="button"
+                    class="relative mt-5 flex h-10 cursor-pointer items-center justify-center rounded-full border border-neutral-200 px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary max-sm:w-full"
+                    @click="openNew"
+                >
+                    {trans("storefront::account.addresses.add_new_address")}
+                </button>
+            </div>
+        </Panel>
+
+        <div
+            x-show="formOpen"
+            x-cloak
+            x-transition:leave="duration-200"
+            class="fixed inset-0 z-190 flex items-center justify-center p-4"
+        >
+            <div
+                x-show="formOpen"
+                x-transition:enter="transition-opacity duration-200 ease-[ease]"
+                x-transition:enter-start="opacity-0"
+                x-transition:leave="transition-opacity duration-200 ease-[ease]"
+                x-transition:leave-end="opacity-0"
+                aria-hidden="true"
+                class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+                @click="cancel"
+            ></div>
+
+            <div
+                x-show="formOpen"
+                x-transition:enter="transition duration-200 ease-[ease]"
+                x-transition:enter-start="scale-95 opacity-0"
+                x-transition:leave="transition duration-200 ease-[ease]"
+                x-transition:leave-end="scale-95 opacity-0"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="address-form-title"
+                class="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl outline-none"
+            >
+                <div class="flex shrink-0 items-center justify-between border-b border-neutral-200 px-6.25 py-4 max-sm:px-5">
+                    <h4
+                        id="address-form-title"
+                        class="text-lg"
+                        x-text={`editing ? ${transJs("storefront::account.addresses.edit_address")} : ${transJs("storefront::account.addresses.new_address")}`}
+                    ></h4>
+
+                    <button
+                        type="button"
+                        aria-label={trans("storefront::account.addresses.close")}
+                        class="-me-2 flex size-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-neutral-100 hover:text-neutral-900"
+                        @click="cancel"
+                    >
+                        <Icon name="x" class="size-5" />
+                    </button>
+                </div>
+
+                <form class="flex min-h-0 flex-1 flex-col" @submit.prevent="save" @input="errors.clear($event.target.name)">
+                    <div class="grid min-h-0 flex-1 overflow-y-auto px-6.25 pt-6.25 pb-1.25 max-sm:px-5 md:grid-cols-2 md:gap-x-5">
+                        <Field
+                            label={trans("storefront::account.addresses.first_name")}
+                            for="first-name"
+                            error="first_name"
+                            required
+                        >
+                            <Input type="text" name="first_name" id="first-name" x-model="form.first_name" />
+                        </Field>
+
+                        <Field
+                            label={trans("storefront::account.addresses.last_name")}
+                            for="last-name"
+                            error="last_name"
+                            required
+                        >
+                            <Input type="text" name="last_name" id="last-name" x-model="form.last_name" />
+                        </Field>
+
+                        <div class="md:col-span-2">
+                            <Field
+                                label={trans("storefront::account.addresses.street_address")}
+                                for="address-1"
+                                error="address_1"
+                                required
+                            >
+                                <Input
+                                    type="text"
+                                    name="address_1"
+                                    id="address-1"
+                                    x-model="form.address_1"
+                                />
+                            </Field>
+
+                            <Field>
+                                <Input
+                                    type="text"
+                                    name="address_2"
+                                    id="address-2"
+                                    aria-label={trans("storefront::account.addresses.address_line_2")}
+                                    x-model="form.address_2"
+                                />
+                            </Field>
+                        </div>
+
+                        <Field
+                            label={trans("storefront::account.addresses.city")}
+                            for="city"
+                            error="city"
+                            required
+                        >
+                            <Input type="text" name="city" id="city" x-model="form.city" />
+                        </Field>
+
+                        <Field
+                            label={trans("storefront::account.addresses.zip")}
+                            for="zip"
+                            error="zip"
+                            required
+                        >
+                            <Input type="text" name="zip" id="zip" x-model="form.zip" />
+                        </Field>
+
+                        <Field
+                            label={trans("storefront::account.addresses.country")}
+                            for="country"
+                            error="country"
+                            required
+                        >
+                            <Select
+                                :value="form.country"
+                                name="country"
+                                id="country"
+                                @change="changeCountry($event.target.value)"
+                            >
+                                <template x-for="(name, code) in countries">
+                                    <option :value="code" x-text="name"></option>
+                                </template>
+                            </Select>
+                        </Field>
+
+                        <Field
+                            label={trans("storefront::account.addresses.state")}
+                            for="state"
+                            error="state"
+                            required
+                        >
+                            <template x-if="hasNoStates">
+                                <Input type="text" name="state" id="state" x-model="form.state" />
+                            </template>
+
+                            <template x-if="!hasNoStates">
+                                <Select name="state" id="state" x-model="form.state">
+                                    <option value="">{trans("storefront::account.addresses.please_select")}</option>
+
+                                    <template x-for="(name, code) in states">
+                                        <option :value="code" x-html="name"></option>
+                                    </template>
+                                </Select>
+                            </template>
+                        </Field>
+                    </div>
+
+                    <div class="flex shrink-0 justify-end gap-3 border-t border-neutral-200 px-6.25 py-4 max-sm:flex-col max-sm:px-5">
+                        <button
+                            type="button"
+                            class="relative flex h-10 cursor-pointer items-center justify-center rounded-full border border-neutral-200 px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary"
+                            @click="cancel"
+                        >
+                            {trans("storefront::account.addresses.cancel")}
+                        </button>
+
+                        <button
+                            type="submit"
+                            class="relative flex h-10 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+                            :class="{ 'btn-loading': loading }"
+                            :disabled="loading"
+                        >
+                            {trans("storefront::account.addresses.save_address")}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div
+            x-show="deleting !== null"
+            x-cloak
+            x-transition:leave="duration-200"
+            class="fixed inset-0 z-190 flex items-center justify-center p-4"
+        >
+            <div
+                x-show="deleting !== null"
+                x-transition:enter="transition-opacity duration-200 ease-[ease]"
+                x-transition:enter-start="opacity-0"
+                x-transition:leave="transition-opacity duration-200 ease-[ease]"
+                x-transition:leave-end="opacity-0"
+                aria-hidden="true"
+                class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+                @click="closeDelete"
+            ></div>
+
+            <div
+                x-show="deleting !== null"
+                x-transition:enter="transition duration-200 ease-[ease]"
+                x-transition:enter-start="scale-95 opacity-0"
+                x-transition:leave="transition duration-200 ease-[ease]"
+                x-transition:leave-end="scale-95 opacity-0"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-address-title"
+                class="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white p-6 text-center shadow-xl outline-none"
+            >
+                <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500">
+                    <Icon name="trash-2" class="size-6" />
+                </span>
+
+                <h4 id="delete-address-title" class="mt-4 text-lg">{trans("storefront::account.addresses.delete_address")}</h4>
+
+                <p class="mt-2 text-sm/6 text-neutral-600">{trans("storefront::account.addresses.confirm")}</p>
+
+                <div class="mt-6 flex gap-3 max-sm:flex-col-reverse">
+                    <button
+                        type="button"
+                        class="relative flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full border border-neutral-200 px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary"
+                        @click="closeDelete"
+                    >
+                        {trans("storefront::account.addresses.cancel")}
+                    </button>
+
+                    <button
+                        type="button"
+                        class="relative flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full bg-red-500 px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-red-600 disabled:pointer-events-none disabled:opacity-65"
+                        :class="{ 'btn-loading': deleteLoading }"
+                        :disabled="deleteLoading"
+                        @click="confirmDelete"
+                    >
+                        {trans("storefront::account.addresses.delete")}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../legacy/js/pages/account/addresses/main";
+        </script>
+    </Fragment>
+</AccountLayout>

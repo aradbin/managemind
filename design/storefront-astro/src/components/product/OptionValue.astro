@@ -1,0 +1,26 @@
+---
+// <x-storefront::product.option-value>: @click goes on the input, everything else on the label.
+import { cx } from "../../lib/cx";
+
+const { type = "text", input = "radio", active = "false", disabled = "false", class: className, "@click": click, ...attributes } = Astro.props;
+---
+<label
+    class={cx({
+        "relative flex cursor-pointer items-center justify-center overflow-hidden text-neutral-700 ring-1 ring-neutral-200 transition-all duration-100 select-none focus-within:ring-2 focus-within:ring-primary/70 hover:ring-2 hover:ring-primary/70 [-webkit-tap-highlight-color:transparent]": true,
+        "h-9.5 min-w-12.5 rounded-full px-4 text-sm": type === "text",
+        "size-10 rounded-full": type === "color",
+        "size-14 rounded-xl": type === "image",
+    }, className)}
+    {...attributes}
+    :class={`{ 'cursor-default! bg-primary/5 font-medium text-primary ring-2! ring-primary!': ${active}, 'opacity-40': ${disabled} }`}
+>
+    <input
+        type={input}
+        :checked={active}
+        readonly
+        @click={click}
+        class="absolute inset-0 cursor-pointer appearance-none outline-none"
+    >
+
+    <slot />
+</label>

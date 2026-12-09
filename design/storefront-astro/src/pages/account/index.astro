@@ -1,0 +1,52 @@
+---
+// account/dashboard/index.blade.php. The customer's header, stats, active
+// order, default address and recent orders are written by
+// src/mock/account-pages.ts; the wishlist panel is added when it has products.
+import AccountLayout from "../../layouts/AccountLayout.astro";
+import Panel from "../../components/Panel.astro";
+import ProductCard from "../../components/product/ProductCard.astro";
+import ProductCardSkeleton from "../../components/product/ProductCardSkeleton.astro";
+import { route } from "../../lib/route";
+import { trans } from "../../lib/trans";
+
+const skeletons = [1, 2, 3, 4, 5, 6, 7];
+const slide = "min-w-0 flex-none basis-1/2 px-1.5 @[500px]:basis-1/3 @[700px]:basis-1/4 @[900px]:basis-1/5 @[1100px]:basis-1/6 @[1300px]:basis-1/7";
+---
+<AccountLayout route="account.dashboard.index" title={trans("storefront::account.pages.dashboard")}>
+    <div data-dashboard>
+        <template data-dashboard-wishlist>
+            <Panel
+                class="xl:col-span-6"
+                title={trans("storefront::account.dashboard.from_your_wishlist")}
+                href={route("account.wishlist.index")}
+                link={trans("storefront::account.dashboard.view_all")}
+            >
+                <div x-data="DashboardWishlist" class="@container px-3.5 py-5">
+                    <div x-data="Carousel">
+                        <div x-ref="viewport" class="-mx-1.5 overflow-hidden">
+                            <div class="flex">
+                                {skeletons.map(() => (
+                                    <div class={slide} data-skeleton>
+                                        <ProductCardSkeleton />
+                                    </div>
+                                ))}
+
+                                <template x-for="product in products" :key="product.id">
+                                    <div class={slide}>
+                                        <ProductCard />
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </Panel>
+        </template>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../legacy/js/pages/account/dashboard/main";
+        </script>
+    </Fragment>
+</AccountLayout>

@@ -1,0 +1,13 @@
+---
+// <x-storefront::compare.table>
+import { cx } from "../../lib/cx";
+
+const { class: className, ...attributes } = Astro.props;
+---
+<div class={cx("border-t border-neutral-200 custom-scrollbar overflow-x-auto [--scrollbar-size:3px]", className)} {...attributes}>
+    <table class="relative w-full border-separate border-spacing-0">
+        <tbody>
+            <slot />
+        </tbody>
+    </table>
+</div>

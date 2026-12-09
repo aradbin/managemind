@@ -1,0 +1,15 @@
+@utility skeleton {
+    @apply animate-[skeleton-loading_1.2s_infinite] bg-neutral-100 mask-size-[200%] mask-linear-[75deg,#000_30%,rgba(0,0,0,0.65)_80%];
+}
+
+@keyframes skeleton-loading {
+    0% {
+        -webkit-mask-position: 200%;
+        mask-position: 200%;
+    }
+
+    100% {
+        -webkit-mask-position: 0%;
+        mask-position: 0%;
+    }
+}

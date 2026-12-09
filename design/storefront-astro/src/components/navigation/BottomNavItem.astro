@@ -1,0 +1,37 @@
+---
+// <x-storefront::bottom-navigation.item>
+import Icon from "../Icon.astro";
+import { cx } from "../../lib/cx";
+
+const { href, label, icon, active = false, count = null, initial = 0 } = Astro.props;
+---
+<li class="flex min-w-0">
+    <a
+        href={href}
+        aria-current={active ? "page" : undefined}
+        class="group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 select-none [-webkit-tap-highlight-color:transparent]"
+    >
+        <span class={cx("relative flex h-8 w-14 items-center justify-center rounded-full transition-[background-color,scale] duration-200 group-active:scale-90 max-[360px]:w-12", {
+            "bg-primary/10 text-primary": active,
+            "text-neutral-900": !active,
+        })}>
+            <Icon name={icon} class="size-5.5" />
+
+            {count && (
+                <span
+                    class="absolute inset-s-[calc(50%+4px)] top-0 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-semibold text-white tabular-nums"
+                    x-text={count}
+                    x-show={`${count} > 0`}
+                    style={initial ? undefined : "display: none"}
+                >{initial}</span>
+            )}
+        </span>
+
+        <span class={cx("max-w-full truncate px-0.5 text-[11px] leading-none font-medium transition-colors duration-200", {
+            "text-primary": active,
+            "text-neutral-500": !active,
+        })}>
+            {label}
+        </span>
+    </a>
+</li>

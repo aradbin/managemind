@@ -1,0 +1,11 @@
+---
+// <x-storefront::tabs.nav>
+import { cx } from "../lib/cx";
+
+const { class: className } = Astro.props;
+---
+<div class={cx("-mt-1.5 flex overflow-x-auto pt-1.5 [scrollbar-width:none] max-md:pb-2.5 md:pe-24 [&::-webkit-scrollbar]:hidden", className)}>
+    <ul class="flex gap-2 max-md:min-w-full max-md:shrink-0 max-md:justify-center max-md:gap-1.5">
+        <slot />
+    </ul>
+</div>

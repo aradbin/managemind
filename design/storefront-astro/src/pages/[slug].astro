@@ -1,0 +1,34 @@
+---
+// pages/show.blade.php: the CMS pages (PageController::show, route '{slug}').
+import Layout from "../layouts/Layout.astro";
+import pages from "../data/pages.json";
+import { site } from "../lib/data";
+import { absoluteUrl, route, url } from "../lib/route";
+import "../legacy/css/vendors/typography.css";
+
+export function getStaticPaths() {
+    return Object.entries(pages).map(([slug, page]) => ({ params: { slug }, props: { slug, page } }));
+}
+
+const { slug, page } = Astro.props as { slug: string; page: { name: string; meta_title: string | null; meta_description: string | null; body: string } };
+const metaTitle = page.meta_title || page.name;
+---
+<Layout route="pages.show" title={page.name}>
+    <Fragment slot="meta">
+        <meta name="title" content={metaTitle}>
+        <meta name="description" content={page.meta_description ?? ""}>
+        <meta name="twitter:card" content="summary">
+        <meta property="og:url" content={absoluteUrl(route("pages.show", { slug }))}>
+        <meta property="og:title" content={metaTitle}>
+        <meta property="og:description" content={page.meta_description ?? ""}>
+        <meta property="og:image" content={absoluteUrl(url(site.logo))}>
+        <meta property="og:locale" content={site.locale}>
+        {Object.keys(site.locales).map((code) => <meta property="og:locale:alternate" content={code}>)}
+    </Fragment>
+
+    <section class="mt-12.5 max-md:mt-8">
+        <div class="container">
+            <div class="prose max-w-none flow-root" set:html={page.body} />
+        </div>
+    </section>
+</Layout>

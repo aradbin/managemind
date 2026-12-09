@@ -1,0 +1,126 @@
+@utility animate-bounce-in {
+    @apply animate-[bounce-in_1.2s_cubic-bezier(0.45,0.05,0.55,0.95)_both];
+}
+
+@keyframes bounce-in {
+    0% {
+        transform: scale(0);
+    }
+
+    15% {
+        transform: scale(1.6);
+    }
+
+    32% {
+        transform: scale(0.8);
+    }
+
+    50% {
+        transform: scale(1);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+@utility animate-slide-down {
+    @apply animate-[slide-down_300ms_ease-out];
+}
+
+@keyframes slide-down {
+    from {
+        top: calc(var(--sticky-height) * -1);
+    }
+}
+
+@utility animate-dialog-overlay-in {
+    @apply animate-[dialog-overlay-in_200ms_ease_both];
+}
+
+@utility animate-dialog-overlay-out {
+    @apply animate-[dialog-overlay-out_200ms_ease_both];
+}
+
+@utility animate-dialog-content-in {
+    @apply animate-[dialog-content-in_200ms_ease_both];
+}
+
+@utility animate-dialog-content-out {
+    @apply animate-[dialog-content-out_200ms_ease_both];
+}
+
+@keyframes dialog-overlay-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes dialog-overlay-out {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@keyframes dialog-content-in {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+}
+
+@keyframes dialog-content-out {
+    to {
+        opacity: 0;
+        transform: scale(0.95);
+        visibility: hidden;
+    }
+}
+
+@keyframes menu-in-top {
+    0% {
+        transform: translateY(-15px);
+    }
+
+    100% {
+        transform: translateY(0);
+    }
+}
+
+@keyframes menu-in-left {
+    0% {
+        transform: translateX(-15px);
+    }
+
+    100% {
+        transform: translateX(0);
+    }
+}
+
+@keyframes menu-in-right {
+    0% {
+        transform: translateX(15px);
+    }
+
+    100% {
+        transform: translateX(0);
+    }
+}
+
+@keyframes checkmark-stroke {
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes checkmark-scale {
+    0%,
+    100% {
+        transform: none;
+    }
+
+    50% {
+        transform: scale3d(1.1, 1.1, 1);
+    }
+}

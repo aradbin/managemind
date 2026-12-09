@@ -1,0 +1,158 @@
+---
+// <x-storefront::checkout.address-form>
+import Input from "./Input.astro";
+import Select from "./Select.astro";
+import { trans } from "../../lib/trans";
+
+const { type, prefix, countries } = Astro.props as { type: string; prefix: string; countries: Record<string, string> };
+const error = (field: string) => `\`\${${type}}.${field}\``;
+---
+<div class="relative grid grid-cols-2 gap-3" :aria-busy={`addressLoading[${type}]`}>
+    <div
+        x-cloak
+        x-show={`addressLoading[${type}]`}
+        x-transition.opacity
+        class="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/70"
+        role="status"
+    >
+        <span class="size-7 animate-spin rounded-full border-2 border-primary/15 border-t-primary"></span>
+        <span class="sr-only">{trans("storefront::checkout.loading_address")}</span>
+    </div>
+
+    <template x-if="hasAddress">
+        <div class="col-span-2">
+            <Select
+                label={trans("storefront::checkout.saved_addresses")}
+                id={`${prefix}-saved-address`}
+                @change={`selectSavedAddress(${type}, $event.target.value)`}
+            >
+                <template x-for="address in addresses" :key="address.id">
+                    <option
+                        :value="address.id"
+                        :selected={`savedAddressValue(${type}) === address.id`}
+                        x-text="`${address.full_name}, ${address.address_1}, ${address.city}`"
+                    ></option>
+                </template>
+
+                <option value="new" :selected={`savedAddressValue(${type}) === 'new'`}>{trans("storefront::checkout.use_a_new_address")}</option>
+            </Select>
+        </div>
+    </template>
+
+    <div class="col-span-2">
+        <Select
+            label={trans("checkout::attributes.billing.country")}
+            required
+            id={`${prefix}-country`}
+            error={error("country")}
+            x-model={`form[${type}].country`}
+            @change={`changeCountry(${type}, $event.target.value)`}
+        >
+            <option value="">{trans("storefront::checkout.please_select")}</option>
+
+            {Object.entries(countries).map(([code, name]) => (
+                <option value={code}>{name}</option>
+            ))}
+        </Select>
+    </div>
+
+    <Input
+        type="text"
+        id={`${prefix}-first-name`}
+        autocomplete="given-name"
+        label={trans("checkout::attributes.billing.first_name")}
+        required
+        error={error("first_name")}
+        x-model={`form[${type}].first_name`}
+    />
+
+    <Input
+        type="text"
+        id={`${prefix}-last-name`}
+        autocomplete="family-name"
+        label={trans("checkout::attributes.billing.last_name")}
+        required
+        error={error("last_name")}
+        x-model={`form[${type}].last_name`}
+    />
+
+    <div class="col-span-2">
+        <Input
+            type="text"
+            id={`${prefix}-address-1`}
+            autocomplete="address-line1"
+            label={trans("checkout::attributes.street_address")}
+            required
+            error={error("address_1")}
+            x-model={`form[${type}].address_1`}
+        />
+    </div>
+
+    <div class="col-span-2">
+        <Input
+            type="text"
+            id={`${prefix}-address-2`}
+            autocomplete="address-line2"
+            label={trans("storefront::checkout.apartment_suite_etc")}
+            x-model={`form[${type}].address_2`}
+        />
+    </div>
+
+    <div class="col-span-2 grid gap-3 sm:grid-cols-3">
+        <Input
+            type="text"
+            id={`${prefix}-city`}
+            autocomplete="address-level2"
+            label={trans("checkout::attributes.billing.city")}
+            required
+            error={error("city")}
+            x-model.lazy={`form[${type}].city`}
+        />
+
+        <div class="min-w-0">
+            <template x-if={`!hasStates(${type})`}>
+                <Input
+                    type="text"
+                    id={`${prefix}-state`}
+                    autocomplete="address-level1"
+                    label={trans("checkout::attributes.billing.state")}
+                    required
+                    error={error("state")}
+                    x-model.lazy={`form[${type}].state`}
+                />
+            </template>
+
+            <template x-if={`hasStates(${type})`}>
+                <Select
+                    id={`${prefix}-state`}
+                    label={trans("checkout::attributes.billing.state")}
+                    required
+                    error={error("state")}
+                    @change={`form[${type}].state = $event.target.value`}
+                >
+                    <option value="">{trans("storefront::checkout.please_select")}</option>
+
+                    <template x-for={`(name, code) in states[${type}]`} :key="code">
+                        <option :value="code" :selected={`form[${type}].state === code`} x-html="name"></option>
+                    </template>
+                </Select>
+            </template>
+        </div>
+
+        <Input
+            type="text"
+            id={`${prefix}-zip`}
+            autocomplete="postal-code"
+            label={trans("checkout::attributes.billing.zip")}
+            required
+            error={error("zip")}
+            x-model.lazy={`form[${type}].zip`}
+        />
+    </div>
+
+    <template x-if={`statesFailed[${type}]`}>
+        <p class="col-span-2 text-[13px] leading-5 text-red-500" role="alert">
+            {trans("storefront::checkout.states_unavailable")}
+        </p>
+    </template>
+</div>

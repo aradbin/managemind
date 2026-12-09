@@ -1,0 +1,127 @@
+---
+// account/wishlist/index.blade.php
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Panel from "../../../components/Panel.astro";
+import Empty from "../../../components/account/Empty.astro";
+import Table from "../../../components/account/Table.astro";
+import IconButton from "../../../components/account/IconButton.astro";
+import Badge from "../../../components/Badge.astro";
+import Icon from "../../../components/Icon.astro";
+import PaginationClient from "../../../components/pagination/PaginationClient.astro";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const title = trans("storefront::account.pages.my_wishlist");
+---
+<AccountLayout
+    route="account.wishlist.index"
+    title={title}
+    breadcrumb={[{ label: trans("storefront::account.pages.my_account"), url: route("account.dashboard.index") }, { label: title }]}
+>
+    <div x-data="Wishlist">
+        <Panel title={title}>
+            <div x-cloak :class="{ 'loading-overlay': fetchingWishlist, 'min-h-40': wishlistIsEmpty }">
+                <template x-if="wishlistIsEmpty && !fetchingWishlist">
+                    <Empty message={trans("storefront::account.wishlist.empty_wishlist")} />
+                </template>
+
+                <template x-if="!wishlistIsEmpty">
+                    <Table class="[&_td]:py-2! [&>tr:first-of-type>td]:pt-4! [&>tr:last-of-type>td]:pb-4!">
+                        <Fragment slot="head">
+                            <th>{trans("storefront::account.product")}</th>
+                            <th>{trans("storefront::account.wishlist.price")}</th>
+                            <th>{trans("storefront::account.wishlist.availability")}</th>
+                            <th>{trans("storefront::account.actions")}</th>
+                        </Fragment>
+
+                        <template x-for="product in products.data" :key="product.id">
+                            <tr x-data="WishlistItem(product)">
+                                <td>
+                                    <div class="flex items-center">
+                                        <a :href="productUrl" class="flex h-12.5 w-13.75 shrink-0 items-center justify-center overflow-hidden rounded-default border border-neutral-200">
+                                            <template x-if="hasBaseImage">
+                                                <img :src="baseImage" :alt="productName" class="size-full object-contain">
+                                            </template>
+
+                                            <template x-if="!hasBaseImage">
+                                                <Icon name="image" class="size-10 text-neutral-300" />
+                                            </template>
+                                        </a>
+
+                                        <a
+                                            :href="productUrl"
+                                            class="ms-3.75 inline-block min-w-55 font-medium underline decoration-transparent transition-all duration-150 hover:decoration-neutral-900"
+                                            x-text="productName"
+                                        ></a>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span
+                                        class="inline-flex items-baseline text-[15px] leading-none font-medium text-primary [&_.previous-price]:text-xs [&_.previous-price]:font-normal [&_.previous-price]:text-neutral-500 [&_.previous-price]:line-through [&_.special-price]:me-2 [&_.special-price]:text-red-500"
+                                        x-html="productPrice"
+                                    ></span>
+                                </td>
+
+                                <td>
+                                    <Badge
+                                        type="none"
+                                        :class="isOutOfStock ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-500'"
+                                        x-text={`isOutOfStock ?
+                                            '${trans("storefront::account.wishlist.out_of_stock")}' :
+                                            '${trans("storefront::account.wishlist.in_stock")}'
+                                        `}
+                                    />
+                                </td>
+
+                                <td class="min-w-40">
+                                    <div class="flex gap-2">
+                                        <template x-if="hasNoOption || isOutOfStock">
+                                            <IconButton
+                                                tag="button"
+                                                class="disabled:pointer-events-none disabled:opacity-50 [--loader-color:var(--color-primary)]"
+                                                :class="addingToCart && 'btn-loading [&_svg]:opacity-0'"
+                                                :disabled="isOutOfStock"
+                                                title={trans("storefront::product_card.add_to_cart")}
+                                                @click="addToCart"
+                                            >
+                                                <Icon name="shopping-cart-plus" class="size-4" style="--icon-stroke-width: 1.2" />
+                                            </IconButton>
+                                        </template>
+
+                                        <template x-if="!(hasNoOption || isOutOfStock)">
+                                            <IconButton :href="productUrl" title={trans("storefront::product_card.view_options")}>
+                                                <Icon name="eye" class="size-4" style="--icon-stroke-width: 1.2" />
+                                            </IconButton>
+                                        </template>
+
+                                        <IconButton
+                                            tag="button"
+                                            class="hover:border-red-500/15! hover:bg-red-500/10! hover:text-red-500!"
+                                            title={trans("storefront::account.wishlist.delete")}
+                                            @click="removeItem(product)"
+                                        >
+                                            <Icon name="trash-2" class="size-4" style="--icon-stroke-width: 1.2" />
+                                        </IconButton>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </Table>
+                </template>
+            </div>
+
+            <template x-if="products.total > 10">
+                <div class="border-t border-neutral-200 px-6.25 py-4">
+                    <PaginationClient />
+                </div>
+            </template>
+        </Panel>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../legacy/js/pages/account/wishlist/main";
+        </script>
+    </Fragment>
+</AccountLayout>

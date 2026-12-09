@@ -1,0 +1,155 @@
+---
+// products/show/custom_options/{type}.blade.php
+import Icon from "../../Icon.astro";
+import OptionValue from "../../product/OptionValue.astro";
+import Field from "../../form/Field.astro";
+import Input from "../../form/Input.astro";
+import Select from "../../form/Select.astro";
+import Textarea from "../../form/Textarea.astro";
+import { trans } from "../../../lib/trans";
+
+const { option } = Astro.props;
+const id = option.id;
+const inputTypes: Record<string, string> = { field: "text", date: "date", date_time: "datetime-local", time: "time" };
+const custom: Record<string, { input: string; isActive: string; sync: string }> = {
+    radio_custom: { input: "radio", isActive: "customRadioTypeOptionValueIsActive", sync: "syncCustomRadioTypeOptionValue" },
+    checkbox_custom: { input: "checkbox", isActive: "customCheckboxTypeOptionValueIsActive", sync: "syncCustomCheckboxTypeOptionValue" },
+};
+const type: string = option.type;
+---
+{type === "checkbox" && (
+    <fieldset class="mb-5 min-w-0" x-init={`cartItemForm.options[${id}] = []`}>
+        <legend class="mb-1.5 block text-sm font-medium">
+            {option.name}{option.is_required && <span class="ms-1 text-red-500">*</span>}
+        </legend>
+
+        <div class="flex flex-col gap-2">
+            {option.values.map((value: any) => (
+                <label class="flex w-fit cursor-pointer items-start gap-2.5 text-sm leading-6 text-neutral-500">
+                    <span class="relative mt-0.75 size-4.5 shrink-0">
+                        <input
+                            type="checkbox"
+                            name={`options[${id}][]`}
+                            id={`option-${id}-value-${value.id}`}
+                            value={value.id}
+                            x-model={`cartItemForm.options[${id}]`}
+                            class="peer size-full cursor-pointer appearance-none rounded-[5px] border border-neutral-300 bg-white transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                        >
+
+                        <Icon name="check" class="pointer-events-none absolute inset-0 m-auto size-3.5 scale-50 text-primary opacity-0 transition-all duration-150 peer-checked:scale-100 peer-checked:opacity-100" />
+                    </span>
+
+                    {value.label}
+                </label>
+            ))}
+        </div>
+
+        <template x-if={`errors.has('options.${id}')`}>
+            <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text={`errors.get('options.${id}')`}></span>
+        </template>
+    </fieldset>
+)}
+
+{type === "radio" && (
+    <fieldset class="mb-5 min-w-0">
+        <legend class="mb-1.5 block text-sm font-medium">
+            {option.name}{option.is_required && <span class="ms-1 text-red-500">*</span>}
+        </legend>
+
+        <div class="flex flex-col gap-2">
+            {option.values.map((value: any) => (
+                <label class="flex w-fit cursor-pointer items-start gap-2.5 text-sm leading-6 text-neutral-500">
+                    <input
+                        type="radio"
+                        name={`options[${id}]`}
+                        value={value.id}
+                        id={`option-${id}-value-${value.id}`}
+                        x-model={`cartItemForm.options[${id}]`}
+                        class="mt-0.75 size-4.5 shrink-0 cursor-pointer appearance-none rounded-full border border-neutral-300 bg-white shadow-[inset_0_0_0_8px_var(--color-white)] transition-all duration-150 outline-none checked:bg-primary checked:shadow-[inset_0_0_0_3px_var(--color-white)] focus-visible:ring-2 focus-visible:ring-primary/20"
+                    >
+
+                    {value.label}
+                </label>
+            ))}
+        </div>
+
+        <template x-if={`errors.has('options.${id}')`}>
+            <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text={`errors.get('options.${id}')`}></span>
+        </template>
+    </fieldset>
+)}
+
+{type in custom && (
+    <fieldset class="mb-5 min-w-0">
+        <legend class="mb-1.5 block text-sm font-medium">
+            {option.name}{option.is_required && <span class="ms-1 text-red-500">*</span>}
+        </legend>
+
+        <div class="flex flex-wrap gap-2.5 p-0.5">
+            {option.values.map((value: any) => (
+                <OptionValue
+                    input={custom[type].input}
+                    active={`${custom[type].isActive}(${id}, ${value.id})`}
+                    @click={`${custom[type].sync}(${id}, ${value.id})`}
+                >
+                    {value.label}
+                </OptionValue>
+            ))}
+        </div>
+
+        <template x-if={`errors.has('options.${id}')`}>
+            <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text={`errors.get('options.${id}')`}></span>
+        </template>
+    </fieldset>
+)}
+
+{type in inputTypes && (
+    <Field label={option.name} for={`option-${id}`} required={option.is_required} error={`options.${id}`}>
+        <Input
+            type={inputTypes[type]}
+            name={`options[${id}]`}
+            id={`option-${id}`}
+            class={inputTypes[type] === "text" ? "" : "max-w-80"}
+            x-model={`cartItemForm.options[${id}]`}
+        />
+    </Field>
+)}
+
+{type === "textarea" && (
+    <Field label={option.name} for={`option-${id}`} required={option.is_required} error={`options.${id}`}>
+        <Textarea
+            name={`options[${id}]`}
+            id={`option-${id}`}
+            class="h-25"
+            x-model={`cartItemForm.options[${id}]`}
+        ></Textarea>
+    </Field>
+)}
+
+{(type === "dropdown" || type === "multiple_select") && (
+    <Field label={option.name} for={`option-${id}`} required={option.is_required} error={`options.${id}`}>
+        <div class="max-w-80">
+            {type === "multiple_select" ? (
+                <select
+                    name={`options[${id}][]`}
+                    id={`option-${id}`}
+                    class="w-full rounded-default border border-neutral-200 bg-white px-3.75 py-2 text-sm outline-none transition-all duration-150 focus:border-primary"
+                    x-model.number={`cartItemForm.options[${id}]`}
+                    multiple
+                >
+                    {option.values.map((value: any) => <option value={value.id}>{value.label}</option>)}
+                </select>
+            ) : (
+                <Select
+                    name={`options[${id}]`}
+                    id={`option-${id}`}
+                    @change={`updateSelectTypeOptionValue(${id}, $event)`}
+                >
+                    <option value="" selected>{trans("storefront::product.options.choose_an_option")}</option>
+
+                    {option.values.map((value: any) => <option value={value.id}>{value.label}</option>)}
+                </Select>
+            )}
+        </div>
+    </Field>
+)}

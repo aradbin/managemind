@@ -1,0 +1,33 @@
+---
+// products/show/tab_specification.blade.php: attributes grouped by attribute set.
+const { product } = Astro.props;
+
+const attributeSets = new Map<string, any[]>();
+
+for (const attribute of product.attributes) {
+    const set = attribute.attribute.attribute_set.name;
+
+    attributeSets.set(set, [...(attributeSets.get(set) ?? []), attribute]);
+}
+---
+{product.attributes.length > 0 && (
+    <div x-cloak x-show="activeTab === 'specification'" class="pt-7.5 max-lg:pt-5">
+        <div class="overflow-hidden rounded-2xl border border-neutral-200">
+            {[...attributeSets].map(([attributeSet, attributes]) => (
+                <Fragment>
+                    <h5 class="bg-neutral-50 px-5 py-3.5 text-[15px] font-medium max-lg:px-4">{attributeSet}</h5>
+
+                    <ul class="divide-y divide-neutral-100">
+                        {attributes.map((attribute: any) => (
+                            <li class="flex px-5 py-3.5 text-sm leading-5.5 max-lg:gap-3 max-lg:px-4">
+                                <span class="w-47.5 shrink-0 text-neutral-500 max-lg:w-2/5">{attribute.name}</span>
+
+                                <span class="min-w-0 font-medium text-neutral-900">{attribute.values.map((value: any) => value.value).join(", ")}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </Fragment>
+            ))}
+        </div>
+    </div>
+)}

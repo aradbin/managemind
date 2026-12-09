@@ -1,0 +1,42 @@
+---
+// <x-storefront::dropdown.select>
+import Dropdown from "./Dropdown.astro";
+import DropdownItem from "./DropdownItem.astro";
+import Icon from "../Icon.astro";
+import { js } from "../../lib/trans";
+import { cx } from "../../lib/cx";
+
+const { options, selected, onChange, class: className, ...attributes } = Astro.props;
+const entries = Object.entries(options as Record<string, string>);
+---
+<Dropdown
+    tag="div"
+    selected={String(selected)}
+    menuClass="top-12"
+    class={cx("z-1 min-w-0", className)}
+    triggerClass="h-10.25 max-w-full rounded-xl border border-neutral-200 px-4 whitespace-nowrap transition-colors duration-150"
+    triggerAttrs={{ ":class": "open && 'border-primary'" }}
+    {...attributes}
+>
+    <Fragment slot="trigger">
+        <span class="truncate capitalize" x-text={`${js(options)}[selected] ?? selected`}>{options[selected] ?? selected}</span>
+
+        <Icon name="chevron-down" class="ms-2.5 size-3.5 shrink-0 text-neutral-500" />
+    </Fragment>
+
+    {entries.map(([key, value]) => (
+        <DropdownItem
+            active={`selected === '${key}'`}
+            @click={`
+                open = false;
+
+                if (selected !== '${key}') {
+                    selected = '${key}';
+                    ${onChange}('${key}');
+                }
+            `}
+        >
+            {value}
+        </DropdownItem>
+    ))}
+</Dropdown>

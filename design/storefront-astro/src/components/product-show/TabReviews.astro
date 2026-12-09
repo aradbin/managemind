@@ -1,0 +1,89 @@
+---
+// products/show/tab_reviews.blade.php. The review form is only shown to customers
+// who bought the product, and nobody is signed in on this static site.
+import Icon from "../Icon.astro";
+import StarIcon from "../StarIcon.astro";
+import ProductRating from "../product/ProductRating.astro";
+import PaginationClient from "../pagination/PaginationClient.astro";
+import { trans } from "../../lib/trans";
+
+const stars = [1, 2, 3, 4, 5];
+---
+<div x-cloak x-show="activeTab === 'reviews'" class="pt-10 max-lg:pt-5">
+    <div class="grid items-start gap-8 lg:has-[>aside]:grid-cols-[minmax(0,1fr)_380px] xl:has-[>aside]:grid-cols-[minmax(0,1fr)_420px] xl:gap-12">
+        <div class="min-w-0">
+            <template x-if="!emptyReviews">
+                <div class="mb-6 flex items-center gap-5 rounded-2xl bg-neutral-50 p-5 max-sm:gap-4 max-sm:p-4">
+                    <span class="text-5xl leading-none font-semibold text-neutral-900 tabular-nums max-sm:text-4xl" x-text="Number(avgRating).toFixed(1)"></span>
+
+                    <div class="flex flex-col gap-1.5">
+                        <div class="relative flex">
+                            <div class="flex -space-x-px text-neutral-300">
+                                {stars.map(() => <StarIcon class="size-5" />)}
+                            </div>
+
+                            <div class="absolute top-0 inset-s-0 flex -space-x-px overflow-hidden text-amber-500" :style="{ width: ratingPercent + '%' }">
+                                {stars.map(() => <StarIcon class="size-5" />)}
+                            </div>
+                        </div>
+
+                        <span
+                            class="text-sm text-neutral-500"
+                            x-text={`\`\${totalReviews} \${totalReviews > 1 ? '${trans("storefront::product_card.reviews")}' : '${trans("storefront::product_card.review")}'}\``}
+                        ></span>
+                    </div>
+                </div>
+            </template>
+
+            <div class="relative min-h-20" :class="fetchingReviews && 'loading-overlay'">
+                <template x-if="emptyReviews">
+                    <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-neutral-50/60 px-6 py-14 text-center max-sm:py-10">
+                        <span class="mb-5 flex size-18 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <Icon name="message-square-text" class="size-8" />
+                        </span>
+
+                        <span class="block text-lg leading-7 font-medium text-neutral-800">{trans("storefront::product.be_the_first_one_to_review_this_product")}</span>
+                    </div>
+                </template>
+
+                <template x-if="!emptyReviews">
+                    <div class="divide-y divide-neutral-200">
+                        <template x-for="(review, index) in reviews.data" :key="index">
+                            <div class="py-5">
+                                <div class="flex items-start gap-3">
+                                    <div class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base leading-none font-semibold text-primary uppercase" x-text="review.reviewer_name.substr(0, 1)"></div>
+
+                                    <div class="min-w-0 grow">
+                                        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                            <h6 class="truncate text-[15px] leading-5 font-medium text-neutral-900" x-text="review.reviewer_name"></h6>
+
+                                            <template x-if="review.is_approved">
+                                                <span class="shrink-0 text-xs leading-4 text-neutral-400" x-text="review.created_at_formatted"></span>
+                                            </template>
+
+                                            <template x-if="!review.is_approved">
+                                                <span class="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] leading-4 font-medium text-amber-600">
+                                                    {trans("review::messages.submitted_for_approval")}
+                                                </span>
+                                            </template>
+                                        </div>
+
+                                        <div class="mt-1.5">
+                                            <ProductRating data="review" />
+                                        </div>
+
+                                        <p class="mt-2.5 text-sm leading-6 wrap-break-word whitespace-pre-line text-neutral-600" x-text="review.comment"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <template x-if="totalReviews > 5">
+                <PaginationClient class="mt-4" />
+            </template>
+        </div>
+    </div>
+</div>

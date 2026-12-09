@@ -1,0 +1,27 @@
+---
+// <x-storefront::blog-post-image>
+import Icon from "./Icon.astro";
+import { cx } from "../lib/cx";
+import { url } from "../lib/route";
+
+const { post, class: className } = Astro.props;
+---
+<a
+    href={url(post.url)}
+    class={cx("relative block shrink-0 overflow-hidden bg-primary/5", className)}
+    tabindex="-1"
+    aria-hidden="true"
+>
+    {post.image ? (
+        <img
+            src={url(post.image)}
+            alt={post.title}
+            loading="lazy"
+            class="absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover/post:scale-105"
+        />
+    ) : (
+        <span class="absolute inset-0 flex items-center justify-center text-primary/40">
+            <Icon name="newspaper" class="size-1/4 max-w-16 min-w-8" />
+        </span>
+    )}
+</a>

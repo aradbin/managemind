@@ -1,0 +1,65 @@
+---
+// blogs/posts/index.blade.php, for the blog, a blog category and a blog tag.
+// The first page is written here; src/mock/blog.ts redoes the list in the
+// browser for ?page= and ?query= from the cards in <template data-blog-cards>.
+import Layout from "../../layouts/Layout.astro";
+import Icon from "../Icon.astro";
+import BlogCard from "./BlogCard.astro";
+import Sidebar from "./Sidebar.astro";
+import { PER_PAGE, type BlogPost } from "../../lib/blog";
+import { paginationHtml } from "../../lib/pagination-html";
+import { trans } from "../../lib/trans";
+
+type Props = { route: string; path: string; indexTitle: string; posts: BlogPost[]; searchable?: boolean; currentCategory?: string | null };
+
+const { route: routeName, path, indexTitle, posts, searchable = false, currentCategory = null } = Astro.props as Props;
+const lastPage = Math.max(1, Math.ceil(posts.length / PER_PAGE));
+---
+<Layout route={routeName} title={trans("storefront::blog.blog_posts.blog_posts")}>
+    <section class="mt-12.5 mb-12.5 max-lg:mt-7.5 max-md:mb-8">
+        <div class="container">
+            <div class="grid gap-7.5 lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_330px]">
+                <div
+                    class="@container min-w-0"
+                    data-blog-index
+                    data-blog-path={path}
+                    data-blog-searchable={searchable ? "true" : "false"}
+                >
+                    <h1 class="mb-7.5 text-xl">{indexTitle}</h1>
+
+                    {posts.length > 0 ? (
+                        <Fragment>
+                            <div class="grid grid-cols-1 gap-x-5 gap-y-8 @[540px]:grid-cols-2 @[820px]:grid-cols-3 @[1150px]:grid-cols-4" data-blog-grid>
+                                {posts.slice(0, PER_PAGE).map((post) => <BlogCard post={post} heading="h2" />)}
+                            </div>
+
+                            <Fragment set:html={paginationHtml(1, lastPage, (page) => `${path}?page=${page}`, "mt-7.5")} />
+                        </Fragment>
+                    ) : (
+                        <div class="flex flex-col items-center px-3.75 pt-16 pb-15.75 text-center">
+                            <Icon name="newspaper" class="mb-3 size-12 text-neutral-300" />
+
+                            <h2 class="text-lg font-normal">{trans("storefront::blog.blog_posts.no_blog_post_found")}</h2>
+                        </div>
+                    )}
+
+                    <template data-blog-cards>
+                        {posts.map((post) => <BlogCard post={post} heading="h2" data-title={post.title} />)}
+                    </template>
+
+                    <template data-blog-empty>
+                        <div class="flex flex-col items-center px-3.75 pt-16 pb-15.75 text-center">
+                            <Icon name="newspaper" class="mb-3 size-12 text-neutral-300" />
+
+                            <h2 class="text-lg font-normal">{trans("storefront::blog.blog_posts.no_blog_post_found")}</h2>
+                        </div>
+                    </template>
+                </div>
+
+                <aside class="min-w-0">
+                    <Sidebar currentCategory={currentCategory} />
+                </aside>
+            </div>
+        </div>
+    </section>
+</Layout>

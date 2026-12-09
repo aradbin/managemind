@@ -1,0 +1,50 @@
+---
+// account/orders/index.blade.php
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Panel from "../../../components/Panel.astro";
+import Empty from "../../../components/account/Empty.astro";
+import OrdersTable from "../../../components/account/OrdersTable.astro";
+import PaginationClient from "../../../components/pagination/PaginationClient.astro";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const title = trans("storefront::account.pages.my_orders");
+---
+<AccountLayout
+    route="account.orders.index"
+    title={title}
+    breadcrumb={[{ label: trans("storefront::account.pages.my_account"), url: route("account.dashboard.index") }, { label: title }]}
+>
+    <div x-data="Orders">
+        <Panel title={title}>
+            <div x-cloak :class="{ 'loading-overlay': fetchingOrders, 'min-h-40': ordersAreEmpty }">
+                <template x-if="ordersAreEmpty && !fetchingOrders">
+                    <Empty message={trans("storefront::account.orders.no_orders")}>
+                        <a
+                            href={route("home")}
+                            class="mt-5 rounded-default border border-primary px-6 py-1.5 text-sm leading-6.5 font-medium transition-all duration-150 hover:bg-primary hover:text-white"
+                        >
+                            {trans("storefront::account.dashboard.start_shopping")}
+                        </a>
+                    </Empty>
+                </template>
+
+                <template x-if="!ordersAreEmpty">
+                    <OrdersTable />
+                </template>
+            </div>
+
+            <template x-if="orders.total > orders.per_page">
+                <div class="border-t border-neutral-200 px-6.25 py-4">
+                    <PaginationClient />
+                </div>
+            </template>
+        </Panel>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../legacy/js/pages/account/orders/main";
+        </script>
+    </Fragment>
+</AccountLayout>

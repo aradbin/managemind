@@ -1,0 +1,19 @@
+---
+// BlogCategoryPostController::index
+import PostsIndex from "../../../../components/blog/PostsIndex.astro";
+import { categories, postsOfCategory } from "../../../../lib/blog";
+import { route } from "../../../../lib/route";
+
+export function getStaticPaths() {
+    return categories.map((category) => ({ params: { category: category.slug }, props: { category } }));
+}
+
+const { category } = Astro.props;
+---
+<PostsIndex
+    route="blog.categories.posts.index"
+    path={route("blog.categories.posts.index", { category: category.slug })}
+    indexTitle={category.name}
+    posts={postsOfCategory(category.slug)}
+    currentCategory={category.slug}
+/>

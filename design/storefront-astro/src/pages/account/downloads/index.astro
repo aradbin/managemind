@@ -1,0 +1,80 @@
+---
+// account/downloads/index.blade.php (no demo product has downloadable files)
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Panel from "../../../components/Panel.astro";
+import Empty from "../../../components/account/Empty.astro";
+import Table from "../../../components/account/Table.astro";
+import IconButton from "../../../components/account/IconButton.astro";
+import Icon from "../../../components/Icon.astro";
+import PaginationClient from "../../../components/pagination/PaginationClient.astro";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const title = trans("storefront::account.pages.my_downloads");
+---
+<AccountLayout
+    route="account.downloads.index"
+    title={title}
+    breadcrumb={[{ label: trans("storefront::account.pages.my_account"), url: route("account.dashboard.index") }, { label: title }]}
+>
+    <div x-data="Downloads">
+        <Panel title={title}>
+            <div x-cloak :class="{ 'loading-overlay': fetchingDownloads, 'min-h-40': downloadsAreEmpty }">
+                <template x-if="downloadsAreEmpty && !fetchingDownloads">
+                    <Empty message={trans("storefront::account.downloads.no_downloadable_files")} />
+                </template>
+
+                <template x-if="!downloadsAreEmpty">
+                    <Table class="[&_td:first-child]:w-full">
+                        <Fragment slot="head">
+                            <th>{trans("storefront::account.downloads.filename")}</th>
+                            <th>{trans("storefront::account.action")}</th>
+                        </Fragment>
+
+                        <template x-for="download in downloads.data" :key="download.id">
+                            <tr>
+                                <td class="whitespace-normal break-all">
+                                    <div class="flex items-center gap-3">
+                                        <div class="flex size-11 shrink-0 items-center justify-center rounded-default border border-neutral-200 bg-neutral-50">
+                                            <img
+                                                :src="fileIconUrl(download.filename)"
+                                                alt=""
+                                                loading="lazy"
+                                                draggable="false"
+                                                class="pointer-events-none size-6 object-contain select-none"
+                                            >
+                                        </div>
+
+                                        <span x-text="download.filename"></span>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <IconButton
+                                        :href="download.url"
+                                        title={trans("storefront::account.downloads.download")}
+                                        aria-label={trans("storefront::account.downloads.download")}
+                                    >
+                                        <Icon name="download" class="size-4" style="--icon-stroke-width: 1.2" />
+                                    </IconButton>
+                                </td>
+                            </tr>
+                        </template>
+                    </Table>
+                </template>
+            </div>
+
+            <template x-if="downloads.total > 10">
+                <div class="border-t border-neutral-200 px-6.25 py-4">
+                    <PaginationClient />
+                </div>
+            </template>
+        </Panel>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../legacy/js/pages/account/downloads/main";
+        </script>
+    </Fragment>
+</AccountLayout>

@@ -1,0 +1,83 @@
+{
+ "countries": {
+  "BD": "Bangladesh",
+  "US": "United States"
+ },
+ "gateways": {
+  "nagad": {
+   "label": "Nagad",
+   "description": "Pay via your Nagad account."
+  },
+  "paypal": {
+   "label": "PayPal",
+   "description": "Pay via your PayPal account."
+  },
+  "stripe": {
+   "label": "Stripe",
+   "description": "Pay via credit or debit card."
+  },
+  "paytm": {
+   "label": "Paytm",
+   "description": "The best payment gateway provider in India for e-payment through credit card, debit card & net banking."
+  },
+  "razorpay": {
+   "label": "Razorpay",
+   "description": "Pay securely by Credit or Debit card or Internet Banking through Razorpay."
+  },
+  "instamojo": {
+   "label": "Instamojo",
+   "description": "CC/DB/NB/Wallets"
+  },
+  "authorizenet": {
+   "label": "Authorize.net",
+   "description": "Accept payments anytime, anywhere."
+  },
+  "paystack": {
+   "label": "Paystack",
+   "description": "Modern online and offline payments for Africa."
+  },
+  "mercadopago": {
+   "label": "Mercado Pago",
+   "description": "From now on, do more with your money."
+  },
+  "flutterwave": {
+   "label": "Flutterwave",
+   "description": "Endless possibilities for every business."
+  },
+  "payfast": {
+   "label": "PayFast",
+   "description": "Online payments built to build your business"
+  },
+  "iyzico": {
+   "label": "Iyzico",
+   "description": "A Jump Start For Your Online Sales"
+  },
+  "bkash": {
+   "label": "bKash",
+   "description": "Pay via your bKash account."
+  },
+  "cod": {
+   "label": "Cash On Delivery",
+   "description": "Pay with cash upon delivery."
+  },
+  "bank_transfer": {
+   "label": "Bank Transfer",
+   "description": "Make your payment directly into our bank account. Please use your Order ID as the payment reference.",
+   "instructions": "Please send your payment to the following account.\r\n<br>\r\nBank Name: Lorem Ipsum.\r\n<br>\r\nBeneficiary Name: John Doe.\r\n<br>\r\nAccount Number/IBAN: 123456789"
+  },
+  "check_payment": {
+   "label": "Check / Money Order",
+   "description": "Please send a check to our store.",
+   "instructions": "Please send your payment to the following account.\r\n<br>\r\nBank Name: Lorem Ipsum.\r\n<br>\r\nBeneficiary Name: John Doe.\r\n<br>\r\nAccount Number/IBAN: 123456789"
+  },
+  "sslcommerz": {
+   "label": "SSLCommerz",
+   "description": "Pay via your SSLCommerz account."
+  }
+ },
+ "termsPageUrl": "/terms-conditions",
+ "supportedCountryCodes": [
+  "BD",
+  "US"
+ ]
+}

@@ -1,0 +1,91 @@
+---
+// account/reviews/index.blade.php
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Panel from "../../../components/Panel.astro";
+import Empty from "../../../components/account/Empty.astro";
+import Table from "../../../components/account/Table.astro";
+import Badge from "../../../components/Badge.astro";
+import Icon from "../../../components/Icon.astro";
+import ProductRating from "../../../components/product/ProductRating.astro";
+import PaginationClient from "../../../components/pagination/PaginationClient.astro";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const title = trans("storefront::account.pages.my_reviews");
+---
+<AccountLayout
+    route="account.reviews.index"
+    title={title}
+    breadcrumb={[{ label: trans("storefront::account.pages.my_account"), url: route("account.dashboard.index") }, { label: title }]}
+>
+    <div x-data="Reviews">
+        <Panel title={title}>
+            <div x-cloak :class="{ 'loading-overlay': fetchingReviews, 'min-h-40': reviewIsEmpty }">
+                <template x-if="reviewIsEmpty && !fetchingReviews">
+                    <Empty message={trans("storefront::account.reviews.no_reviews")} />
+                </template>
+
+                <template x-if="!reviewIsEmpty">
+                    <Table class="[&_td]:py-2! [&>tr:first-of-type>td]:pt-4! [&>tr:last-of-type>td]:pb-4!">
+                        <Fragment slot="head">
+                            <th>{trans("storefront::account.product")}</th>
+                            <th>{trans("storefront::account.status")}</th>
+                            <th>{trans("storefront::account.date")}</th>
+                            <th>{trans("storefront::account.reviews.rating")}</th>
+                        </Fragment>
+
+                        <template x-for="review in reviews.data" :key="review.id">
+                            <tr x-data="ReviewItem(review.product)">
+                                <td>
+                                    <div class="flex items-center">
+                                        <a :href="productUrl" class="flex size-15 shrink-0 items-center justify-center overflow-hidden rounded-default border border-neutral-200">
+                                            <template x-if="hasBaseImage">
+                                                <img :src="baseImage" :alt="productName" class="size-full object-contain">
+                                            </template>
+
+                                            <template x-if="!hasBaseImage">
+                                                <Icon name="image" class="size-10 text-neutral-300" />
+                                            </template>
+                                        </a>
+
+                                        <a
+                                            :href="productUrl"
+                                            class="ms-3.75 inline-block min-w-55 font-medium underline decoration-transparent transition-all duration-150 hover:decoration-neutral-900"
+                                            x-text="productName"
+                                        ></a>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <Badge
+                                        type="none"
+                                        :class="review.is_approved ? 'bg-green-50 text-green-500' : 'bg-amber-50 text-amber-500'"
+                                        x-text="review.status"
+                                    />
+                                </td>
+
+                                <td x-text="review.created_at_formatted"></td>
+
+                                <td>
+                                    <ProductRating data="review" />
+                                </td>
+                            </tr>
+                        </template>
+                    </Table>
+                </template>
+            </div>
+
+            <template x-if="reviews.total > 10">
+                <div class="border-t border-neutral-200 px-6.25 py-4">
+                    <PaginationClient />
+                </div>
+            </template>
+        </Panel>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../legacy/js/pages/account/reviews/main";
+        </script>
+    </Fragment>
+</AccountLayout>

@@ -1,0 +1,19 @@
+---
+// <x-storefront::account.table>
+import { cx } from "../../lib/cx";
+
+const { class: className, ...attributes } = Astro.props;
+---
+<div class="overflow-x-auto">
+    <table class="w-full border-collapse whitespace-nowrap">
+        <thead>
+            <tr class="bg-neutral-50 [&>th]:border-b [&>th]:border-neutral-200 [&>th]:px-6.25 [&>th]:py-3 [&>th]:text-start [&>th]:font-medium">
+                <slot name="head" />
+            </tr>
+        </thead>
+
+        <tbody class={cx("[&_td]:px-6.25 [&_td]:py-3 [&_td]:align-middle [&>tr:first-of-type>td]:pt-4 [&>tr:last-of-type>td]:pb-4", className)} {...attributes}>
+            <slot />
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,322 @@
+{
+ "slider": {
+  "speed": 1000,
+  "autoplay": true,
+  "autoplaySpeed": 5000,
+  "dots": true,
+  "arrows": true,
+  "slides": [
+   {
+    "url": "#",
+    "image": "/media/sI7VgfyGD34wV72X3pk8CCCI3QrpsZu1TiEM3kJ6.png",
+    "direction": "left",
+    "caption1": "<b>XIAOMI</b> SPEAKER",
+    "caption2": "There are a upgrade for the quality and control in the home"
+   },
+   {
+    "url": "#",
+    "image": "/media/kTJZ8JjEO16NYuj28aN9f88c1SKIm9ELvYOE8pvC.png",
+    "direction": "right",
+    "caption1": "<b>3D</b> Virtual Reality",
+    "caption2": "VR 3D glasses with remote control gamepad at best price"
+   },
+   {
+    "url": "#",
+    "image": "/media/yAaq3dHTWLOlac12ioxGgVrZ3xtrIhKnL5r3roIl.png",
+    "direction": "left",
+    "caption1": "<b>DJI</b> MAVIC PRO",
+    "caption2": "The creative's shop for flying cameras and flight controllers"
+   }
+  ]
+ },
+ "sliderBanners": [
+  {
+   "url": "/categories/backpacks/products",
+   "target": "_self",
+   "image": "/media/5siKhRlEDQFmbiJRwCNBW3rDsbG7m1r2PibvtNeF.png"
+  },
+  {
+   "url": "/categories/iphone/products",
+   "target": "_blank",
+   "image": "/media/yl6rNkswnKQzh7mouQ0HpagRLwBpnq3Mt9LZMRak.png"
+  }
+ ],
+ "features": [
+  {
+   "icon": "las la-headphones",
+   "title": "24/7 SUPPORT",
+   "subtitle": "Support every time"
+  },
+  {
+   "icon": "las la-credit-card",
+   "title": "ACCEPT PAYMENT",
+   "subtitle": "Visa, Paypal, Master"
+  },
+  {
+   "icon": "las la-shield-alt",
+   "title": "SECURED PAYMENT",
+   "subtitle": "100% secured"
+  },
+  {
+   "icon": "las la-truck",
+   "title": "FREE SHIPPING",
+   "subtitle": "Order over $100"
+  },
+  {
+   "icon": "las la-calendar-minus",
+   "title": "30 DAYS RETURN",
+   "subtitle": "30 days guarantee"
+  }
+ ],
+ "featuredCategories": {
+  "title": "Top Categories in Sales and Trending",
+  "subtitle": "Last Month up to 1500+ Products Sales From this category. You can choose a product from here and save money.",
+  "categories": [
+   {
+    "name": "Laptops",
+    "logo": {
+     "id": 1331,
+     "filename": "laptop-145x145-min.png",
+     "path": "/media/2cZfkz85nXxlSTySz6R8m34u5UQLfiRQVyKjF8hm.png",
+     "size": 4290
+    }
+   },
+   {
+    "name": "Mobiles",
+    "logo": {
+     "id": 1330,
+     "filename": "mobile-145x145.png",
+     "path": "/media/UAP07Ygha9iXNfG1Rh6DYWrwVQ3HfkuqetLaLc6M.jpeg",
+     "size": 2362
+    }
+   },
+   {
+    "name": "Tablets",
+    "logo": {
+     "id": 1335,
+     "filename": "tablet-145x145.png",
+     "path": "/media/dzeszBwEcUnjWoixHvGYJD7uD2j6BWsy7TBK7tcJ.jpeg",
+     "size": 2722
+    }
+   },
+   {
+    "name": "Watches",
+    "logo": {
+     "id": 1333,
+     "filename": "watch-145x145.png",
+     "path": "/media/0Ae4WkaGunLTgTDf24i2ui0hhGB2kZPRVS5k7rn8.jpeg",
+     "size": 1648
+    }
+   },
+   {
+    "name": "Men's Fashion",
+    "logo": {
+     "id": 1332,
+     "filename": "sunglass-145x145.png",
+     "path": "/media/4vy12UtugCqB76AoWvy0cAHlzKb1HZsklmkOQ6hK.jpeg",
+     "size": 1898
+    }
+   },
+   {
+    "name": "Televisions",
+    "logo": {
+     "id": 1334,
+     "filename": "television-145x145-min.png",
+     "path": "/media/sjBHD1SNqe4BgkqmvqmWAB7U759HOZPVJRvV1Qbr.png",
+     "size": 9304
+    }
+   }
+  ]
+ },
+ "threeColumnFullWidthBanners": {
+  "background": "/media/vm21euwszrldK6E9iEtqsm2WtiJ4OyaA7VIGHPe3.png",
+  "banners": [
+   {
+    "url": "/categories/home-appliances/products",
+    "target": "_self",
+    "image": "/media/SnNz5B0YIEGCw1OdLhFJbqF7hfCNc80adaLCdqOE.png"
+   },
+   {
+    "url": "/categories/home-appliances/products",
+    "target": "_self",
+    "image": "/media/3YFgcINuEaLyLvy6QjxKwKVDMALI9qzmXEN7Vqx3.png"
+   },
+   {
+    "url": "/categories/samsung/products",
+    "target": "_self",
+    "image": "/media/pmQxhyWNznFCMZvc4KTv4HNk4RfG3eBlNqR0xsCt.png"
+   }
+  ]
+ },
+ "productTabsOne": [
+  "Featured",
+  "Special",
+  "New Arrival",
+  "Latest"
+ ],
+ "topBrands": [
+  {
+   "url": "/brands/asus/products",
+   "name": "ASUS",
+   "logo": "/media/JnH5uK3QY3mOamQ8NsHCbtqj0xULHsjOTHtHTbeO.png"
+  },
+  {
+   "url": "/brands/acer/products",
+   "name": "Acer",
+   "logo": "/media/rCfwklCfNTBKz4JGeloPqqI7BTS8PdYibzEkB8mS.png"
+  },
+  {
+   "url": "/brands/adidas/products",
+   "name": "Adidas",
+   "logo": "/media/H0BnQ6XoB6vBb1YAkRg22mncLS76Yv0zGz4T4M04.png"
+  },
+  {
+   "url": "/brands/apple/products",
+   "name": "Apple",
+   "logo": "/media/jZG1juhijMhWSrn8B4jgsX5x4Vb8dOTdZTtGNACo.png"
+  },
+  {
+   "url": "/brands/beats/products",
+   "name": "Beats",
+   "logo": "/media/3IcUp71JfyiH3wkWU0omhlcs0xqgdWzmY3Z4imMO.png"
+  },
+  {
+   "url": "/brands/dell/products",
+   "name": "Dell",
+   "logo": "/media/8bmlnpJluQBwAAJolyS708652aY6Kj8dEmYQ7woo.png"
+  },
+  {
+   "url": "/brands/hp/products",
+   "name": "HP",
+   "logo": "/media/j2WP3lfi8JTanXQsxrNDclJAb2RHKxBOtlQwlK2g.png"
+  },
+  {
+   "url": "/brands/huawei/products",
+   "name": "Huawei",
+   "logo": "/media/SbgS1CCecSpvvnBeBmG6xP49q2NymXQzJpiHbMAi.png"
+  },
+  {
+   "url": "/brands/lg/products",
+   "name": "LG",
+   "logo": "/media/P9UF8sprnzBNqEnbAd2j82UA4b0fzk85uIZp4H4s.png"
+  },
+  {
+   "url": "/brands/msi/products",
+   "name": "MSI",
+   "logo": "/media/8DfT3LNUhYbei3YrhJ1FscMVKiPPQi43LdCY29Am.png"
+  },
+  {
+   "url": "/brands/levis/products",
+   "name": "SONY",
+   "logo": "/media/Quysi8IloZADWNe2ZxeK98PN4FgHpoQWBXSnhlQV.png"
+  },
+  {
+   "url": "/brands/samsung/products",
+   "name": "Samsung",
+   "logo": "/media/nshpkDL124reDq8apPXBcpVrnV8ABDzC88R5gg3K.png"
+  }
+ ],
+ "flashSale": {
+  "enabled": true,
+  "title": "Best <b>Deals</b>",
+  "verticalTitles": [
+   "Watches",
+   "Backpacks",
+   "Shirts"
+  ]
+ },
+ "twoColumnBanners": [
+  {
+   "url": "/categories/ultraslim/products",
+   "target": "_self",
+   "image": "/media/kSSkGodUfAKYy1UVZ8CicO8oay5PKO4L3DdEE9Tw.png"
+  },
+  {
+   "url": "/categories/watches/products",
+   "target": "_self",
+   "image": "/media/VVyvSfw4dAZI57qelPofORurzNNc7rDlsxVbTO5m.png"
+  }
+ ],
+ "productGrid": [
+  "Mobiles",
+  "Fashion",
+  "Laptops",
+  "Tablets"
+ ],
+ "threeColumnBanners": [
+  {
+   "url": "/categories/home-appliances/products",
+   "target": "_self",
+   "image": "/media/QXeAdEOGLNAIj5Ntx7prAuuHRJmqNebRckNhV5WS.png"
+  },
+  {
+   "url": "/categories/mobile-accessories/products",
+   "target": "_self",
+   "image": "/media/tUZc6W65OryxcoIDT1umT0irIynod8t904Q7bRbG.png"
+  },
+  {
+   "url": "/categories/gadgets/products",
+   "target": "_self",
+   "image": "/media/32Z48wigiMEXJZLDUN20Ea0f7NTMKZHf93qHFtLg.png"
+  }
+ ],
+ "productTabsTwo": {
+  "title": "Hot Best Sellers",
+  "tabs": [
+   "Latest Products",
+   "Recently Viewed",
+   "On Sale",
+   "Top Selling"
+  ]
+ },
+ "oneColumnBanner": {
+  "url": "/categories/home-appliances/products",
+  "target": "_blank",
+  "image": "/media/kRb5N2mGVnso21KKTsxenE4GuH3fjej5r2m8vY8V.png"
+ },
+ "blog": {
+  "title": "Recent Posts",
+  "posts": [
+   {
+    "url": "/blog/posts/testimonial-spotlight-stories-of-satisfaction-and-success",
+    "title": "Stories of Satisfaction and Success",
+    "image": "/media/Umz2sm7EyQ3lj844OZMIKQzEhWx5KzwzEITC40af.jpg",
+    "category": "Testemonials",
+    "date": "16 May, 2024",
+    "author": "Demo Admin"
+   },
+   {
+    "url": "/blog/posts/raving-reviews-hear-what-our-customers-have-to-say",
+    "title": "Hear What Our Customers Have to Say",
+    "image": "/media/nzkGchQ8meEh5QaFxjjUfPdq1v8w9MXdjgEkpSog.jpg",
+    "category": "Testemonials",
+    "date": "16 May, 2024",
+    "author": "Demo Admin"
+   },
+   {
+    "url": "/blog/posts/customer-success-stories-real-life-testimonials-from-satisfied-buyers",
+    "title": "Real-Life Testimonials from Satisfied Buyers",
+    "image": "/media/NnbX6SievAeZFK1OdVsMYg239uPPExeBUYj3kYFu.jpg",
+    "category": "Testemonials",
+    "date": "16 May, 2024",
+    "author": "Demo Admin"
+   },
+   {
+    "url": "/blog/posts/2024-forecast-key-trends-set-to-dominate-the-e-commerce-landscape",
+    "title": "Key Trends Set to Dominate the E-commerce Landscape",
+    "image": "/media/KsE9atAldZ67v4o5imUjkCp8m0xmpC8NQ7WCclzP.jpg",
+    "category": "Trends",
+    "date": "16 May, 2024",
+    "author": "Demo Admin"
+   },
+   {
+    "url": "/blog/posts/emerging-consumer-trends-whats-driving-the-evolution-of-e-commerce",
+    "title": "What's Driving the Evolution of E-commerce?",
+    "image": "/media/cBgq1LH7k53qhiKQwTUZUpnH9KUg3NL6Wd5od3IF.jpg",
+    "category": "Trends",
+    "date": "16 May, 2024",
+    "author": "Demo Admin"
+   }
+  ]
+ }
+}

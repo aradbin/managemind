@@ -1,0 +1,41 @@
+---
+// account/orders/show.blade.php, for the order of ?id= (written by
+// src/mock/account-pages.ts).
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Icon from "../../../components/Icon.astro";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+---
+<AccountLayout
+    route="account.orders.show"
+    title={trans("storefront::account.view_order.view_order")}
+    breadcrumb={[
+        { label: trans("storefront::account.pages.my_account"), url: route("account.dashboard.index") },
+        { label: trans("storefront::account.pages.my_orders"), url: route("account.orders.index") },
+        { label: trans("storefront::account.orders.view_order") },
+    ]}
+    bare
+>
+    <section class="mt-12.5 mb-12.5 max-lg:mt-7.5" data-order-view>
+        <template data-image-icon><Icon name="image" class="size-6 text-neutral-300" /></template>
+
+        <div class="container">
+            <div class="mb-7.5 flex items-center">
+                <a
+                    href={route("account.orders.index")}
+                    class="me-3.5 flex size-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 transition-all duration-150 hover:border-primary hover:text-primary"
+                    title={trans("storefront::account.view_order.back_to_orders")}
+                    aria-label={trans("storefront::account.view_order.back_to_orders")}
+                >
+                    <Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />
+                </a>
+
+                <h3 class="text-2xl leading-8" data-order-title></h3>
+            </div>
+
+            <div class="grid items-start gap-7.5 lg:grid-cols-3">
+                <div class="flex min-w-0 flex-col gap-7.5 lg:col-span-2" data-order-main></div>
+            </div>
+        </div>
+    </section>
+</AccountLayout>

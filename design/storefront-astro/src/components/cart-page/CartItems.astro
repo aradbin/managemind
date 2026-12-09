@@ -1,0 +1,134 @@
+---
+// cart/index/cart_items.blade.php
+import Icon from "../Icon.astro";
+import QuantityStepper from "../QuantityStepper.astro";
+import CartItem from "../cart/CartItem.astro";
+import { trans } from "../../lib/trans";
+
+const { skeleton = false } = Astro.props;
+const rows = [1, 2];
+const grid = "grid grid-cols-[minmax(0,1fr)_8.5rem_6.5rem_2.25rem] items-center gap-4 xl:grid-cols-[minmax(0,1fr)_7rem_8.5rem_7rem_2.25rem] xl:gap-6";
+---
+<ul class="divide-y divide-neutral-200 overflow-x-clip md:hidden">
+    {skeleton ? (
+        rows.map(() => (
+            <li class="flex gap-3.5 py-4">
+                <div class="skeleton size-23 shrink-0 rounded-xl"></div>
+
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <div class="skeleton h-4 w-full rounded"></div>
+                    <div class="skeleton mt-1.5 h-4 w-3/5 rounded"></div>
+
+                    <div class="mt-auto flex items-end justify-between pt-3">
+                        <div class="skeleton h-5 w-18 rounded"></div>
+                        <div class="skeleton h-10 w-26.5 rounded-full"></div>
+                    </div>
+                </div>
+            </li>
+        ))
+    ) : (
+        <template x-for="cartItem in $store.cart.items" :key="cartItem.id">
+            <CartItem />
+        </template>
+    )}
+</ul>
+
+<div class="rounded-2xl border border-neutral-200 max-md:hidden">
+    <div class={`${grid} border-b border-neutral-200 px-5 py-3.5 xl:px-6 text-xs font-medium tracking-wide text-neutral-500 uppercase`}>
+        <span>{trans("storefront::cart.table.product")}</span>
+        <span class="max-xl:hidden">{trans("storefront::cart.table.price")}</span>
+        <span>{trans("storefront::cart.table.quantity")}</span>
+        <span class="text-end">{trans("storefront::cart.table.line_total")}</span>
+        <span></span>
+    </div>
+
+    <ul class="divide-y divide-neutral-200">
+        {skeleton ? (
+            rows.map(() => (
+                <li class={`${grid} px-5 py-5 xl:px-6`}>
+                    <div class="flex items-center gap-3 xl:gap-4">
+                        <div class="skeleton size-16 shrink-0 rounded-xl xl:size-20"></div>
+
+                        <div class="grow">
+                            <div class="skeleton h-4.5 w-4/5 rounded"></div>
+                            <div class="skeleton mt-2 h-3.5 w-2/5 rounded"></div>
+                            <div class="skeleton mt-2 h-3.5 w-16 rounded xl:hidden"></div>
+                        </div>
+                    </div>
+
+                    <div class="skeleton h-5 w-18 rounded max-xl:hidden"></div>
+                    <div class="skeleton h-10 w-26.5 rounded-full"></div>
+                    <div class="skeleton ms-auto h-5 w-20 rounded"></div>
+                    <div class="skeleton size-9 rounded-full"></div>
+                </li>
+            ))
+        ) : (
+            <template x-for="cartItem in $store.cart.items" :key="cartItem.id">
+                <li x-data="CartItem(cartItem)" class={`${grid} px-5 py-5 xl:px-6`}>
+                    <div class="flex min-w-0 items-center gap-3 xl:gap-4">
+                        <a :href="productUrl" class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-white xl:size-20">
+<template x-if="hasBaseImage">
+                                <img :src="baseImage" class="size-full object-contain" :alt="productName" loading="lazy" />
+                            </template>
+
+                            <template x-if="!hasBaseImage">
+                                <Icon name="shopping-cart" class="size-8" />
+                            </template>
+                        </a>
+
+                        <div class="min-w-0">
+                            <a
+                                :href="productUrl"
+                                class="line-clamp-2 text-[15px] leading-5.5 font-medium text-neutral-900 transition-colors duration-150 hover:text-primary"
+                                :title="productName"
+                                x-text="productName"
+                            ></a>
+
+                            <template x-cloak x-if="hasAnyVariation">
+                                <p class="mt-1 line-clamp-2 text-[13px] leading-5">
+                                    <template x-for="(variation, index) in Object.values(cartItem.variations)" :key="variation.id">
+                                        <span>
+                                            <span x-show="index > 0" class="text-neutral-300">·</span>
+                                            <span class="text-neutral-400" x-text="`${variation.name}:`"></span>
+                                            <span class="font-medium text-neutral-700" x-text="variation.values[0].label"></span>
+                                        </span>
+                                    </template>
+                                </p>
+                            </template>
+
+                            <template x-cloak x-if="hasAnyOption">
+                                <p class="mt-1 line-clamp-2 text-[13px] leading-5">
+                                    <template x-for="(option, index) in Object.values(cartItem.options)" :key="option.id">
+                                        <span>
+                                            <span x-show="index > 0" class="text-neutral-300">·</span>
+                                            <span class="text-neutral-400" x-text="`${option.name}:`"></span>
+                                            <span class="font-medium text-neutral-700" x-text="optionValues(option)"></span>
+                                        </span>
+                                    </template>
+                                </p>
+                            </template>
+
+                            <span class="mt-1 block text-sm text-neutral-500 tabular-nums xl:hidden" x-text="formatCurrency(unitPrice)"></span>
+                        </div>
+                    </div>
+
+                    <span class="text-[15px] text-neutral-700 tabular-nums max-xl:hidden" x-text="formatCurrency(unitPrice)"></span>
+
+                    <QuantityStepper class="justify-self-start" />
+
+                    <span class="text-end text-[15px] font-medium text-neutral-900 tabular-nums" x-text="formatCurrency(lineTotal(cartItem.qty))"></span>
+
+                    <button
+                        type="button"
+                        class="flex size-9 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors duration-150 hover:bg-red-50 hover:text-red-500"
+                        title={trans("storefront::cart.remove")}
+                        aria-label={trans("storefront::cart.remove")}
+                        @click="removeCartItem"
+                    >
+                        <Icon name="trash-2" class="size-4.5" />
+                    </button>
+                </li>
+            </template>
+        )}
+    </ul>
+</div>

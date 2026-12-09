@@ -1,0 +1,5 @@
+{
+    "order_placed": "Your order #:id has been placed successfully.",
+    "order_status_changed": "Your order #:id is now :status.",
+    "order_deleted": "Order #:id is no longer available."
+}

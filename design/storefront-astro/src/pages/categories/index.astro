@@ -1,0 +1,98 @@
+---
+// categories/index.blade.php
+import Layout from "../../layouts/Layout.astro";
+import Panel from "../../components/Panel.astro";
+import Icon from "../../components/Icon.astro";
+import directory from "../../data/directory.json";
+import { route, url } from "../../lib/route";
+import { trans, transChoice } from "../../lib/trans";
+
+const { categories } = directory;
+const link = (slug: string) => route("categories.products.index", { category: slug });
+---
+<Layout route="categories.index" title={trans("storefront::categories.all_categories")}>
+    <section class="mt-10.5">
+        <div class="container">
+            <h1 class="mb-7.5 text-2xl leading-8 font-medium">{trans("storefront::categories.all_categories")}</h1>
+
+            {categories.length > 0 ? categories.map((category) => (
+                <Panel class="mb-4 last:mb-0">
+                    <div class="flex items-center border-b border-neutral-200 px-5 py-3.75">
+                        <a
+                            href={link(category.slug)}
+                            title={category.name}
+                            class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-white"
+                        >
+                            {category.logo ? (
+                                <img src={url(category.logo)} alt={category.name} class="size-full object-contain" loading="lazy">
+                            ) : (
+                                <Icon name="image" class="size-1/2 text-neutral-300" />
+                            )}
+                        </a>
+
+                        <div class="ms-3.5 min-w-0 grow">
+                            <h2 class="truncate text-lg leading-6">
+                                <a href={link(category.slug)} title={category.name} class="transition-all duration-150 hover:text-primary">
+                                    {category.name}
+                                </a>
+                            </h2>
+
+                            {category.items.length > 0 && (
+                                <span class="text-[13px] text-neutral-500">
+                                    {transChoice("storefront::categories.sub_categories_count", category.items.length)}
+                                </span>
+                            )}
+                        </div>
+
+                        <a
+                            href={link(category.slug)}
+                            class="ms-4 shrink-0 text-sm font-medium whitespace-nowrap text-neutral-600 transition-all duration-150 hover:text-primary"
+                        >
+                            {trans("storefront::categories.shop_all")}
+                        </a>
+                    </div>
+
+                    {category.items.length > 0 ? (
+                        <div class="grid grid-cols-2 gap-x-6 gap-y-4.5 px-5 py-4.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                            {category.items.map((subCategory) => (
+                                <div class="min-w-0">
+                                    <a
+                                        href={link(subCategory.slug)}
+                                        title={subCategory.name}
+                                        class="block truncate text-sm font-medium transition-all duration-150 hover:text-primary"
+                                    >
+                                        {subCategory.name}
+                                    </a>
+
+                                    {subCategory.items.length > 0 && (
+                                        <ul class="mt-1.5 flex flex-col gap-1">
+                                            {subCategory.items.map((item) => (
+                                                <li class="min-w-0">
+                                                    <a
+                                                        href={link(item.slug)}
+                                                        title={item.name}
+                                                        class="block truncate text-[13px] text-neutral-700 transition-all duration-150 hover:text-primary"
+                                                    >
+                                                        {item.name}
+                                                    </a>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <p class="px-5 py-4 text-sm text-neutral-500">{trans("storefront::categories.no_sub_categories")}</p>
+                    )}
+                </Panel>
+            )) : (
+                <div class="flex flex-col items-center px-3.75 pt-16 pb-15.75 text-center">
+                    <Icon name="search" class="mb-3 size-12 text-neutral-300" />
+
+                    <h2>{trans("storefront::categories.no_category_found")}</h2>
+                </div>
+            )}
+        </div>
+    </section>
+</Layout>

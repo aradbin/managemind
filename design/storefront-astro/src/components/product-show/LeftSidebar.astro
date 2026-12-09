@@ -1,0 +1,54 @@
+---
+// products/show/left_sidebar.blade.php
+import Banner from "../Banner.astro";
+import SectionTitle from "../SectionTitle.astro";
+import Icon from "../Icon.astro";
+import VerticalProduct from "../product/VerticalProduct.astro";
+import { trans, jsonEncode } from "../../lib/trans";
+
+const { upSellProducts = [], banner } = Astro.props;
+
+const chunks: any[][] = [];
+for (let i = 0; i < upSellProducts.length; i += 5) chunks.push(upSellProducts.slice(i, i + 5));
+---
+<aside class="min-w-0">
+    {upSellProducts.length > 0 && (
+        <div x-data="Carousel" class="mt-3.5 overflow-hidden max-lg:-mx-3.75 max-lg:mt-5 max-lg:border-t-8 max-lg:border-neutral-100 max-lg:px-3.75 max-lg:pt-5">
+            <SectionTitle title={trans("storefront::product.you_might_also_like")} class="mb-5 items-center gap-4 border-b-0">
+                <div x-cloak x-show="snapCount > 1" class="flex gap-3">
+                    <button
+                        type="button"
+                        class="flex h-6 w-4.5 cursor-pointer items-center justify-center text-neutral-400 transition-all duration-150 enabled:hover:text-primary disabled:cursor-default disabled:opacity-35"
+                        aria-label={trans("storefront::layouts.prev")}
+                        :disabled="!canScrollPrev"
+                        @click="scrollPrev"
+                    >
+                        <Icon name="chevron-right" class="size-4.5 -scale-x-100 rtl:scale-x-100" />
+                    </button>
+
+                    <button
+                        type="button"
+                        class="flex h-6 w-4.5 cursor-pointer items-center justify-center text-neutral-400 transition-all duration-150 enabled:hover:text-primary disabled:cursor-default disabled:opacity-35"
+                        aria-label={trans("storefront::layouts.next")}
+                        :disabled="!canScrollNext"
+                        @click="scrollNext"
+                    >
+                        <Icon name="chevron-right" class="size-4.5 rtl:-scale-x-100" />
+                    </button>
+                </div>
+            </SectionTitle>
+
+            <div x-ref="viewport" class="-me-px">
+                <div class="flex">
+                    {chunks.map((chunk) => (
+                        <div class="min-w-0 flex-none basis-full">
+                            {chunk.map((product) => <VerticalProduct data={jsonEncode(product)} />)}
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+    )}
+
+    {banner && <Banner banner={banner} class={`${upSellProducts.length > 0 ? "mt-12.5" : "mt-3.5"} hidden! lg:block!`} />}
+</aside>

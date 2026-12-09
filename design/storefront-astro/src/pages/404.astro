@@ -1,0 +1,32 @@
+---
+// errors/404.blade.php
+import Layout from "../layouts/Layout.astro";
+import { route, url } from "../lib/route";
+import { trans } from "../lib/trans";
+---
+<Layout route="404" title={trans("storefront::404.404")}>
+    <section class="mt-12.5 lg:mt-20">
+        <div class="container">
+            <div class="flex flex-col-reverse items-center justify-center gap-10.75 lg:flex-row lg:gap-7.5">
+                <div class="flex flex-col items-center text-center lg:w-4/9 lg:items-start lg:text-start xl:w-7/18">
+                    <h1 class="relative mb-6.5 pb-5.5 text-[28px] leading-9 font-medium text-neutral-900 after:absolute after:bottom-0 after:left-1/2 after:w-12.5 after:-translate-x-1/2 after:border-b-2 after:border-primary after:content-[''] lg:pb-5.25 lg:text-4xl lg:leading-11 lg:after:inset-s-0 lg:after:translate-x-0">
+                        {trans("storefront::404.page_not_found")}
+                    </h1>
+
+                    <p class="mb-11 max-w-87.5 text-neutral-500">{trans("storefront::404.unable_to_find_the_page")}</p>
+
+                    <a
+                        href={route("home")}
+                        class="rounded-default bg-primary px-8 py-2.5 text-[15px] leading-6.5 font-medium whitespace-nowrap text-white transition-colors duration-150 hover:bg-primary-hover"
+                    >
+                        {trans("storefront::404.back_to_home")}
+                    </a>
+                </div>
+
+                <div class="flex w-full items-center justify-center lg:w-7/18 xl:w-6/18">
+                    <img src={url("/build/assets/404.svg")} alt="" class="block w-100 max-w-full max-[500px]:w-4/5 lg:w-full" />
+                </div>
+            </div>
+        </div>
+    </section>
+</Layout>

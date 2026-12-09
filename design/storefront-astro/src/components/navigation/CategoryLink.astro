@@ -1,0 +1,23 @@
+---
+// <x-storefront::navigation.category-link>
+import Icon from "../Icon.astro";
+import { cx } from "../../lib/cx";
+
+const { href, title, target = null, icon = null, chevron = false, class: className } = Astro.props;
+---
+<a
+    href={href}
+    title={title}
+    target={target || undefined}
+    class={cx("category-link flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm text-neutral-800 transition-colors duration-150", className)}
+>
+    {icon && (
+        <span class="flex size-7 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-base text-neutral-600 transition-colors duration-150">
+            <i class={icon}></i>
+        </span>
+    )}
+
+    <span class="min-w-0 grow truncate transition-colors duration-150"><slot /></span>
+
+    {chevron && <Icon name="chevron-right" class="size-3.5 shrink-0 text-neutral-400 transition-colors duration-150 rtl:-scale-x-100" />}
+</a>

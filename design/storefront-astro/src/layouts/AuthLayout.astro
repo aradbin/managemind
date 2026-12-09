@@ -1,0 +1,76 @@
+---
+// auth/layout.blade.php: the login, register and password reset pages. Like
+// the original, they load their own stylesheet and only Alpine, not the
+// storefront's JavaScript.
+import "../legacy/css/pages/auth/main.css";
+import Icon from "../components/Icon.astro";
+import LanguagePicker from "../components/auth/LanguagePicker.astro";
+import { site } from "../lib/data";
+import { route, url } from "../lib/route";
+import { trans } from "../lib/trans";
+
+const { title } = Astro.props as { title: string };
+const fontUrl = `https://fonts.googleapis.com/css2?family=${site.font}:wght@300;400;500;600;700&display=swap`;
+---
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <meta content="width=device-width, initial-scale=1" name="viewport">
+
+        <title>{`${title} - ${site.storeName}`}</title>
+
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href={fontUrl} rel="stylesheet">
+
+        <style is:inline set:html={`
+    :root {
+        --base-font-family: "${site.font}", sans-serif;
+        --theme-primary: ${site.themeColor};
+        --color-primary: var(--theme-primary);
+    }
+`} />
+
+        <script>
+            // The fake backend's answers to these pages' forms, before Alpine starts.
+            import "../mock/auth-pages";
+            import "../legacy/js/pages/auth/main";
+        </script>
+    </head>
+
+    <body class="ltr" dir="ltr">
+        <div class="flex min-h-svh">
+            <div class="sticky top-0 hidden h-svh w-2/5 shrink-0 p-3 lg:block">
+                <div class="relative h-full overflow-hidden rounded-3xl">
+                    <img
+                        src={url("/build/assets/login-page-bg.png")}
+                        alt=""
+                        class="absolute inset-0 size-full object-cover"
+                    >
+                </div>
+            </div>
+
+            <div class="flex min-w-0 flex-1 flex-col p-4 sm:p-6">
+                <div class="flex items-center justify-between">
+                    <a
+                        href={route("home")}
+                        class="flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-neutral-700 transition-colors duration-150 hover:bg-primary/10 hover:text-primary"
+                    >
+                        <Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />
+
+                        {trans("user::auth.back_to_home")}
+                    </a>
+
+                    <LanguagePicker />
+                </div>
+
+                <main class="flex flex-1 items-center justify-center py-10">
+                    <div class="w-full max-w-100">
+                        <slot />
+                    </div>
+                </main>
+            </div>
+        </div>
+    </body>
+</html>

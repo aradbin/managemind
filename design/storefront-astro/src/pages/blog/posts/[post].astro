@@ -1,0 +1,91 @@
+---
+// BlogPostController::show (blogs/posts/show.blade.php)
+import Layout from "../../../layouts/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import PostMeta from "../../../components/blog/PostMeta.astro";
+import Sidebar from "../../../components/blog/Sidebar.astro";
+import ShareLinks from "../../../components/share-links/ShareLinks.astro";
+import { posts, tags } from "../../../lib/blog";
+import { site } from "../../../lib/data";
+import { absoluteUrl, route, url } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+import "../../../legacy/css/vendors/typography.css";
+
+export function getStaticPaths() {
+    return posts.map((post) => ({ params: { post: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const postTags = post.tags.map((id) => tags.find((tag) => tag.id === id)!).filter(Boolean);
+const postUrl = route("blog.posts.show", { post: post.slug });
+---
+<Layout route="blog.posts.show" title={post.title}>
+    <Fragment slot="meta">
+        <meta name="title" content={post.meta_title ?? ""}>
+        <meta name="description" content={post.meta_description ?? ""}>
+        <meta name="twitter:card" content="summary">
+        <meta property="og:url" content={absoluteUrl(postUrl)}>
+        <meta property="og:title" content={post.meta_title ?? ""}>
+        <meta property="og:description" content={post.meta_description ?? ""}>
+        <meta property="og:image" content={post.image ? absoluteUrl(url(post.image)) : ""}>
+        <meta property="og:locale" content={site.locale}>
+        {Object.keys(site.locales).map((code) => <meta property="og:locale:alternate" content={code}>)}
+    </Fragment>
+
+    <section class="mt-12.5 mb-12.5 max-lg:mt-7.5 max-md:mb-8">
+        <div class="container">
+            <div class="grid gap-7.5 lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_330px]">
+                <article class="min-w-0">
+                    <div class="relative mb-5 aspect-[100/38] overflow-hidden rounded-default max-md:aspect-[100/60]">
+                        {!post.image ? (
+                            <div class="absolute inset-0 flex items-center justify-center bg-neutral-50">
+                                <Icon name="newspaper" class="size-25 text-neutral-300" />
+                            </div>
+                        ) : (
+                            <img src={url(post.image)} alt={post.title} class="absolute size-full object-cover" />
+                        )}
+                    </div>
+
+                    <PostMeta post={post} class="mb-5" />
+
+                    <h1 class="mb-3.75 text-3xl leading-tight font-medium text-neutral-900">{post.title}</h1>
+
+                    <div class="prose max-w-none" set:html={post.description} />
+
+                    <div class="mt-7.5 flex flex-col gap-3.75 sm:flex-row sm:items-center">
+                        <p class="w-30 shrink-0 truncate font-medium text-neutral-900">{trans("storefront::blog.blog_posts.social_share")}</p>
+
+                        <ShareLinks
+                            url={absoluteUrl(postUrl)}
+                            text={post.title}
+                            linkClass="flex size-10 items-center justify-center rounded-full bg-neutral-200/70 text-lg text-neutral-600 transition-colors duration-150 hover:bg-primary hover:text-white"
+                        />
+                    </div>
+
+                    {postTags.length > 0 && (
+                        <div class="mt-7.5 flex flex-col gap-3.75 sm:flex-row sm:items-start">
+                            <p class="w-30 shrink-0 truncate font-medium text-neutral-900 sm:leading-7.5">{trans("storefront::blog.blog_posts.tags")}</p>
+
+                            <ul class="flex max-w-full flex-wrap gap-2">
+                                {postTags.map((tag) => (
+                                    <li>
+                                        <a
+                                            href={route("blog.tags.posts.index", { tag: tag.id })}
+                                            class="inline-flex h-8 items-center rounded-full bg-neutral-100 px-3.5 text-[13px] leading-5 text-neutral-700 transition-colors duration-150 hover:bg-primary/10 hover:text-primary"
+                                        >
+                                            {tag.name}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </article>
+
+                <aside class="min-w-0">
+                    <Sidebar exceptPost={post.slug} />
+                </aside>
+            </div>
+        </div>
+    </section>
+</Layout>

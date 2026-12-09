@@ -1,0 +1,19 @@
+---
+// products/index/latest_products.blade.php
+import SidebarTitle from "../SidebarTitle.astro";
+import VerticalProduct from "../product/VerticalProduct.astro";
+import { trans, jsonEncode } from "../../lib/trans";
+
+const { products } = Astro.props;
+---
+{products.length > 0 && (
+    <div class="mt-7.25 overflow-hidden max-lg:mt-11">
+        <SidebarTitle title={trans("storefront::products.latest_products")} class="mb-5" titleClass="pb-3.25" />
+
+        <div>
+            {products.slice(0, 5).map((product: any) => (
+                <VerticalProduct data={jsonEncode(product)} />
+            ))}
+        </div>
+    </div>
+)}

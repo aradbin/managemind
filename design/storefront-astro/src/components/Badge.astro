@@ -1,0 +1,19 @@
+---
+// <x-storefront::badge>
+import { cx } from "../lib/cx";
+
+const { type = "success", class: className, ...attributes } = Astro.props;
+---
+<span
+    class={cx(
+        "inline-block rounded-full px-2.5 py-1.5 text-center text-xs",
+        {
+            "bg-green-50 text-green-500": type === "success",
+            "bg-red-50 text-red-500": type === "danger",
+            "bg-blue-50 text-blue-600": type === "info",
+            "bg-amber-50 text-amber-500": type === "warning",
+        },
+        className,
+    )}
+    {...attributes}
+><slot /></span>
