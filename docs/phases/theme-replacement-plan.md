@@ -18,7 +18,7 @@
 
 The template is the specification **and** the source code. The storefront must look and feel exactly like it, pixel for pixel where the content is the same. This is a replacement, not a redesign: the current theme (`apps/storefront/src/themes/classic/`) and its three presets are removed, the template's code goes in, and that code is wired to our API and theme settings. Nothing of the old design (markup, CSS, class names, spacing, icons, animations) remains.
 
-For features, neither side wins by default. Our good features are kept, drawn with the template's own components. The template's good features are added, with the backend they need, after the owner approves each one (§7, Q4).
+For features, neither side wins by default. Our good features are kept, drawn with the template's own components. The template's good features are added, with the backend they need, as the owner decided item by item (§7, D4).
 
 ## Rules
 
@@ -138,14 +138,14 @@ The template's home, top to bottom (`pages/index.astro`, `data/home.json`). Each
 | Featured categories | Title, subtitle, 6 categories with a logo; a product tab per category | **New** `featured_categories` |
 | Three-column full-width banners | Background image, 3 banners | **New** `banners` (style `full_width_3`) |
 | Product tabs one | 4 tabs, each a product list | **New** `product_tabs` |
-| Top brands | 12 brands (logo, link) | **New** `top_brands` (Q4) |
-| Flash sale | Title, a countdown campaign, 3 vertical product lists beside it | **New** `flash_sale` (Q4) |
+| Top brands | 12 brands (logo, link) | **New** `top_brands` (D4: now) |
+| Flash sale | Title, a countdown campaign, 3 vertical product lists beside it | **New** `flash_sale` (D4: later) |
 | Two-column banners | 2 banners | `banners` (style `columns_2`) |
 | Product grid | 4 tabs over a grid | **New** `product_grid_tabs`, or the old `product_grid` reshaped (Q6) |
 | Three-column banners | 3 banners | `banners` (style `columns_3`) |
 | Product tabs two | Title, 4 tabs, vertical lists on the right | `product_tabs` (style `right`) |
 | One-column banner | 1 banner | `banners` (style `columns_1`) |
-| Blog | Title, latest posts | **New** `blog` (Q4) |
+| Blog | Title, latest posts | **New** `blog` (D4: later or never) |
 
 A tab's products come from newest, a collection, a category, or (new) recently viewed from the browser's storage.
 
@@ -169,12 +169,14 @@ In the template, `src/mock/index.ts` answers the legacy code's axios calls throu
 | `POST /cart/shipping-method` | `PUT /cart/area`: the delivery charge follows the area |
 | `POST /cart/taxes` | answered locally: we show no tax lines |
 | `GET /products` (listing, with filters, sort, page, price range) | the search, category, collection or brand page endpoint, as JSON |
-| `GET /suggestions` | categories from the layout, matched in the browser as today. Products in suggestions need a new endpoint (Q4) |
+| `GET /suggestions` | the new cached suggestions endpoint: categories and products (D4, T1) |
 | `POST /checkout` | `POST /checkout/orders`, after the phone code and Turnstile steps |
 | `GET /countries/{c}/states` | the geography file the Area field uses |
 | `storefront/featured-categories`, `tab-products`, `product-grid`, `vertical-products` | the listing endpoints, or the home page data sent with the HTML |
-| `storefront/flash-sale-products` | none, unless the flash sale is approved (Q4) |
-| `compare`, `account/wishlist`, `account/reviews`, `account/notifications`, `subscribers` | none, unless approved (Q4). Their UI stays hidden until then |
+| `storefront/flash-sale-products` | none until the flash sale is built (D4: later) |
+| `compare` | browser storage, then the product endpoint (D4, T3) |
+| `account/wishlist` | the wishlist endpoints (D4, T2) |
+| `account/reviews`, `account/notifications`, `subscribers` | none (D4: later or never). Their UI stays hidden |
 | `DELETE /storefront/cookie-bar` | the consent cookie |
 
 **Products sent with the page (D3).** The server puts the first page of a listing, and the first tab of each home product section, into `FleetCart.data`. When the template's code asks for those products, the bridge answers from that data with no network call. Other tabs, other pages and filter changes go to the API as usual. The first product photos are also preloaded with `<link rel="preload">` in the `<head>`.
@@ -283,7 +285,7 @@ All are kept, built from the template's components (§2.2, §3):
 | Checkout | Country, state, city, zip, shipping method, gateways, create account | Phone, name, Area, address line, email per setting, COD or online, phone code | Template's layout and fields' look; our fields and rules |
 | Order complete | Summary and thanks | Payment box, next steps | Template's page with our details in its panels |
 | Sign in | Email and password | Code by email or SMS | Template's auth layout with our two steps |
-| Account | Separate pages with a side menu | One page with tabs | Template's: a URL per page (Q5) |
+| Account | Separate pages with a side menu | One page with tabs | Template's: a URL per page (D5) |
 | Features vs trust badges | Free icon, title, subtitle | Fixed icons | Template's `features` |
 | Footer | About, contact, social links, menus, payment icons, newsletter | Contact, categories, pages, business details, legal pages, ways to pay, language | Template's footer; business details and legal pages are required (phase-3-plan §3.11) and go in its columns |
 | Cookie bar | OK only | Accept and Decline | Template's bar with our two buttons |
@@ -346,7 +348,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
    - track, confirm and Meta checkout;
    - account and sign-in;
    - static pages, 404 and store messages;
-   - then whatever Q4 approves.
+   - categories, brands, compare, contact and the wishlist (D4, D5).
 6. **Settings:** every setting the admin edits must visibly work on the new theme:
    - colours with the contrast check;
    - font and radius;
@@ -386,7 +388,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - the demo store is loaded with the template's sample content as a local fixture: the same products, texts and images (Q11);
   - the original template and the wired theme are screenshotted at 1440 px and 390 px for every page the template has;
   - the screenshots go side by side, with a pixel diff, in `docs/phases/theme-replacement-report.md`;
-  - a difference not caused by content is a bug. Taka instead of dollars, and features hidden until Q4 approves them, count as content and are listed.
+  - a difference not caused by content is a bug. Taka instead of dollars, and features D4 leaves for later or never, count as content and are listed.
 - **Bangla:** screenshots of home, product and checkout in bn at 390 px.
 - **Documents:**
   - a new ADR, "The storefront theme is replaced with the FleetCart template", superseding ADR 0035. It records the rules, the token and section mapping, the migration and the "Designed by the agent" list;
