@@ -177,6 +177,8 @@ In the template, `src/mock/index.ts` answers the legacy code's axios calls throu
 | `compare`, `account/wishlist`, `account/reviews`, `account/notifications`, `subscribers` | none, unless approved (Q4). Their UI stays hidden until then |
 | `DELETE /storefront/cookie-bar` | the consent cookie |
 
+**Products sent with the page (D3).** The server puts the first page of a listing, and the first tab of each home product section, into `FleetCart.data`. When the template's code asks for those products, the bridge answers from that data with no network call. Other tabs, other pages and filter changes go to the API as usual. The first product photos are also preloaded with `<link rel="preload">` in the `<head>`.
+
 `request.ts`'s job (session-dependent parts after load) is done by the bridge's `session.ts`: cart count, signed-in parts, and the account, order and thanks pages' data.
 
 The wrapper offers exactly what the template uses (D2): `get`, `post`, `put` and `delete` with `params` and `signal`; `defaults.baseURL` and `defaults.headers.common`; `isAxiosError` and `isCancel`; answers as `{ data, status }`, and failures rejected with `error.response.{ data, status }` in FleetCart's `{ message, errors }` shape. Anything else the template calls fails loudly in a test.
@@ -275,7 +277,7 @@ Each needs the owner's approval (Q4). "Backend" says what has to be added.
 
 | Feature | Template | Ours | Plan |
 | --- | --- | --- | --- |
-| Listing | Alpine draws the products from `GET /products` | Server-rendered | Template's; how the first page renders is Q3 |
+| Listing | Alpine draws the products from `GET /products` | Server-rendered | Template's; the first page's products come with the HTML (D3) |
 | Product options | FleetCart variations (text, colour, image) | Options and variants by ID; colour dots by name | Template's pickers on our data |
 | Cart | Coupon, shipping method, taxes | Promo code, delivery by area | Template's page; shipping method becomes the delivery note |
 | Checkout | Country, state, city, zip, shipping method, gateways, create account | Phone, name, Area, address line, email per setting, COD or online, phone code | Template's layout and fields' look; our fields and rules |
@@ -407,16 +409,17 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
 - **D2. axios is replaced by a small wrapper, at build time** (owner, Dec 9; Q2, option 1). The build config points the name `axios` at our module, about 1 KB, so the template's files stay unchanged. The wrapper hands each call straight to the bridge (§5); there is no axios adapter. It saves about 22 KB per page, which D1's 80 KB assumes: with real axios the product page would be about 97 KB.
 
+- **D3. The first products come with the page; Alpine draws them** (owner, Dec 9; Q3, option 2). In the template, listings and every home product section show placeholder cards, then fetch their products once Alpine starts. Here, the first page of a listing and the first tab of each home section are sent in the page as data (`FleetCart.data`), and the bridge answers the template's first request from it, so:
+  - the template's code and markup are unchanged, and Alpine draws the same cards;
+  - the HTML stays cacheable, with no uncached API call per view (about six per home view otherwise);
+  - the first product photos are preloaded in the `<head>`, so they download while the JavaScript loads.
+
+  Without JavaScript, listings and home sections show no products, as in the template. There is no `<noscript>` fallback; the sitemap covers crawlers. If the category page misses Lighthouse's 2.5 s LCP on the preview, drawing the first cards on the server (Q3's option 3) is proposed to the owner as the fix.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1 and Q2 are answered above as D1 and D2.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q3 are answered above as D1–D3.
 
-3. **The listing's first page, and pages without JavaScript.** The template's listing is drawn by Alpine after load: no products without JavaScript, a later largest paint, and crawlers must run scripts. Options:
-   - render the first page on the server in the template's own card markup, which Alpine then takes over;
-   - send its data with the HTML only;
-   - leave it as the template does.
-
-   *Recommendation: the first option.*
 4. **The template's features** (§7.2). Which to build now, later or never? *Recommendation:*
    - now: T1, T2, T3, T5, T6, T11, T12, T18–T21, T23;
    - later: T4, T7, T8, T16 up-sells, T17, T22;
