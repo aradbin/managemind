@@ -245,7 +245,7 @@ All are kept, built from the template's components (§2.2, §3):
 
 ### 7.2 The template's, which we don't have
 
-Each needs the owner's approval (Q4). "Backend" says what has to be added.
+"Backend" says what has to be added. What is built now, later or never is decided in D4.
 
 | # | Feature | Backend |
 | --- | --- | --- |
@@ -416,15 +416,17 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
   Without JavaScript, listings and home sections show no products, as in the template. There is no `<noscript>` fallback; the sitemap covers crawlers. If the category page misses Lighthouse's 2.5 s LCP on the preview, drawing the first cards on the server (Q3's option 3) is proposed to the owner as the fix.
 
+- **D4. Which of the template's features are built** (owner, Dec 9; Q4, the recommended split). The rest keep their UI hidden; the visual check lists them as content differences.
+  - **Now, no backend:** T3 compare (browser storage), T12 categories index, T19 price slider, T20 zoom and lightbox, T21 share links, T23 side cart, bottom navigation, side menu, scroll to top.
+  - **Now, small backend:** T1 product suggestions (a cached endpoint) and the category picker (a category filter on search); T5 brands (a list endpoint, `/brands` and `/brands/{slug}`, a logo per brand value with its admin picker); T6 the primary menu and the mega menu's icon and panel image per top-level category (theme settings and their admin editor); T11 the contact form (to the store's email, Turnstile, rate limit); T16's sidebar banner (a theme setting); T18 list view and items per page.
+  - **Now, medium backend:** T2 wishlist (a table, three account endpoints, the account page, the header count; a guest is sent to sign in; hidden when accounts are off).
+  - **Later, each its own plan after the switch:** T4 ratings and reviews, T7 flash sale, T8 newsletter, T9 blog (later or never), T16's up-sells, T17 cross-sells, T22 most searched keywords.
+  - **Never:** T10 custom options, T13 currency switcher, T14 passwords and social login (the template's login and register screens run our sign-in by code), T15 account notifications and downloads.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q3 are answered above as D1–D3.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q4 are answered above as D1–D4.
 
-4. **The template's features** (§7.2). Which to build now, later or never? *Recommendation:*
-   - now: T1, T2, T3, T5, T6, T11, T12, T18–T21, T23;
-   - later: T4, T7, T8, T16 up-sells, T17, T22;
-   - never: T10, T13, T14, T15;
-   - T9 (blog) later or never.
 5. **Routes beyond the twelve templates:** brand listing, categories and brands indexes, compare, contact, account pages with their own URLs. Add the route kinds and templates? *Recommendation: yes for those Q4 approves.*
 6. **Section types.** With no production stores, the schema can be reshaped. Options:
    - keep our nine section types, with agent-designed renderers, and add the template's;
