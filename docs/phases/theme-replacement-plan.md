@@ -78,23 +78,23 @@ These are the owner's rules, adjusted for this template, which is an Astro port 
 | Shop, search (`/products?query=`) | `Listing` (search) | `/search?q=` |
 | Category listing | `Listing` (category) | `/categories/{slug}` |
 | none (same markup) | `Listing` (collection) | `/collections/{slug}` |
-| Brand listing | `Listing` (brand): **new route kind** (Q5) | `/brands/{slug}` |
+| Brand listing | `Listing` (brand): **new route kind** (D5) | `/brands/{slug}` |
 | Tag listing | `Listing` (search for the tag) | `/search?q={tag}` |
 | Product | `Product` | `/products/{slug}` |
 | Cart | `Cart` | `/cart` |
 | Checkout | `Checkout` | `/checkout` |
 | Order complete | `Thanks` | `/orders/thanks` |
-| Account dashboard, orders, order view, addresses, profile | `Account`, one URL per tab (Q5) | `/account`, `/account/orders`, … |
-| Account wishlist | `Account` (Q4) | `/account/wishlist` |
-| Login, register | `Account`, signed out | `/account` |
-| Password reset | none: we sign in with a code (Q4) | none |
-| Account downloads, notifications, reviews | none, unless approved (Q4) | none |
-| Categories index | **new** `Categories` template (Q5) | `/categories` |
-| Brands index | **new** `Brands` template (Q4, Q5) | `/brands` |
-| Compare | **new** `Compare` template (Q4, Q5) | `/compare` |
-| Contact | **new** `Contact` template (Q4, Q5) | `/contact` |
+| Account dashboard, orders, order view, addresses, profile | `Account`, one URL per tab (D5) | `/account`, `/account/orders`, `/account/orders/{number}`, `/account/addresses`, `/account/profile` |
+| Account wishlist | `Account` (D4) | `/account/wishlist` |
+| Login, register | `Account`, signed out: the login card runs sign-in by code; register is unused (D5) | `/account` |
+| Password reset | none: we sign in with a code (D4) | none |
+| Account downloads, notifications, reviews | none (D4) | none |
+| Categories index | **new** `Categories` template (D5) | `/categories` |
+| Brands index | **new** `Brands` template (D5) | `/brands` |
+| Compare | **new** `Compare` template (D5) | `/compare` |
+| Contact | **new** `Contact` template (D5) | `/contact` |
 | CMS page | `StaticPage` | `/pages/{slug}` |
-| Blog pages | none, unless approved (Q4) | none |
+| Blog pages | none (D4) | none |
 | 404 | `NotFound` | any |
 | none | `StoreMessage` (maintenance, closed, not found, busy): designed by the agent from the template's 404 | any |
 
@@ -338,7 +338,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
    - the axios wrapper and its alias (D2), with unit tests for every part of axios the template uses;
    - the bridge's skeleton;
    - the JavaScript budget check (D1): `expectScriptBudget` in `e2e/tests/helpers.ts` follows each script's imports, against one budget for every page.
-4. **Wire the layout:** head (SEO, fonts, tokens as CSS variables, the preview listener), top nav, header and search, menus, side menu, side cart, bottom navigation, footer, consent, chat buttons, scroll to top. Every template takes the same props as today (`[...path].astro`), so `[...path].astro` and `lib/` change only where new routes need it (Q5).
+4. **Wire the layout:** head (SEO, fonts, tokens as CSS variables, the preview listener), top nav, header and search, menus, side menu, side cart, bottom navigation, footer, consent, chat buttons, scroll to top. Every template takes the same props as today (`[...path].astro`), so `[...path].astro` and `lib/` change only where the new routes need it (D5).
 5. **Wire the pages** in this order:
    - home and its sections;
    - listing and product;
@@ -423,11 +423,26 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - **Later, each its own plan after the switch:** T4 ratings and reviews, T7 flash sale, T8 newsletter, T9 blog (later or never), T16's up-sells, T17 cross-sells, T22 most searched keywords.
   - **Never:** T10 custom options, T13 currency switcher, T14 passwords and social login (the template's login and register screens run our sign-in by code), T15 account notifications and downloads.
 
+- **D5. New routes and templates** (owner, Dec 9; Q5, as recommended). Path segments stay English in both languages, under the language prefix, with `hreflang`. The contract grows from 12 templates to 16: `Categories`, `Brands`, `Contact` and `Compare` are new; `Listing` gets a brand mode; `Account` takes a `tab`.
+
+  | URL | Kind | Cached / indexed | Needs |
+  | --- | --- | --- | --- |
+  | `/categories` | `categories` | yes / yes | The layout's category tree |
+  | `/brands` | `brands` | yes / yes | `/v1/store/pages/brands` |
+  | `/brands/{slug}` | `brand` (slug) | yes / yes | Brand slugs: a slug per brand value per language, old slugs redirect as products' do; a `brands` sitemap part; cache tags |
+  | `/contact` | `contact` | yes / yes | The layout's contact details; `POST /api/contact` |
+  | `/compare` | shell | shell / no | Browser storage and the product endpoint |
+  | `/account` | shell | shell / no | Signed out: the template's login card with our sign-in by code. Signed in: the dashboard |
+  | `/account/orders`, `/account/addresses`, `/account/profile` | shells | shell / no | Existing endpoints |
+  | `/account/orders/{number}` | shell | shell / no | A new endpoint for one of the shopper's own orders, in the template's order view; account order cards open it instead of tracking |
+  | `/account/wishlist` | shell | shell / no | The wishlist endpoints (D4) |
+
+  Not added: `/login`, `/register` and `/password/reset` (sign-up and sign-in are one screen by code; the template's register page and "Create account" link go unused, on the "Designed by the agent" list), tag listings (tags link to `/search?q=`), the blog. `robots.txt` disallows `/compare` and `/account/*`; `/categories`, `/brands` and `/contact` go in the sitemap's `pages` part.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q4 are answered above as D1–D4.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q5 are answered above as D1–D5.
 
-5. **Routes beyond the twelve templates:** brand listing, categories and brands indexes, compare, contact, account pages with their own URLs. Add the route kinds and templates? *Recommendation: yes for those Q4 approves.*
 6. **Section types.** With no production stores, the schema can be reshaped. Options:
    - keep our nine section types, with agent-designed renderers, and add the template's;
    - replace them with the template's set.
