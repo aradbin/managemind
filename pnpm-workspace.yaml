@@ -77,11 +77,17 @@ catalog:
 # workspace's own zod has the fix. Remove once Astro's update is in.
 # undici, under Astro, wrangler and the Sentry CLI, is moved to each line's
 # fix for GHSA-xjj6-f33q-929c; remove once they depend on it themselves.
+# cross-spawn, under the admin's PWA plugin (workbox-build), is moved to the
+# fix for GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f;
+# ws, under wrangler's miniflare, to the fix for GHSA-37g9-w4hg-h9qr (Dec
+# 2026). Remove once they depend on the fixed versions themselves.
 overrides:
   astro>zod: 4.6.7
+  cross-spawn@7: 7.1.2
   undici@6: 6.29.1
   undici@7: 7.30.1
   undici@8: 8.12.2
+  ws@8: 8.23.1
 
 # GHSA-fc5q-39xc-vjpf (picomatch ReDoS through repeated extglobs, Nov 2026)
 # has no fixed picomatch yet, so no override can move past it. picomatch

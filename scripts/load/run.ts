@@ -6,8 +6,8 @@
 // and latency percentiles; with the Workers' names it also reads their CPU
 // time from Workers Logs for the run's window.
 //
-//   tsx load/run.ts --storefront-url <url> --api-url <url> --store-host demo-fashion.<store domain>
-//     [--store demo-fashion] [--requests 3000] [--concurrency 20] [--orders 20]
+//   tsx load/run.ts --storefront-url <url> --api-url <url> --store-host demo.<store domain>
+//     [--store demo] [--requests 3000] [--concurrency 20] [--orders 20]
 //     [--api-worker <name> --storefront-worker <name>]   (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)
 import { notice, parseArgs, summary } from '../lib/actions';
 import { Cloudflare } from '../lib/cloudflare';
@@ -15,7 +15,7 @@ import { Cloudflare } from '../lib/cloudflare';
 const args = parseArgs(process.argv.slice(2));
 const storefront = (args.get('storefront-url') ?? '').replace(/\/$/, '');
 const api = (args.get('api-url') ?? '').replace(/\/$/, '');
-const store = args.get('store') ?? 'demo-fashion';
+const store = args.get('store') ?? 'demo';
 const storeHost = args.get('store-host') ?? `${store}.localhost`;
 const total = Number(args.get('requests') ?? 3000);
 const concurrency = Number(args.get('concurrency') ?? 20);

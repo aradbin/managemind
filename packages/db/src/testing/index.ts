@@ -3,7 +3,7 @@
 // Postgres server in TEST_DATABASE_URL, rebuilt once per test run.
 import pg from 'pg';
 import { runMigrations } from '../migrate';
-import { DEMO_TENANTS, seed } from '../seed';
+import { DEMO_TENANTS, type SeedTenant, seed } from '../seed';
 import { FIXTURES } from './fixtures';
 
 export { FIXTURES } from './fixtures';
@@ -12,7 +12,20 @@ export { FIXTURES } from './fixtures';
 export const APP_ROLE = 'mm_app_test';
 /** Advisory lock key that serializes test database setup across packages. */
 const SETUP_LOCK = 72_616_001;
-export const [TENANT_A, TENANT_B] = DEMO_TENANTS.map((t) => t.id) as [string, string];
+/**
+ * The tests' two stores: the demo store (so a demo reset has its catalog to
+ * add) and a second, Bangla store that exists only in test databases.
+ */
+export const TEST_TENANTS: readonly SeedTenant[] = [
+  ...DEMO_TENANTS,
+  {
+    id: '0199d000-0000-7000-8000-00000000f002',
+    slug: 'second-store',
+    name: 'দ্বিতীয় দোকান',
+    defaultLocale: 'bn',
+  },
+];
+export const [TENANT_A, TENANT_B] = TEST_TENANTS.map((t) => t.id) as [string, string];
 
 /** Connection strings for one test database: as the owner, and as the app role. */
 export function testUrls(database: string): { ownerUrl: string; appUrl: string } {
@@ -63,7 +76,7 @@ export async function storeTables(client: pg.Client): Promise<string[]> {
 
 /**
  * Creates (if needed) and rebuilds `database`: empty schemas, all migrations,
- * the app login role, the demo tenants and one fixture row per tenant per
+ * the app login role, the test tenants and one fixture row per tenant per
  * store table.
  */
 export async function prepareTestDatabase(database: string): Promise<void> {
@@ -100,7 +113,7 @@ export async function prepareTestDatabase(database: string): Promise<void> {
       await owner.query('drop schema if exists store, platform, ref, app, drizzle cascade');
       await runMigrations(ownerUrl);
       await owner.query(`grant app_rw to ${APP_ROLE}`);
-      await seed(ownerUrl);
+      await seed(ownerUrl, TEST_TENANTS);
       // Staff tables (push devices, alert choices) point at a platform user.
       await owner.query(
         "insert into platform.users (name, email) values ('Fixture Staff', 'fixture-staff@example.test')",

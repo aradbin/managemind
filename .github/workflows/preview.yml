@@ -219,15 +219,15 @@ jobs:
         run: |
           u="${STOREFRONT_URL%/}"
           pnpm dlx @lhci/cli@0.15.1 autorun --config=e2e/lighthouse/lighthouserc.json \
-            --collect.url="$u/?store=demo-fashion" \
-            --collect.url="$u/categories/sarees?store=demo-fashion" \
-            --collect.url="$u/products/red-jamdani-saree?store=demo-fashion" \
-            --collect.url="$u/?store=demo-grocery" \
-            --collect.url="$u/cart?store=demo-grocery" \
-            --collect.url="$u/checkout?store=demo-grocery" \
-            --collect.url="$u/track?store=demo-grocery" \
-            --collect.url="$u/orders/thanks?store=demo-grocery&payment=paid" \
-            --collect.url="$u/c?store=demo-grocery"
+            --collect.url="$u/?store=demo" \
+            --collect.url="$u/categories/sarees?store=demo" \
+            --collect.url="$u/products/red-jamdani-saree?store=demo" \
+            --collect.url="$u/bn?store=demo" \
+            --collect.url="$u/bn/cart?store=demo" \
+            --collect.url="$u/bn/checkout?store=demo" \
+            --collect.url="$u/bn/track?store=demo" \
+            --collect.url="$u/bn/orders/thanks?store=demo&payment=paid" \
+            --collect.url="$u/bn/c?store=demo"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && steps.lighthouse.outcome != 'skipped' }}
         with:

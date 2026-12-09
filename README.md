@@ -21,7 +21,7 @@ pnpm check       # all of the above
 
 # Apply database migrations (uses DATABASE_URL_MIGRATIONS or DATABASE_URL)
 pnpm --filter @managemind/db db:migrate
-# Add the two demo stores (demo-fashion, demo-grocery); safe to rerun
+# Add the demo store (demo); safe to rerun
 pnpm --filter @managemind/db db:seed
 # Local database for wrangler dev (migrate, seed, app login role with RLS on)
 pnpm --filter @managemind/db db:dev-setup
@@ -67,7 +67,7 @@ Dependency updates come from Renovate (`renovate.json`): one weekly group for mi
 
 ## Previews
 
-`.github/workflows/preview.yml` gives every pull request its own Workers, `managemind-api-pr-<n>` and `managemind-storefront-pr-<n>` on workers.dev. It runs the Playwright smoke test (`e2e/`) against them and posts the URLs in a PR comment. Open a demo store with `?store=demo-fashion` or `?store=demo-grocery`.
+`.github/workflows/preview.yml` gives every pull request its own Workers, `managemind-api-pr-<n>` and `managemind-storefront-pr-<n>` on workers.dev. It runs the Playwright smoke test (`e2e/`) against them and posts the URLs in a PR comment. Open the demo store with `?store=demo` (English) or `/bn?store=demo` (Bangla).
 
 - **Database:** the shared Neon branch `preview`. Add the `db-branch` label for the PR's own branch `pr-<n>`, which you need when the PR changes migrations.
 - **Queues:** each preview consumes its own outbox queue, `managemind-outbox-pr-<n>`, and import queue, `managemind-imports-pr-<n>` (with its dead-letter queue), so notifications and spreadsheet imports run on previews too.
@@ -86,7 +86,7 @@ API_URL=http://localhost:8787 STOREFRONT_URL=http://localhost:4321 EXPECT_ENVIRO
 
 `.github/workflows/deploy.yml` deploys `master` after CI passes on it.
 
-1. It provisions and migrates: queues, KV, R2 buckets with lifecycle rules, then the migrations, the placeholder plans and the demo stores, then the `mm_app` role and its Hyperdrive config. This is idempotent (`scripts/production/provision.ts`).
+1. It provisions and migrates: queues, KV, R2 buckets with lifecycle rules, then the migrations, the placeholder plans and the demo store with its sample data, then the `mm_app` role and its Hyperdrive config. This is idempotent (`scripts/production/provision.ts`).
 2. It sets the DNS records and zone settings (`scripts/production/zones.ts`), uploads source maps to Sentry, then deploys `managemind-api`, then `managemind-storefront`.
 3. It smoke-tests `/health` (until it reports the new commit), `/health/deep`, the admin and the storefront; then, without blocking, the shop API and a storefront cache hit ([docs/runbooks/deploy.md](docs/runbooks/deploy.md)).
 

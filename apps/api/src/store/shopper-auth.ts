@@ -59,7 +59,7 @@ export interface ShopperAuthOptions {
   /** The store transaction's database handle. */
   db: unknown;
   secret: string;
-  /** The store's origin, e.g. https://demo-fashion.managemind.store. */
+  /** The store's origin, e.g. https://demo.managemind.store. */
   origin: string;
   storeName: string;
   sendCode: (input: { email: string; code: string; locale: Locale }) => void;

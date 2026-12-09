@@ -59,7 +59,7 @@ export const CART_COUNT_COOKIE = 'mm_cart_n';
 const CART_MAX_AGE = 30 * 86_400;
 
 const Host = z.object({
-  'x-forwarded-host': z.string().min(1).max(253).openapi({ example: 'demo-fashion.localhost' }),
+  'x-forwarded-host': z.string().min(1).max(253).openapi({ example: 'demo.localhost' }),
 });
 const LocaleQuery = z.object({ locale: z.enum(['bn', 'en']).optional() });
 const VariantParam = z.object({ variantId: z.uuid() });

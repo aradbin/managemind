@@ -1,4 +1,4 @@
-// Local development database: migrate, seed the demo stores, and create a
+// Local development database: migrate, seed the demo store, and create a
 // login role in app_rw for wrangler dev, so local requests run with RLS on,
 // exactly like production. Local only: the password is not a secret.
 import pg from 'pg';

@@ -1,4 +1,4 @@
-// A small demo catalog for the two demo stores (phase-3-plan §8, §12), so
+// A small demo catalog for the demo store (phase-3-plan §8, §12), so
 // previews, the E2E suite and Lighthouse have real pages: categories,
 // products with options and brands, a collection, static pages and a
 // published theme preset. Idempotent: a store that already has the demo
@@ -47,7 +47,8 @@ interface DemoProduct {
 interface DemoStore {
   slug: string;
   preset: 'fashion' | 'grocery' | 'general';
-  categories: Text[];
+  /** Each category's SKU prefix goes on its products' SKUs. */
+  categories: (Text & { sku: string })[];
   brands: Text[];
   collection: Text;
   products: DemoProduct[];
@@ -65,21 +66,86 @@ const weight = {
   ],
 };
 
+/**
+ * The demo store's catalog: fashion with sizes and groceries with weights,
+ * in Bangla and English. Groceries are made first, so the home page's newest
+ * products are the fashion ones.
+ */
 export const DEMO_CATALOGS: DemoStore[] = [
   {
-    slug: 'demo-fashion',
-    preset: 'fashion',
+    slug: 'demo',
+    preset: 'general',
     categories: [
-      { bn: 'শাড়ি', en: 'Sarees' },
-      { bn: 'পাঞ্জাবি', en: 'Panjabis' },
-      { bn: 'থ্রি-পিস', en: 'Three-piece' },
+      { bn: 'শাড়ি', en: 'Sarees', sku: 'FAS' },
+      { bn: 'পাঞ্জাবি', en: 'Panjabis', sku: 'FAS' },
+      { bn: 'থ্রি-পিস', en: 'Three-piece', sku: 'FAS' },
+      { bn: 'চাল ও ডাল', en: 'Rice and lentils', sku: 'GRO' },
+      { bn: 'তেল ও মসলা', en: 'Oil and spices', sku: 'GRO' },
+      { bn: 'চা ও কফি', en: 'Tea and coffee', sku: 'GRO' },
     ],
     brands: [
       { bn: 'রঙ', en: 'Rang' },
       { bn: 'দেশাল', en: 'Deshal' },
+      { bn: 'প্রাণ', en: 'Pran' },
+      { bn: 'তীর', en: 'Teer' },
     ],
-    collection: { bn: 'ঈদ কালেকশন', en: 'Eid collection' },
+    collection: { bn: 'আজকের অফার', en: 'Today’s deals' },
     products: [
+      {
+        title: { bn: 'মিনিকেট চাল', en: 'Miniket rice' },
+        category: 3,
+        brand: 3,
+        price: 7_800,
+        option: weight,
+        stock: 40,
+      },
+      {
+        title: { bn: 'মসুর ডাল', en: 'Red lentils' },
+        category: 3,
+        brand: 2,
+        price: 11_500,
+        compareAt: 12_500,
+        option: weight,
+        stock: 25,
+      },
+      {
+        title: { bn: 'সয়াবিন তেল ১ লিটার', en: 'Soybean oil 1 litre' },
+        category: 4,
+        brand: 3,
+        price: 18_900,
+        stock: 30,
+      },
+      {
+        title: { bn: 'হলুদের গুঁড়া', en: 'Turmeric powder' },
+        category: 4,
+        brand: 2,
+        price: 6_500,
+        option: weight,
+        stock: 0,
+      },
+      {
+        title: { bn: 'মরিচের গুঁড়া', en: 'Chilli powder' },
+        category: 4,
+        brand: 2,
+        price: 7_000,
+        stock: 18,
+      },
+      {
+        title: { bn: 'সিলেটি চা পাতা', en: 'Sylhet tea leaves' },
+        category: 5,
+        brand: 2,
+        price: 24_000,
+        compareAt: 26_000,
+        stock: 12,
+      },
+      {
+        title: { bn: 'ইনস্ট্যান্ট কফি', en: 'Instant coffee' },
+        category: 5,
+        brand: 3,
+        price: 45_000,
+        stock: 9,
+      },
+      { title: { bn: 'গ্রিন টি', en: 'Green tea' }, category: 5, brand: 2, price: 32_000, stock: 6 },
       {
         title: { bn: 'লাল জামদানি শাড়ি', en: 'Red Jamdani saree' },
         category: 0,
@@ -144,77 +210,6 @@ export const DEMO_CATALOGS: DemoStore[] = [
       },
     ],
   },
-  {
-    slug: 'demo-grocery',
-    preset: 'grocery',
-    categories: [
-      { bn: 'চাল ও ডাল', en: 'Rice and lentils' },
-      { bn: 'তেল ও মসলা', en: 'Oil and spices' },
-      { bn: 'চা ও কফি', en: 'Tea and coffee' },
-    ],
-    brands: [
-      { bn: 'প্রাণ', en: 'Pran' },
-      { bn: 'তীর', en: 'Teer' },
-    ],
-    collection: { bn: 'আজকের অফার', en: 'Today’s deals' },
-    products: [
-      {
-        title: { bn: 'মিনিকেট চাল', en: 'Miniket rice' },
-        category: 0,
-        brand: 1,
-        price: 7_800,
-        option: weight,
-        stock: 40,
-      },
-      {
-        title: { bn: 'মসুর ডাল', en: 'Red lentils' },
-        category: 0,
-        brand: 0,
-        price: 11_500,
-        compareAt: 12_500,
-        option: weight,
-        stock: 25,
-      },
-      {
-        title: { bn: 'সয়াবিন তেল ১ লিটার', en: 'Soybean oil 1 litre' },
-        category: 1,
-        brand: 1,
-        price: 18_900,
-        stock: 30,
-      },
-      {
-        title: { bn: 'হলুদের গুঁড়া', en: 'Turmeric powder' },
-        category: 1,
-        brand: 0,
-        price: 6_500,
-        option: weight,
-        stock: 0,
-      },
-      {
-        title: { bn: 'মরিচের গুঁড়া', en: 'Chilli powder' },
-        category: 1,
-        brand: 0,
-        price: 7_000,
-        stock: 18,
-      },
-      {
-        title: { bn: 'সিলেটি চা পাতা', en: 'Sylhet tea leaves' },
-        category: 2,
-        brand: 0,
-        price: 24_000,
-        compareAt: 26_000,
-        stock: 12,
-      },
-      {
-        title: { bn: 'ইনস্ট্যান্ট কফি', en: 'Instant coffee' },
-        category: 2,
-        brand: 1,
-        price: 45_000,
-        stock: 9,
-      },
-      { title: { bn: 'গ্রিন টি', en: 'Green tea' }, category: 2, brand: 0, price: 32_000, stock: 6 },
-    ],
-  },
 ];
 
 export const ownerActor = (tenantId: string): Actor => ({
@@ -227,7 +222,7 @@ export const ownerActor = (tenantId: string): Actor => ({
 });
 
 /**
- * Adds the demo catalog to each demo store that doesn't have it yet; returns
+ * Adds the demo catalog to the demo store if it doesn't have it yet; returns
  * the slugs filled. `storefront` gives a store its storefront settings
  * (tracking IDs, chat) when its catalog is first added; later edits in the
  * admin are kept.
@@ -295,7 +290,7 @@ export async function seedDemoCatalog(
             variant: {
               price: p.price,
               compareAtPrice: p.compareAt ?? null,
-              sku: skuOf(demo.slug, p.title.en),
+              sku: skuOf(demo.categories[p.category]?.sku as string, p.title.en),
             },
             categoryIds: [categoryIds[p.category] as string],
             attributes: [
@@ -323,7 +318,7 @@ export async function seedDemoCatalog(
                 compareAtPrice: p.compareAt
                   ? p.compareAt + i * Math.round(p.price / 10 / 100) * 100
                   : null,
-                sku: `${skuOf(demo.slug, p.title.en)}-${i + 1}`,
+                sku: `${skuOf(demo.categories[p.category]?.sku as string, p.title.en)}-${i + 1}`,
               }),
             );
           }
@@ -391,8 +386,8 @@ const slugOf = (text: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-const skuOf = (store: string, title: string) =>
-  `${store.split('-')[1]?.slice(0, 3).toUpperCase()}-${slugOf(title).toUpperCase().slice(0, 20)}`;
+const skuOf = (prefix: string, title: string) =>
+  `${prefix}-${slugOf(title).toUpperCase().slice(0, 20)}`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const url = process.env.DATABASE_URL_MIGRATIONS ?? process.env.DATABASE_URL;
@@ -407,7 +402,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(
       filled.length
         ? `Demo catalog added to: ${filled.join(', ')}`
-        : 'Demo catalogs already present.',
+        : 'The demo catalog is already present.',
     );
   } finally {
     await client.end();

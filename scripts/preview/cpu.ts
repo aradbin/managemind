@@ -67,7 +67,7 @@ const BURST = {
   backOffice: 10,
 };
 
-/** One of each storefront page type on demo-fashion (scripts/demo/catalog.ts). */
+/** One of each storefront page type on the demo store (scripts/demo/catalog.ts). */
 const STORE_PAGES = [
   { path: '/', api: '/v1/store/pages/home', label: 'Home' },
   { path: '/categories/sarees', api: '/v1/store/pages/categories/sarees', label: 'Category' },
@@ -212,7 +212,7 @@ for (let i = 0; i < BURST.bulk; i++) {
 const failures: string[] = [];
 for (const page of STORE_PAGES) {
   for (let i = 0; i < BURST.page; i++) {
-    const query = `${page.query ? `${page.query}&` : ''}store=demo-fashion`;
+    const query = `${page.query ? `${page.query}&` : ''}store=demo`;
     const res = await fetch(`${storefront}${page.path}?${query}`);
     await res.arrayBuffer();
     if (!res.ok) failures.push(`${page.label} page: ${res.status}`);

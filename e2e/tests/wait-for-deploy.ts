@@ -4,7 +4,7 @@ import { API, STOREFRONT } from './urls';
 
 export default async function waitForDeploy(): Promise<void> {
   const deadline = Date.now() + 90_000;
-  for (const url of [`${API}/health`, `${STOREFRONT}/?store=demo-fashion`]) {
+  for (const url of [`${API}/health`, `${STOREFRONT}/?store=demo`]) {
     for (;;) {
       const status = await fetch(url).then(
         (r) => r.status,
