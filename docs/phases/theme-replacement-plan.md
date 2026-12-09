@@ -335,7 +335,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
    - the template's browser libraries in the workspace catalog;
    - the axios alias (Q2);
    - the bridge's skeleton;
-   - the JavaScript budget check (D1): `expectScriptBudget` in `e2e/tests/helpers.ts` follows each script's imports, and takes the budget by page kind.
+   - the JavaScript budget check (D1): `expectScriptBudget` in `e2e/tests/helpers.ts` follows each script's imports, against one budget for every page.
 4. **Wire the layout:** head (SEO, fonts, tokens as CSS variables, the preview listener), top nav, header and search, menus, side menu, side cart, bottom navigation, footer, consent, chat buttons, scroll to top. Every template takes the same props as today (`[...path].astro`), so `[...path].astro` and `lib/` change only where new routes need it (Q5).
 5. **Wire the pages** in this order:
    - home and its sections;
@@ -374,7 +374,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - `pnpm build`;
   - `pnpm --filter @managemind/sdk generate` with no diff;
   - `scripts/bundle-size.mjs`.
-- **JavaScript budget per page** (D1): 60 KB, and 80 KB on product pages, gzipped and cold, counting every file a page's scripts import. Each page's number goes in the report.
+- **JavaScript budget per page** (D1): 80 KB on every page, gzipped and cold, counting every file a page's scripts import. Each page's number goes in the report.
 - **E2E:** the full suite against local Workers (README: "Run the smoke test against local Workers"):
   - the selectors are updated to the new markup;
   - no flow is deleted and no assertion weakened, so every flow that passes today passes after;
@@ -399,7 +399,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 ### 12.1 Decided
 
 - **D1. The JavaScript budget is raised to fit the template** (owner, Dec 9; Q1, option 1). The template's code is loaded as it is: nothing is deferred or split to save bytes.
-  - **The budget:** 60 KB on every store page, and 80 KB on product pages, gzipped, measured cold. It is checked on every page the E2E visits.
+  - **The budget:** one number, 80 KB on every store page, gzipped, measured cold (owner: one number, not one per page kind). It is checked on every page the E2E visits. The product page, the heaviest, is expected at about 75 KB.
   - **How it is measured:** every script on the page *and every file those scripts import*, as §1's numbers are. Today's `expectScriptBudget` counts only the `<script>` tags themselves, which would miss Alpine and the template's shared chunks. It is fixed in step 1.3, before any template page is wired.
   - **The deciding test stays Lighthouse:** LCP 2.5 s, CLS 0.1 and TBT 200 ms on the preview, unchanged. The byte budget only catches growth.
   - **If a page fails Lighthouse:** the first remedy is loading the template's heavy libraries on first use (the lightbox on the first tap on a photo, the zoom on desktop only, the price slider when the filters open). That changes the template's code, so it is proposed to the owner first, not applied silently (rule 2).
