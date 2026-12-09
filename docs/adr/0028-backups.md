@@ -20,7 +20,7 @@ Neon's free plan keeps a short history for point-in-time restore, which covers a
    - checks: every production table is there, each table's rows are within a day's growth of production's (10%, or 100 rows), and the newest order is under 48 hours old when production has taken one in that time;
    - the branch is deleted whatever happens, and the result goes in the run's summary.
 5. **The same checks in CI.** Every run dumps the test database, encrypts it to a fresh key, decrypts it, restores it into another database and runs the checks. CI uses the Postgres 18 tools from its service's image, since the runner's client is older.
-6. **The keys are the owner's** (Q15). The owner makes the pair once with `age-keygen -o backup.key`, sets the public key (`age1…`) as the `BACKUP_AGE_RECIPIENT` repository variable and the whole key file as the `BACKUP_AGE_KEY` secret, and keeps a copy offline with the copy of `CREDENTIALS_KEY`. Until then both workflows skip with a warning.
+6. **The keys are the owner's** (Q15). The owner makes the pair once with `age-keygen -o backup.key`, sets the public key (`age1…`) as the `BACKUP_AGE_RECIPIENT` repository variable and the whole key file as the `BACKUP_AGE_KEY` secret, and keeps a copy offline with the copy of `CREDENTIALS_KEY`. Until then both workflows skip with a warning. A post-quantum pair (`age1pq1…`) works too: both workflows install age 1.4 from its release, pinned by checksum, because Ubuntu's age 1.2 can't use one.
 
 ## Consequences
 
