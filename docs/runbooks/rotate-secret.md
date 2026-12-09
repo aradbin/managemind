@@ -14,7 +14,7 @@ Rotate a secret when it may have leaked (a laptop lost, a token pasted somewhere
 | `TURNSTILE_SECRET_KEY` | Turnstile checks | Rotate the widget's secret in the Cloudflare dashboard, update, deploy | Checks fail until the deploy: do it when stores are quiet |
 | `VAPID_PRIVATE_KEY` | Web push | A new pair from the keys command; update both | Staff must turn push on again |
 | `PLATFORM_SSLCOMMERZ_PASSWORD` | Our merchant account | From the SSLCommerz merchant panel | The pay-online button fails until the deploy |
-| `GITHUB_DISPATCH_TOKEN` | Starting the Store jobs workflow | A new fine-grained token (Actions read and write, this repository only), update, deploy, delete the old one | Jobs start at the daily run instead |
+| `JOBS_DISPATCH_TOKEN` | Starting the Store jobs workflow | A new fine-grained token (Actions read and write, this repository only), update, deploy, delete the old one | Jobs start at the daily run instead |
 | `BACKUP_AGE_KEY` (and `BACKUP_AGE_RECIPIENT`) | Reading backups | `age-keygen -o backup.key`; set both; keep the key offline. **Keep the old key** until its last backup expires (35 days) | Old backups need the old key |
 | `NEON_API_KEY`, `SENTRY_AUTH_TOKEN` | Previews, the alarm and the monthly restore test; source maps | New key, update, revoke the old one | Those workflows fail until updated |
 | `PATHAO_CLIENT_ID`, `PATHAO_CLIENT_SECRET`, `PATHAO_USERNAME`, `PATHAO_PASSWORD`, `REDX_TOKEN` | The platform's own courier accounts, used only by the weekly **Courier areas** workflow | New credentials in the courier's merchant panel, update, revoke the old ones | That courier's area list isn't refreshed; nothing else depends on them |

@@ -15,7 +15,7 @@ GitHub Actions already runs the Platform CLI with the migration role. A private 
 
 1. **A job is a row.** The platform screen, an owner's Settings, or closing a store writes a pending row in `platform.tenant_jobs` (kind `export`, `purge` or `reset`). A unique index allows one open job of each kind per store. The app role can only insert and read these rows; the workflow, as the migration role, claims and updates them.
 2. **The Worker starts the workflow; a schedule backs it up.**
-   - In production the API calls GitHub's `workflow_dispatch` for `tenant-jobs.yml` with `GITHUB_DISPATCH_TOKEN`, a fine-grained token limited to Actions on this repository, after the response.
+   - In production the API calls GitHub's `workflow_dispatch` for `tenant-jobs.yml` with `JOBS_DISPATCH_TOKEN`, a fine-grained token limited to Actions on this repository, after the response.
    - The workflow also runs daily at 02:37 in Dhaka. It checks for work with the runner's `psql` before installing anything, so a day with nothing to do costs well under a minute.
    - Without the token, or when GitHub doesn't answer, the job waits for that daily run.
 3. **The runner claims with `for update skip locked`.** A claimed job is `running`. A running job untouched for 90 minutes lost its runner and is claimed again. A failure goes back to `pending` with the error, and the third failure is final (`failed`). The workflow's concurrency group runs one at a time.

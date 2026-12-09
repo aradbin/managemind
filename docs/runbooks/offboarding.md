@@ -14,7 +14,7 @@ Platform → the store → **Close store**: type its address, give a reason, and
 At once:
 - the storefront answers "This store has closed" (410) and stops taking orders; staff can't open its admin;
 - its custom domains are released at Cloudflare, so the client can point them elsewhere;
-- its **export** is queued. The owners get an email with a download link, valid for 7 days, within minutes (or after the daily run, without `GITHUB_DISPATCH_TOKEN`). The store page's *Exports and jobs* shows its progress.
+- its **export** is queued. The owners get an email with a download link, valid for 7 days, within minutes (or after the daily run, without `JOBS_DISPATCH_TOKEN`). The store page's *Exports and jobs* shows its progress.
 
 ## 3. Changed their mind?
 
