@@ -156,7 +156,7 @@ A tab's products come from newest, a collection, a category, or (new) recently v
 
 ## 5. The bridge
 
-In the template, `src/mock/index.ts` sets `axios.defaults.adapter`. The bridge replaces it in the same place. It turns each of the template's requests into a call to our `/api/*` (the storefront's existing proxy to `/v1/store/*`), using the modules of §8, and turns the answer back into FleetCart's shape. The legacy code keeps calling its own routes.
+In the template, `src/mock/index.ts` answers the legacy code's axios calls through an axios adapter. Here there is no axios (D2): the name `axios` points, in the build config, at a small wrapper whose `get`, `post`, `put` and `delete` hand each call to the bridge's handler for that route. The handler calls our `/api/*` (the storefront's existing proxy to `/v1/store/*`) with `fetch`, using the modules of §8, and turns the answer back into FleetCart's shape. The legacy code keeps calling its own routes, unchanged.
 
 | Template request | Our endpoint |
 | --- | --- |
@@ -179,7 +179,7 @@ In the template, `src/mock/index.ts` sets `axios.defaults.adapter`. The bridge r
 
 `request.ts`'s job (session-dependent parts after load) is done by the bridge's `session.ts`: cart count, signed-in parts, and the account, order and thanks pages' data.
 
-axios is aliased at build time to a small `fetch` wrapper with the same interface (Q2), which saves about 22 KB per page without editing the template's files.
+The wrapper offers exactly what the template uses (D2): `get`, `post`, `put` and `delete` with `params` and `signal`; `defaults.baseURL` and `defaults.headers.common`; `isAxiosError` and `isCancel`; answers as `{ data, status }`, and failures rejected with `error.response.{ data, status }` in FleetCart's `{ message, errors }` shape. Anything else the template calls fails loudly in a test.
 
 ## 6. Tokens
 
@@ -333,7 +333,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 3. **Build setup:**
    - Tailwind and Alpine in the storefront's Astro config;
    - the template's browser libraries in the workspace catalog;
-   - the axios alias (Q2);
+   - the axios wrapper and its alias (D2), with unit tests for every part of axios the template uses;
    - the bridge's skeleton;
    - the JavaScript budget check (D1): `expectScriptBudget` in `e2e/tests/helpers.ts` follows each script's imports, against one budget for every page.
 4. **Wire the layout:** head (SEO, fonts, tokens as CSS variables, the preview listener), top nav, header and search, menus, side menu, side cart, bottom navigation, footer, consent, chat buttons, scroll to top. Every template takes the same props as today (`[...path].astro`), so `[...path].astro` and `lib/` change only where new routes need it (Q5).
@@ -405,11 +405,12 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - **If a page fails Lighthouse:** the first remedy is loading the template's heavy libraries on first use (the lightbox on the first tap on a photo, the zoom on desktop only, the price slider when the filters open). That changes the template's code, so it is proposed to the owner first, not applied silently (rule 2).
   - phase-3-plan §8's 50 KB and the ADR record the change.
 
+- **D2. axios is replaced by a small wrapper, at build time** (owner, Dec 9; Q2, option 1). The build config points the name `axios` at our module, about 1 KB, so the template's files stay unchanged. The wrapper hands each call straight to the bridge (§5); there is no axios adapter. It saves about 22 KB per page, which D1's 80 KB assumes: with real axios the product page would be about 97 KB.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1 is answered above as D1.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1 and Q2 are answered above as D1 and D2.
 
-2. **The axios alias.** Point `axios` at a small `fetch` wrapper at build time, without editing the template's files? *Recommendation: yes; it saves about 22 KB per page.*
 3. **The listing's first page, and pages without JavaScript.** The template's listing is drawn by Alpine after load: no products without JavaScript, a later largest paint, and crawlers must run scripts. Options:
    - render the first page on the server in the template's own card markup, which Alpine then takes over;
    - send its data with the HTML only;
