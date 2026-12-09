@@ -1,6 +1,6 @@
 # Theme replacement plan: the FleetCart template replaces the `classic` theme
 
-- Status: **Step 0 (inventory). Waiting for the owner's OK. Questions in §12 are open, to be discussed.** Nothing is built yet.
+- Status: **Step 0 (inventory). Waiting for the owner's OK. Decisions so far are in §12.1; the other questions in §12.2 are open, to be discussed.** Nothing is built yet.
 - Date: 2026-12-09
 - Branch: `storefront/fleetcart`. Small commits in the order of §10. No PR until the owner asks.
 - Replaces ADR 0035 (the storefront redesign) once approved; a new ADR records the switch (§11).
@@ -34,7 +34,7 @@ These are the owner's rules, adjusted for this template, which is an Astro port 
 
    Anything else (accessibility, pages that work without JavaScript, performance budgets) is **stopped and asked**, with what and why. §12 holds the ones already known.
 3. **Nothing visual from the old theme**: no CSS, markup, icons or class names. Behaviour logic is the exception (rule 6).
-4. **The template's runtime stays**: Alpine.js and its components, unchanged. No React or other framework is added. The JavaScript budget is an open question (Q1).
+4. **The template's runtime stays**: Alpine.js and its components, unchanged. No React or other framework is added. The JavaScript budget is raised to fit the template (D1).
 5. **Tailwind stays** with the template's exact config, at build time only. Every font and asset is self-hosted: no Google Fonts and no CDNs.
 6. **Business behaviour must not regress.** Before the old theme is deleted, its theme-independent logic moves to `apps/storefront/src/lib/client/` as DOM-free modules with tests (§8). The new theme's scripts and the bridge bind those modules to the template's markup. "Behaviour" means the rules: prices, stock, validation, the phone code, Turnstile, payments, the Meta and attribution events, consent. It doesn't mean the old UX patterns. Where the template has its own way of doing something (numbered pages, the side cart drawer, sending products with options to the product page), the template's way is used, and our old pattern goes.
 7. **When the template lacks a page, state or component** our features need, it is built only from the template's own components, tokens and patterns. It goes on the list **"Designed by the agent, not in the template"** (§3) for the owner's review. Never from the old design.
@@ -62,7 +62,7 @@ These are the owner's rules, adjusted for this template, which is an Astro port 
   | Account | 60 KB | about 38 KB | |
   | Login | 19 KB | 19 KB | |
 
-  The bridge and our extracted modules (phone code, Area field, events, consent) add an estimated 8–15 KB, depending on the page. Our budget is 50 KB per page (phase-3-plan §8).
+  The bridge and our extracted modules (phone code, Area field, events, consent) add an estimated 8–15 KB, depending on the page. For comparison, the old theme loads about 10–15 KB per page, and 32 KB for all its pages together. The old budget was 50 KB per page (phase-3-plan §8); D1 sets the new one.
 - **CSS per page:** 41–47 KB gzipped (`app.css` plus page CSS). Today our pages inline their CSS (Q8).
 - **Fonts:** Poppins, from Google Fonts. It has no Bangla letters.
 
@@ -334,7 +334,8 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
    - Tailwind and Alpine in the storefront's Astro config;
    - the template's browser libraries in the workspace catalog;
    - the axios alias (Q2);
-   - the bridge's skeleton.
+   - the bridge's skeleton;
+   - the JavaScript budget check (D1): `expectScriptBudget` in `e2e/tests/helpers.ts` follows each script's imports, and takes the budget by page kind.
 4. **Wire the layout:** head (SEO, fonts, tokens as CSS variables, the preview listener), top nav, header and search, menus, side menu, side cart, bottom navigation, footer, consent, chat buttons, scroll to top. Every template takes the same props as today (`[...path].astro`), so `[...path].astro` and `lib/` change only where new routes need it (Q5).
 5. **Wire the pages** in this order:
    - home and its sections;
@@ -373,7 +374,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - `pnpm build`;
   - `pnpm --filter @managemind/sdk generate` with no diff;
   - `scripts/bundle-size.mjs`.
-- **JavaScript budget per page**, measured as `e2e/tests/helpers.ts` does, against the number Q1 settles.
+- **JavaScript budget per page** (D1): 60 KB, and 80 KB on product pages, gzipped and cold, counting every file a page's scripts import. Each page's number goes in the report.
 - **E2E:** the full suite against local Workers (README: "Run the smoke test against local Workers"):
   - the selectors are updated to the new markup;
   - no flow is deleted and no assertion weakened, so every flow that passes today passes after;
@@ -393,11 +394,21 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - data the design shows that the API doesn't provide;
   - every departure from the template's code with its reason (there should be none beyond rule 2).
 
-## 12. Open questions
+## 12. Decisions and open questions
 
-To be discussed with the owner. Each has a recommendation, not a decision.
+### 12.1 Decided
 
-1. **JavaScript budget.** After dropping axios and adding our modules, pages come to about 50–65 KB, and the product page to about 75 KB (§1). The budget is 50 KB. Options: raise it (to about 80 KB), or load the product page's glightbox and drift-zoom on first tap, which is a change to the template's code. *Recommendation: raise it to 80 KB.*
+- **D1. The JavaScript budget is raised to fit the template** (owner, Dec 9; Q1, option 1). The template's code is loaded as it is: nothing is deferred or split to save bytes.
+  - **The budget:** 60 KB on every store page, and 80 KB on product pages, gzipped, measured cold. It is checked on every page the E2E visits.
+  - **How it is measured:** every script on the page *and every file those scripts import*, as §1's numbers are. Today's `expectScriptBudget` counts only the `<script>` tags themselves, which would miss Alpine and the template's shared chunks. It is fixed in step 1.3, before any template page is wired.
+  - **The deciding test stays Lighthouse:** LCP 2.5 s, CLS 0.1 and TBT 200 ms on the preview, unchanged. The byte budget only catches growth.
+  - **If a page fails Lighthouse:** the first remedy is loading the template's heavy libraries on first use (the lightbox on the first tap on a photo, the zoom on desktop only, the price slider when the filters open). That changes the template's code, so it is proposed to the owner first, not applied silently (rule 2).
+  - phase-3-plan §8's 50 KB and the ADR record the change.
+
+### 12.2 Open
+
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1 is answered above as D1.
+
 2. **The axios alias.** Point `axios` at a small `fetch` wrapper at build time, without editing the template's files? *Recommendation: yes; it saves about 22 KB per page.*
 3. **The listing's first page, and pages without JavaScript.** The template's listing is drawn by Alpine after load: no products without JavaScript, a later largest paint, and crawlers must run scripts. Options:
    - render the first page on the server in the template's own card markup, which Alpine then takes over;
