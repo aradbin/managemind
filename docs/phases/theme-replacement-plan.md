@@ -184,31 +184,28 @@ The wrapper offers exactly what the template uses (D2): `get`, `post`, `put` and
 
 ## 6. Tokens
 
-The template's CSS uses one theme colour (`--theme-primary`), Tailwind's neutral scale (688 uses), white, red (78 uses), and a few amber, green and blue. Its font is `--base-font-family`, and its corners are Tailwind's radii plus `--radius-default: 8px`.
+The template's CSS uses one theme colour (`--theme-primary`), Tailwind's neutral scale (688 uses), white, red (78 uses), and a few amber, green and blue. Its font is `--base-font-family`, and its corners are Tailwind's radii plus `--radius-default: 8px`. FleetCart lets a store change only the theme colour and the font, and the tokens follow that model (D7).
 
-| Ours | Template value | How |
+| Token | Preset value | How |
 | --- | --- | --- |
-| `colors.primary` | `#0068e1` (`site.themeColor`) | Feeds `--theme-primary`; the template already mixes its hover shade from it |
-| `colors.onPrimary` | white | Text on primary buttons and badges |
-| `colors.background` | white | The page |
-| `colors.surface` | `neutral-50` / `neutral-100` (63 uses as panel backgrounds) | Q7: a token, or fixed |
-| `colors.text` | `neutral-900` (headings), `neutral-700` (body), `neutral-600`, `neutral-500`, `neutral-400` (muted) | Q7: `text` feeds headings and body, with the muted shades mixed from it by `color-mix()`, or all fixed |
-| `colors.accent` | `amber-500` (rating stars, a few badges) | Q7 |
-| `colors.sale` | `red-500` (sale and danger badges, errors) | Q7 |
-| `font` | Poppins | A new font value. Poppins has no Bangla, so Bangla pages pair it with the self-hosted Hind Siliguri |
-| `radius` | Tailwind's radii, with `rounded-default` 8 px, `rounded-xl` 12 px and `rounded-2xl` 16 px used most | A new radius value that keeps the template's sizes. `none`, `small` and `large` scale them (Q7) |
-| `card.imageRatio`, `showCompareAt`, `showBrand` | Square images, compare-at shown, no brand | They keep working on the template's card |
-| Fixed | Tailwind's neutral scale beyond what Q7 maps, green and blue | Listed as fixed in the ADR |
+| `colors.primary` | `#0068e1` | Feeds `--theme-primary`; the template already mixes its hover shade from it. The contrast check covers white on it and it on white (5.16 for the preset) |
+| `font` | `poppins` | `poppins` or `system`. Poppins (Latin, weights 300–700) and Hind Siliguri (Bangla, weights 300–700) are self-hosted. The stack is `Poppins, "Hind Siliguri", sans-serif`, so Bangla letters are drawn in Hind Siliguri on every page, and its files load only when Bangla is on the page. `system` uses the phone's fonts and downloads none |
+| `logoMediaId`, `faviconMediaId` | none | As today |
 
-**Two problems with the template's own values:**
+**Removed** (D7): `onPrimary`, `background`, `surface`, `text`, `accent` and `sale`; `radius`; `card.imageRatio`, `showCompareAt` and `showBrand`. The template's greys, reds, amber, green, blue, corners and card stay as it has them. The card is a square frame showing the whole photo, always shows the old price, and never shows the brand. Hind Siliguri's 300, 500 and 700 weights are added to the existing 400 and 600.
 
-- **Tailwind 4 colours are defined in oklch, and our tokens are `#rrggbb`.** The preset's hex value for a Tailwind colour (red-500 is `#fb2c36`) can differ slightly from the template's rendering on wide-gamut screens. Where a token equals the preset's value, the template's own variable can be used unchanged.
-- **Several of the template's colours fail our contrast check (WCAG AA, 4.5:1):**
-  - white on `red-500`: 3.81;
-  - `red-500` on `red-50` (its danger badge): 3.48;
-  - `neutral-400` text on white (60 uses): 2.58.
+**Contrast (D7).** Our E2E requires zero axe violations on every page, and Lighthouse an accessibility score of 95. Three of the template's colour pairs fail WCAG AA (4.5:1):
+- white on `red-500`: 3.81 (the discount badge on every card, and the counts on header icons);
+- `neutral-400` text on white: 2.58 (the crossed-out old price, some small text; most of its 60 uses are icons, which axe doesn't check);
+- `red-500` on `red-50`: 3.48 (the danger badge).
 
-  As it stands, the preset would fail the admin's check, and Lighthouse's accessibility score of 95 is at risk (Q7).
+They are fixed in one place, the colour variables, not the markup:
+- `--color-neutral-400` takes `neutral-500`'s value (4.74 on white);
+- `--color-red-500` takes the lightest red that passes both on white and on `red-50`, between `red-600` and `red-700`.
+
+Both are listed as approved departures, and the pixel diff shows them.
+
+**Colour format.** Tailwind 4 defines its colours in oklch. Only the theme colour is a stored hex value, and the other colours keep the template's own definitions, so they render exactly as in the template.
 
 ## 7. Features of both
 
@@ -317,7 +314,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - `scripts/platform/commands.ts`, its test and its README example;
   - the demo catalog type;
   - core and API tests.
-- The nine old section types (D6) and their editors in `apps/admin/src/components/theme/section-editor.tsx`, which is rewritten for the template's types; colour tokens Q7 drops.
+- The nine old section types (D6) and their editors in `apps/admin/src/components/theme/section-editor.tsx`, which is rewritten for the template's types; the tokens D7 removes (six colours, radius, card settings) and their admin editors; `RADII`, `RADIUS_CSS`, `IMAGE_RATIOS` and the colour pairs in `CONTRAST_PAIRS` beyond the primary colour's.
 - Messages in `apps/storefront/src/i18n.ts` that only the old theme used. Every new key is added in **both** Bangla and English, in real Bangla.
 - ADR 0035 is marked superseded. `design/storefront-redesign/` is removed or kept as history (Q12).
 - `design/storefront-astro/` is kept until the visual check is done (Q12).
@@ -347,10 +344,9 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
    - static pages, 404 and store messages;
    - categories, brands, compare, contact and the wishlist (D4, D5).
 6. **Settings:** every setting the admin edits must visibly work on the new theme:
-   - colours with the contrast check;
-   - font and radius;
+   - the primary colour with its contrast check (D7);
+   - the font (D7);
    - logo and favicon;
-   - card settings;
    - the announcement;
    - every section type: add, remove, reorder, edit;
    - `pages.product.showRelated` and `specifications`;
@@ -450,16 +446,15 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
   Tab sources: newest, best selling, on sale, a collection, a category, recently viewed. `MAX_SECTIONS` is 16.
 
+- **D7. Tokens, contrast and fonts** (owner, Dec 9; Q7, as recommended).
+  - **Tokens (M1):** only the primary colour, the font, the logo and the favicon are editable, as in FleetCart. The other six colours, the radius and the card settings are removed; the template's own values stay fixed.
+  - **Contrast (C2):** the three failing pairs are fixed by changing two colour variables (`neutral-400` and `red-500`) to the smallest shade that passes, without touching the markup. They are listed as approved departures. axe's contrast rule stays on.
+  - **Fonts:** self-hosted Poppins for Latin and Hind Siliguri for Bangla, matched per character by the font stack, weights 300–700. The font setting is `poppins` (preset) or `system`.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q6 are answered above as D1–D6.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q7 are answered above as D1–D7.
 
-7. **Tokens:**
-   - which of the template's colours become tokens (surface, text and its muted shades, accent, sale), and which are fixed;
-   - how `radius` scales the template's corners;
-   - what to do where the template's own colours fail the contrast check (white on red, red on light red, light grey text): keep them exactly and relax the check for the preset, or darken them by a shade, which is a change to the template.
-
-   *Recommendation: map them as in §6, and ask the owner on each failing colour.*
 8. **CSS:** inlined in every page, as today, or one cached file? It is 41–47 KB gzipped. *Recommendation: one cached file.*
 9. **View transitions** add motion the template doesn't have, against "not improving". *Recommendation: leave them out.*
 10. **Speculation Rules** prerender pages on hover. Most are page-cache hits, but some cost Worker requests and API queries on the free plan. *Recommendation: yes, at `moderate`, on cacheable pages only.*
