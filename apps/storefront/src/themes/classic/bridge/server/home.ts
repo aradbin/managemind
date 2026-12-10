@@ -7,7 +7,8 @@
 import type { HomeData, ProductCard } from '@managemind/core';
 import type { ThemeBanner, ThemeSection } from '@managemind/shared/storefront';
 import { price } from '../../../../lib/format';
-import type { PageContext } from '../../../../lib/page';
+import { href } from '../../../../lib/links';
+import { fileFor, type PageContext } from '../../../../lib/page';
 import { memo, pageCtx } from '../../../../lib/request-scope';
 import { type FleetCard, type Fmt, fleetCard } from '../fleet';
 import { categoryUrl, imageUrl } from './site';
@@ -208,9 +209,15 @@ export function homeView(ctx: PageContext, home: HomeData): HomeView {
         else sections.push({ type: 'product_tabs_above', id: s.id, tabs: names });
         break;
       }
-      case 'top_brands':
-        // Brands come with the brand pages (D4, D5); until then the section stays empty.
+      case 'top_brands': {
+        const brands = (home.brands?.[s.id] ?? []).flatMap((b) =>
+          b.logo
+            ? [{ url: href(ctx.link, { kind: 'brand', slug: b.slug }), name: b.name, logo: fileFor(b.logo, 320) }]
+            : [],
+        );
+        if (brands.length) sections.push({ type: 'top_brands', id: s.id, brands });
         break;
+      }
     }
   }
   return { sections, tabs };

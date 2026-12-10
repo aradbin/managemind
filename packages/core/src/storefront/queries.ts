@@ -194,6 +194,11 @@ export interface HomeData {
    * load in the browser. Recently viewed tabs are drawn by the browser.
    */
   tabs: Record<string, ProductCard[]>;
+  /**
+   * Top brands sections: the brands chosen, in order, or every brand with a
+   * logo when none are; only brands with a logo and active products.
+   */
+  brands: Record<string, StoreBrand[]>;
 }
 
 /** Where a product tab's products come from, as a listing. */
@@ -241,7 +246,7 @@ export async function homePage(
   lang: Lang,
   theme: Theme,
 ): Promise<PageResult<HomeData>> {
-  const data: HomeData = { categories: {}, tabs: {} };
+  const data: HomeData = { categories: {}, tabs: {}, brands: {} };
   const tags = [storeTag(tx.tenantId), listsTag(tx.tenantId)];
   const products = async (sectionId: string, source: TabSource | undefined) => {
     const from = source ? tabListing(source) : null;
@@ -260,8 +265,17 @@ export async function homePage(
     tags.push(...cardTags(tx.tenantId, listing.items));
   };
   let categories: StoreCategory[] | null = null;
+  let brands: StoreBrand[] | null = null;
   for (const section of theme.sections) {
-    if (section.type === 'featured_categories') {
+    if (section.type === 'top_brands') {
+      brands ??= (await storeBrands(tx, lang)).filter((b) => b.logo !== null);
+      const all = brands;
+      data.brands[section.id] = section.brandIds.length
+        ? section.brandIds
+            .map((id) => all.find((b) => b.id === id))
+            .filter((b): b is StoreBrand => Boolean(b))
+        : all;
+    } else if (section.type === 'featured_categories') {
       categories ??= await storeCategories(tx, lang);
       const all = categories;
       const chosen = section.categories.length

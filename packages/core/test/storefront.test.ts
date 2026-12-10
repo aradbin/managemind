@@ -324,6 +324,8 @@ describe('page queries', () => {
     expect(categories?.map((c) => c.name)).toContain('চা');
     // The first tab of each tab section comes with the page (newest first).
     expect(home.data.tabs.tabs1?.map((p) => p.id)).toContain(productId);
+    // Top brands shows only brands with a logo: this store's have none.
+    expect(home.data.brands.brands1).toEqual([]);
     expect(home.tags).toEqual(
       expect.arrayContaining([storeTag(store), listsTag(store), productTag(store, productId)]),
     );
