@@ -1,0 +1,66 @@
+---
+// cart/index.blade.php. The page is the same for every shopper, so it can be
+// cached; the cart itself comes from /api/cart in the browser ($store.cart),
+// with the template's skeleton until it arrives. Ours (theme-replacement-plan
+// §2.2): a line's problem under its name, and the delivery, cash on delivery
+// and returns box under the lines.
+import type { ShopFacts } from "@managemind/core";
+import type { PageContext } from "../../../lib/page";
+import Layout from "../layouts/Layout.astro";
+import Skeleton from "../components/cart-page/Skeleton.astro";
+import Header from "../components/cart-page/Header.astro";
+import CartItems from "../components/cart-page/CartItems.astro";
+import CartSummary from "../components/cart-page/CartSummary.astro";
+import MobileCheckoutBar from "../components/cart-page/MobileCheckoutBar.astro";
+import EmptyCart from "../components/cart-page/EmptyCart.astro";
+import ProductFacts from "../components/mm/ProductFacts.astro";
+import { pageHead } from "../bridge/server/head";
+import { trans } from "../lib/trans";
+
+interface Props {
+    ctx: PageContext;
+    facts?: ShopFacts | null;
+}
+
+const { ctx, facts = null } = Astro.props;
+const head = pageHead(ctx, { title: trans("storefront::cart.cart"), noindex: true });
+---
+<Layout route="cart.index" head={head} facts={facts}>
+    <div x-data="Cart">
+        <section class="mt-12.5 max-lg:mt-7.5">
+            <div class="container max-w-400!">
+                <Skeleton />
+
+                <template x-if="!cartIsEmpty">
+                    <div>
+                        <div class="flex items-start gap-8 max-lg:flex-col max-lg:items-stretch max-lg:gap-6 xl:gap-10">
+                            <div class="min-w-0 grow">
+                                <Header />
+
+                                <CartItems />
+
+                                {facts && <ProductFacts facts={facts} class="mt-6 flex flex-col gap-2.5" />}
+                            </div>
+
+                            <CartSummary />
+                        </div>
+
+                        <MobileCheckoutBar />
+                    </div>
+                </template>
+
+                <template x-cloak x-if="$store.cart.fetched && cartIsEmpty">
+                    <EmptyCart />
+                </template>
+            </div>
+        </section>
+
+        {/* The template's cross-sells (LandscapeProducts) show only when there are some: none yet (D4). */}
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../legacy/js/pages/cart/main";
+        </script>
+    </Fragment>
+</Layout>

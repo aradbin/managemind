@@ -60,6 +60,10 @@ const { compact = false, class: className } = Astro.props;
             </p>
         </template>
 
+        <template x-if="currentCartItem.problem_message">
+            <p class="mt-1 text-xs leading-4.5 font-medium text-red-600" x-text="currentCartItem.problem_message"></p>
+        </template>
+
         <template x-cloak x-if="hasAnyOption">
             <p class={cx("text-xs leading-4.5", { "mt-1 line-clamp-2": !compact, "mt-0.5 line-clamp-1": compact })}>
                 <template x-for="(option, index) in Object.values(cartItem.options)" :key="option.id">

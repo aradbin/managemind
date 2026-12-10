@@ -130,6 +130,8 @@ function fleetCartItem(f: Fmt, line: CartLine) {
     total: money(f, line.total),
     /** Why the line can't be ordered as it is (ours: unavailable, stock, limit). */
     problem: line.problem,
+    /** That reason as a sentence, set by the bridge's cart route (it has the messages). */
+    problem_message: null as string | null,
   };
 }
 

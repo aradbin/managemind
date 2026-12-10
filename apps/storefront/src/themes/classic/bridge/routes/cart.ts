@@ -2,7 +2,7 @@
 // /api/cart: lines are keyed by variant, and every answer is the whole cart.
 
 import type { Api } from '../../../../lib/client/api';
-import { type CartCalls, cartCalls } from '../../../../lib/client/cart';
+import { type CartCalls, cartCalls, lineProblem } from '../../../../lib/client/cart';
 import type { Format } from '../../../../lib/client/format';
 import { fleetCart } from '../fleet';
 import type { Router } from '../router';
@@ -18,7 +18,12 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
   const answer = async (call: Promise<Parameters<typeof fleetCart>[1]>) => {
     const cart = await call;
     rememberCartCount(cart.lines.length);
-    return fleetCart(f, cart);
+    const out = fleetCart(f, cart);
+    for (const line of cart.lines) {
+      const item = out.items[line.variantId];
+      if (item) item.problem_message = lineProblem(f, line);
+    }
+    return out;
   };
 
   router.get('/cart/items', () => answer(cart.get()));
@@ -50,8 +55,7 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
     const current = await cart.get();
     let last = current;
     for (const line of current.lines) last = await cart.remove(line.variantId);
-    rememberCartCount(last.lines.length);
-    return fleetCart(f, last);
+    return answer(Promise.resolve(last));
   });
 
   router.post('/cart/coupon', async ({ query, data }) => {

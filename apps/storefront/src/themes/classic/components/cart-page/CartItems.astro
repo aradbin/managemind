@@ -108,6 +108,10 @@ const grid = "grid grid-cols-[minmax(0,1fr)_8.5rem_6.5rem_2.25rem] items-center 
                                 </p>
                             </template>
 
+                            <template x-if="currentCartItem.problem_message">
+                                <p class="mt-1 text-[13px] leading-5 font-medium text-red-600" x-text="currentCartItem.problem_message"></p>
+                            </template>
+
                             <span class="mt-1 block text-sm text-neutral-500 tabular-nums xl:hidden" x-text="formatCurrency(unitPrice)"></span>
                         </div>
                     </div>
