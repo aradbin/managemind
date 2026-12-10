@@ -20,7 +20,7 @@ const { href, label, icon, active = false, count = null, initial = 0 } = Astro.p
             {count && (
                 <span
                     class="absolute inset-s-[calc(50%+4px)] top-0 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-semibold text-white tabular-nums"
-                    x-text={count}
+                    x-text={`digits(${count})`}
                     x-show={`${count} > 0`}
                     style={initial ? undefined : "display: none"}
                 >{initial}</span>

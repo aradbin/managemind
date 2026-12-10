@@ -2,6 +2,7 @@
 // page's language: lang/ holds the template's English lines (converted from
 // modules/Storefront/lang/en/*.php to JSON), lang-bn/ the same keys in
 // Bangla. A line missing in Bangla falls back to English.
+import { number } from "../../../lib/format";
 import { pageCtx } from "../../../lib/request-scope";
 
 // lang/*.json are the storefront's files; lang/<module>/*.json another module's.
@@ -51,10 +52,15 @@ export function trans(key: string, replace: Record<string, string | number> = {}
     }
 
     for (const [name, value] of Object.entries(replace)) {
-        line = (line as string).replaceAll(`:${name}`, String(value));
+        line = (line as string).replaceAll(`:${name}`, shown(value));
     }
 
     return line as string;
+}
+
+/** A replacement as the page shows it: numbers in the store's digits. */
+function shown(value: string | number): string {
+    return typeof value === "number" ? number(value, pageCtx().d) : String(value);
 }
 
 /** trans_choice() for "singular|plural" lines; :count is replaced with the count. */
@@ -63,7 +69,7 @@ export function transChoice(key: string, count: number, replace: Record<string, 
     let line = count === 1 ? one : many;
 
     for (const [name, value] of Object.entries({ count, ...replace })) {
-        line = line.replaceAll(`:${name}`, String(value));
+        line = line.replaceAll(`:${name}`, shown(value));
     }
 
     return line;

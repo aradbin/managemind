@@ -38,11 +38,11 @@ import { site } from "../../lib/data";
             </template>
 
             <template x-if="hasPercentageSpecialPrice">
-                <li class="rounded-full bg-red-500 px-2 py-1 text-[11px] leading-none font-medium text-white" x-text="`-${item.special_price_percent}%`"></li>
+                <li class="rounded-full bg-red-500 px-2 py-1 text-[11px] leading-none font-medium text-white" x-text="`-${digits(item.special_price_percent)}%`"></li>
             </template>
 
             <template x-if="hasSpecialPrice && !hasPercentageSpecialPrice">
-                <li class="rounded-full bg-red-500 px-2 py-1 text-[11px] leading-none font-medium text-white" x-text="`-${specialPricePercent}%`"></li>
+                <li class="rounded-full bg-red-500 px-2 py-1 text-[11px] leading-none font-medium text-white" x-text="`-${digits(specialPricePercent)}%`"></li>
             </template>
         </ul>
 

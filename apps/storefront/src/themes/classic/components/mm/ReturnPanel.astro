@@ -43,7 +43,7 @@ const reasons = ["wrong_size", "damaged", "wrong_item", "not_as_described", "cha
                                     <div class="w-20 shrink-0">
                                         <Select x-model.number="line.quantity" :aria-label="line.name">
                                             <template x-for="count in line.max + 1" :key="count">
-                                                <option :value="count - 1" x-text="count - 1"></option>
+                                                <option :value="count - 1" x-text="digits(count - 1)"></option>
                                             </template>
                                         </Select>
                                     </div>

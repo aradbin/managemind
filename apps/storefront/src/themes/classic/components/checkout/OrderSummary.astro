@@ -57,7 +57,7 @@ import { trans } from "../../lib/trans";
                                         <Icon name="image" class="size-8 text-neutral-300" />
                                     </template>
 
-                                    <span class="absolute -top-2 -inset-e-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-600 px-1.5 text-xs font-medium text-white" x-text="cartItem.qty"></span>
+                                    <span class="absolute -top-2 -inset-e-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-600 px-1.5 text-xs font-medium text-white" x-text="digits(cartItem.qty)"></span>
                                 </a>
 
                                 <div class="min-w-0 grow">

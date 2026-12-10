@@ -1,4 +1,4 @@
-import { trans, formatCurrency } from "./functions";
+import { trans, formatCurrency, digits } from "./functions";
 import { notify } from "./components/Toaster";
 import Alpine from "alpinejs";
 import Collapse from "@alpinejs/collapse";
@@ -8,6 +8,7 @@ Alpine.plugin(Collapse);
 window.Alpine = Alpine;
 window.trans = trans;
 window.formatCurrency = formatCurrency;
+window.digits = digits;
 window.notify = notify;
 
 Alpine.data("App", (): any => ({

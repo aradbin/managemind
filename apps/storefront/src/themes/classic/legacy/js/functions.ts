@@ -4,7 +4,8 @@ export function trans(langKey: string, replace: Record<string, string | number> 
     let line = window.FleetCart.langs[langKey];
 
     for (const key in replace) {
-        line = line.replace(`:${key}`, String(replace[key]));
+        const value = replace[key];
+        line = line.replace(`:${key}`, typeof value === "number" ? digits(value) : String(value));
     }
 
     return line;
@@ -33,6 +34,11 @@ function ourPath(path: string) {
     }
     const mapped = { "/login": "/account", "/checkout/complete": "/orders/thanks" }[pathname];
     return mapped ? mapped + (search ? `?${search}` : "") : path;
+}
+
+/** A number (or numeric text) in the store's digits. */
+export function digits(value: number | string) {
+    return format.digits(String(value));
 }
 
 /** Taka in the store's digits ("৳1,499" or "১,৪৯৯৳"): amounts are taka, as FleetCart's. */

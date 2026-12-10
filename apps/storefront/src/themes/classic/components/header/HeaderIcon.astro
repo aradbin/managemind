@@ -17,7 +17,7 @@ const { icon, href, label, count = null, fallback = 0, class: className, ...attr
         <span
             class="absolute -inset-e-1.5 top-0 flex size-4 items-center justify-center rounded-full bg-red-500 text-center text-[10px] leading-4 text-white"
             x-show={`${count} > 0`}
-            x-text={count}
+            x-text={`digits(${count})`}
             style={fallback ? undefined : "display: none"}
         >{fallback}</span>
     )}

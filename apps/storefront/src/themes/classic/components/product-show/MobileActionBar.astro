@@ -23,7 +23,7 @@ const cartQuantity = 0;
 
             <span
                 x-show="$store.cart.quantity > 0"
-                x-text="$store.cart.quantity"
+                x-text="digits($store.cart.quantity)"
                 class="absolute -top-1 -inset-e-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-semibold text-white tabular-nums"
                 style={cartQuantity ? undefined : "display: none"}
             >{cartQuantity}</span>

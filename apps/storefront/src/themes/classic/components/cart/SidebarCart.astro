@@ -22,7 +22,7 @@ import { trans, transJs, js } from "../../lib/trans";
 
             <p
                 class="text-xs leading-4 text-neutral-500"
-                x-text={`($store.cart.quantity === 1 ? ${transJs("storefront::cart.item_count")} : ${transJs("storefront::cart.items_count")}).replace(':count', $store.cart.quantity)`}
+                x-text={`($store.cart.quantity === 1 ? ${transJs("storefront::cart.item_count")} : ${transJs("storefront::cart.items_count")}).replace(':count', digits($store.cart.quantity))`}
             ></p>
         </div>
 

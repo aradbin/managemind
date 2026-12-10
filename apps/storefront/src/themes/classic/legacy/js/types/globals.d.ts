@@ -8,6 +8,7 @@ declare const FleetCart: any;
 declare const notify: any;
 declare const trans: any;
 declare const formatCurrency: any;
+declare const digits: (value: number | string) => string;
 
 interface Window {
     paypal: any;
@@ -19,6 +20,7 @@ interface Window {
     notify: any;
     trans: any;
     formatCurrency: any;
+    digits: (value: number | string) => string;
 }
 
 declare module "@alpinejs/collapse";
