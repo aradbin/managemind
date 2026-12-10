@@ -14,7 +14,17 @@ describe('speculation rules (theme-replacement-plan D10)', () => {
     expect(patterns).toContain('/{:lang(bn|en)}?');
     expect(patterns).toContain('/{:lang(bn|en)/}?products/*');
     expect(patterns).toContain('/{:lang(bn|en)/}?contact');
-    for (const shopper of ['cart', 'checkout', 'account', 'track', 'compare', 'orders', 'api', 'search', 'confirm']) {
+    for (const shopper of [
+      'cart',
+      'checkout',
+      'account',
+      'track',
+      'compare',
+      'orders',
+      'api',
+      'search',
+      'confirm',
+    ]) {
       expect(patterns.some((p) => p.includes(shopper))).toBe(false);
     }
   });
