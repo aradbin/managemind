@@ -1,10 +1,17 @@
 ---
-// account/orders/partials/orders_table.blade.php: the rows come from the API.
+// account/orders/partials/orders_table.blade.php: the rows come from the API
+// (bridge/account.ts). Ours: the order's number in place of its ID, and Order
+// again beside View (the IconButton repeated).
 import Table from "./Table.astro";
 import IconButton from "./IconButton.astro";
 import Badge from "../Badge.astro";
 import Icon from "../Icon.astro";
 import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
+/** The Alpine expression of the rows. */
+const { list = "orders.data" } = Astro.props as { list?: string };
 ---
 <Table class="[&_td]:min-w-30 [&_td:first-child]:font-medium [&_td:nth-child(2)]:min-w-35">
     <Fragment slot="head">
@@ -16,9 +23,9 @@ import { trans } from "../../lib/trans";
         <th>{trans("storefront::account.action")}</th>
     </Fragment>
 
-    <template x-for="order in orders.data" :key="order.id">
+    <template x-for={`order in ${list}`} :key="order.id">
         <tr>
-            <td x-text="order.id"></td>
+            <td x-text="order.number"></td>
 
             <td x-text="order.date"></td>
 
@@ -45,9 +52,23 @@ import { trans } from "../../lib/trans";
             </td>
 
             <td>
-                <IconButton :href="order.url" title={trans("storefront::account.orders.view")}>
-                    <Icon name="eye" class="size-4" />
-                </IconButton>
+                <div class="flex gap-1.5">
+                    <IconButton :href="order.url" title={trans("storefront::account.orders.view")}>
+                        <Icon name="eye" class="size-4" />
+                    </IconButton>
+
+                    <IconButton
+                        tag="button"
+                        type="button"
+                        title={t("account.reorder")}
+                        :aria-label={`${JSON.stringify(t("account.reorderLabel"))}.replace('{number}', order.number)`}
+                        :class="{ 'btn-loading': order.reordering }"
+                        :disabled="order.reordering"
+                        @click="reorder(order)"
+                    >
+                        <Icon name="shopping-cart-plus" class="size-4" />
+                    </IconButton>
+                </div>
             </td>
         </tr>
     </template>

@@ -1,40 +1,44 @@
 ---
-// account/layout.blade.php: the customer's pages, behind the auth middleware
-// (src/mock/request.ts sends a guest to the login page).
+// account/layout.blade.php: the shopper's pages. Signed in or not is known in
+// the browser only (bridge/account.ts sends a signed-out shopper to sign in).
+// The menu holds our pages (D4: no downloads, notifications or reviews), and
+// Logout signs out through our API.
 import Layout from "./Layout.astro";
 import Breadcrumb from "../components/Breadcrumb.astro";
 import NavLink from "../components/account/NavLink.astro";
 import Icon from "../components/Icon.astro";
+import type { StoreMessageKey } from "../../../i18n";
+import type { Head } from "../../../lib/seo";
 import { route } from "../lib/route";
 import { trans } from "../lib/trans";
 
 interface Props {
     route: string;
-    title: string;
+    head: Head;
+    /** Messages the page's scripts use (#mm-shop). */
+    keys?: StoreMessageKey[];
+    /** The Alpine component around the page, the menu's Logout included. */
+    data: string;
     /** The breadcrumb after "Home"; the default is just "My Account". */
     breadcrumb?: { label: string; url?: string }[];
     /** Render the panel without the sidebar (account/orders/show.blade.php extends the storefront layout). */
     bare?: boolean;
 }
 
-const { route: routeName, title, breadcrumb = [{ label: trans("storefront::account.pages.my_account") }], bare = false } = Astro.props;
+const { route: routeName, head, keys = [], data, breadcrumb = [{ label: trans("storefront::account.pages.my_account") }], bare = false } = Astro.props;
 
 const items = [
     { route: "account.dashboard.index", icon: "gauge", label: "dashboard" },
     { route: "account.orders.index", icon: "shopping-cart", label: "my_orders" },
-    { route: "account.downloads.index", icon: "download", label: "my_downloads" },
-    { route: "account.wishlist.index", icon: "heart", label: "my_wishlist", count: "$store.wishlist.count" },
-    { route: "account.notifications.index", icon: "bell", label: "my_notifications", count: "$store.notification.unreadCount", hideZero: true, alwaysVisible: true },
-    { route: "account.reviews.index", icon: "message-square-text", label: "my_reviews" },
     { route: "account.addresses.index", icon: "book-user", label: "my_addresses" },
     { route: "account.profile.edit", icon: "circle-user", label: "my_profile" },
-];
+] as { route: string; icon: string; label: string; count?: string; hideZero?: boolean; alwaysVisible?: boolean }[];
 ---
-<Layout route={routeName} title={title}>
+<Layout route={routeName} head={head} keys={keys}>
     <Breadcrumb slot="breadcrumb" items={breadcrumb} />
 
-    {bare ? <slot /> : (
-        <section class="mt-7.5">
+    {bare ? <div x-data={data}><slot /></div> : (
+        <section class="mt-7.5" x-data={data}>
             <div class="container">
                 <div class="flex max-lg:flex-col">
                     <div class="w-66.75 min-w-66.75 max-2xl:w-61.25 max-2xl:min-w-61.25 max-lg:w-auto max-lg:min-w-0">
@@ -64,18 +68,15 @@ const items = [
                             ))}
 
                             <li class="mt-1 border-t border-neutral-200 pt-2.5">
-                                <form method="POST" action={route("logout")}>
-                                    <input type="hidden" name="_token" value="static">
+                                <button
+                                    type="button"
+                                    class="flex w-full cursor-pointer items-center rounded-lg px-3.5 py-2.5 text-[15px] leading-6 text-neutral-700 transition-colors duration-150 hover:bg-red-50 hover:text-red-500 disabled:pointer-events-none disabled:opacity-65"
+                                    @click="signOut"
+                                >
+                                    <Icon name="log-out" class="me-3 size-5 rtl:-scale-x-100" />
 
-                                    <button
-                                        type="submit"
-                                        class="flex w-full cursor-pointer items-center rounded-lg px-3.5 py-2.5 text-[15px] leading-6 text-neutral-700 transition-colors duration-150 hover:bg-red-50 hover:text-red-500 disabled:pointer-events-none disabled:opacity-65"
-                                    >
-                                        <Icon name="log-out" class="me-3 size-5 rtl:-scale-x-100" />
-
-                                        {trans("storefront::account.pages.logout")}
-                                    </button>
-                                </form>
+                                    {trans("storefront::account.pages.logout")}
+                                </button>
                             </li>
                         </ul>
                     </div>

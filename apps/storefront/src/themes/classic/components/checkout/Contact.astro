@@ -21,7 +21,7 @@ const { t, layout } = pageCtx();
             <span class="text-sm text-neutral-500" data-auth="guest" x-show="!account">
                 {trans("storefront::checkout.have_an_account")}
 
-                <a href={route("login")} class="font-medium text-primary underline-offset-2 hover:underline">{trans("storefront::checkout.log_in")}</a>
+                <a href={`${route("login")}?next=${encodeURIComponent(route("checkout.create"))}`} class="font-medium text-primary underline-offset-2 hover:underline">{trans("storefront::checkout.log_in")}</a>
             </span>
         )}
     </div>

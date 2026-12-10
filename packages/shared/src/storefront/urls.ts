@@ -38,7 +38,8 @@ export type ShellKind = keyof typeof SHELL_PATHS;
  * the shopper's orders at /account/orders/<number>. All are the account
  * shell; its script reads the tab from the path.
  */
-export const ACCOUNT_TABS = ['orders', 'addresses', 'profile', 'wishlist'] as const;
+/** The account's pages after /account; sign-in is the signed-out shopper's screen. */
+export const ACCOUNT_TABS = ['orders', 'addresses', 'profile', 'wishlist', 'sign-in'] as const;
 export type AccountTab = 'dashboard' | (typeof ACCOUNT_TABS)[number] | 'order';
 
 /** Which account page a path is (after the language prefix), or null. */

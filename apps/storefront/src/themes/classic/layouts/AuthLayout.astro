@@ -1,42 +1,41 @@
 ---
-// auth/layout.blade.php: the login, register and password reset pages. Like
-// the original, they load their own stylesheet and only Alpine, not the
-// storefront's JavaScript.
+// auth/layout.blade.php: the sign-in screen (/account/sign-in). Like the
+// original, it loads its own stylesheet and only Alpine, not the
+// storefront's JavaScript. Our head (SEO, noindex, self-hosted fonts, theme
+// colour) and the #mm-shop JSON for the bridge's sign-in script.
 import "../legacy/css/pages/auth/main.css";
 import Icon from "../components/Icon.astro";
 import LanguagePicker from "../components/auth/LanguagePicker.astro";
+import MmHead from "../components/mm/Head.astro";
+import type { StoreMessageKey } from "../../../i18n";
+import type { Head } from "../../../lib/seo";
+import { pageCtx } from "../../../lib/request-scope";
+import { safeJson, shopConfig } from "../bridge/server/shop";
 import { site } from "../lib/data";
 import { route, url } from "../lib/route";
 import { trans } from "../lib/trans";
 
-const { title } = Astro.props as { title: string };
-const fontUrl = `https://fonts.googleapis.com/css2?family=${site.font}:wght@300;400;500;600;700&display=swap`;
+interface Props {
+    head: Head;
+    /** Messages the page's scripts use (#mm-shop). */
+    keys?: StoreMessageKey[];
+}
+
+const { head, keys = [] } = Astro.props;
 ---
 <!DOCTYPE html>
-<html>
+<html lang={site.locale} dir="ltr">
     <head>
         <meta charset="UTF-8">
         <meta content="width=device-width, initial-scale=1" name="viewport">
 
-        <title>{`${title} - ${site.storeName}`}</title>
+        <title>{head.title}</title>
 
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href={fontUrl} rel="stylesheet">
+        <meta name="theme-color" content={site.themeColor}>
 
-        <style is:inline set:html={`
-    :root {
-        --base-font-family: "${site.font}", sans-serif;
-        --theme-primary: ${site.themeColor};
-        --color-primary: var(--theme-primary);
-    }
-`} />
+        <MmHead head={head} />
 
-        <script>
-            // The fake backend's answers to these pages' forms, before Alpine starts.
-            import "../mock/auth-pages";
-            import "../legacy/js/pages/auth/main";
-        </script>
+        <slot name="head" />
     </head>
 
     <body class="ltr" dir="ltr">
@@ -59,7 +58,7 @@ const fontUrl = `https://fonts.googleapis.com/css2?family=${site.font}:wght@300;
                     >
                         <Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />
 
-                        {trans("user::auth.back_to_home")}
+                        {trans("storefront::404.back_to_home")}
                     </a>
 
                     <LanguagePicker />
@@ -72,5 +71,9 @@ const fontUrl = `https://fonts.googleapis.com/css2?family=${site.font}:wght@300;
                 </main>
             </div>
         </div>
+
+        <script type="application/json" id="mm-shop" set:html={safeJson(shopConfig(pageCtx(), keys))} />
+
+        <slot name="scripts" />
     </body>
 </html>

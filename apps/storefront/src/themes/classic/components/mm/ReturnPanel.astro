@@ -1,0 +1,96 @@
+---
+// Ours, designed by the agent (theme-replacement-plan §2.2): "Request a
+// return" in the order's side column, for tracking and the account's order
+// page: a Panel with the template's form fields. The Alpine component around
+// it is bridge/track.ts's (returnOffer, returnForm, openReturn, choosePhotos,
+// sendReturn).
+import Field from "../form/Field.astro";
+import Select from "../form/Select.astro";
+import Textarea from "../form/Textarea.astro";
+import Panel from "../Panel.astro";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
+const reasons = ["wrong_size", "damaged", "wrong_item", "not_as_described", "changed_mind", "other"] as const;
+---
+<template x-if="returnOffer || returnForm">
+    <Panel title={t("return.title")}>
+        <div class="px-6.25 py-5">
+            <template x-if="!returnForm">
+                <button
+                    type="button"
+                    class="flex h-10 w-full cursor-pointer items-center justify-center rounded-full border border-neutral-200 px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary"
+                    @click="openReturn"
+                >{t("return.request")}</button>
+            </template>
+
+            <template x-if="returnForm && returnForm.sent">
+                <p class="rounded-lg bg-neutral-50 p-3.5 text-sm text-neutral-600" role="status" x-text="returnForm.sent"></p>
+            </template>
+
+            <template x-if="returnForm && !returnForm.sent">
+                <form novalidate @submit.prevent="sendReturn">
+                    <p x-show="returnForm.until" class="mb-4 text-[13px] text-neutral-500" x-text="returnForm.until"></p>
+
+                    <fieldset class="mb-5">
+                        <legend class="mb-1.5 block text-sm font-medium">{t("return.items")}</legend>
+
+                        <div class="flex flex-col gap-2.5">
+                            <template x-for="line in returnForm.lines" :key="line.id">
+                                <div class="flex items-center justify-between gap-3">
+                                    <span class="min-w-0 text-sm text-neutral-700" x-text="line.name"></span>
+
+                                    <div class="w-20 shrink-0">
+                                        <Select x-model.number="line.quantity" :aria-label="line.name">
+                                            <template x-for="count in line.max + 1" :key="count">
+                                                <option :value="count - 1" x-text="count - 1"></option>
+                                            </template>
+                                        </Select>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <p x-show="returnForm.excluded" class="mt-2 text-[13px] text-neutral-500" x-text="returnForm.excluded"></p>
+                    </fieldset>
+
+                    <Field label={t("return.reason")} for="return-reason" required>
+                        <Select id="return-reason" x-model="returnForm.reason">
+                            <option value="">{t("checkout.choose")}</option>
+                            {reasons.map((reason) => <option value={reason}>{t(`return.reason.${reason}`)}</option>)}
+                        </Select>
+                    </Field>
+
+                    <Field label={`${t("return.note")} ${t("checkout.optional")}`} for="return-note">
+                        <Textarea id="return-note" rows="3" maxlength="500" x-model="returnForm.note" />
+                    </Field>
+
+                    <Field label={t("return.photos")} for="return-photos">
+                        <input
+                            id="return-photos"
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            class="block w-full text-sm text-neutral-600 file:me-3 file:cursor-pointer file:rounded-full file:border file:border-neutral-200 file:bg-white file:px-4 file:py-1.5 file:text-sm file:font-medium file:text-neutral-900 hover:file:border-primary hover:file:text-primary"
+                            @change="choosePhotos"
+                        >
+                        <p class="mt-1.5 text-[13px] text-neutral-500">{t("return.photosHint")}</p>
+                    </Field>
+
+                    <div x-ref="returnTurnstile" class="mb-4 empty:hidden"></div>
+
+                    <template x-if="returnForm.error">
+                        <p class="mb-4 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="returnForm.error"></p>
+                    </template>
+
+                    <button
+                        type="submit"
+                        class="relative flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+                        :class="{ 'btn-loading': returnForm.sending }"
+                        :disabled="returnForm.sending"
+                    >{t("return.send")}</button>
+                </form>
+            </template>
+        </div>
+    </Panel>
+</template>

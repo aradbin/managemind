@@ -1,0 +1,49 @@
+---
+// account/profile/edit.blade.php; bridge/account.ts. Ours: one name, the
+// mobile number; no password, so no Security panel (D4, T14).
+import Panel from "../../Panel.astro";
+import Field from "../../form/Field.astro";
+import Input from "../../form/Input.astro";
+import { pageCtx } from "../../../../../lib/request-scope";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const { t } = pageCtx();
+const primary = "relative flex h-10 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65";
+const error = (field: string) => (
+    `<template x-if="errors.has('${field}')"><span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.get('${field}')"></span></template>`
+);
+---
+<form novalidate x-cloak x-show="ready" @submit.prevent="saveProfile" @input="errors.clear($event.target.name)">
+    <div class="grid gap-7.5 xl:grid-cols-5">
+        <Panel class="xl:col-span-3" title={trans("storefront::account.profile.personal_information")}>
+            <div class="p-6.25 max-sm:p-5">
+                <div class="mb-6.25 flex items-center">
+                    <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary uppercase" x-text="initial"></span>
+
+                    <div class="ms-3.5 min-w-0">
+                        <h4 class="truncate text-base leading-6" x-text="profile ? profile.name || who : ''"></h4>
+
+                        <p class="text-[13px] text-neutral-500" x-text="who"></p>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-2 md:gap-x-5">
+                    <Field label={t("account.name")} for="profile-name" required>
+                        <Input type="text" name="name" id="profile-name" autocomplete="name" x-model="profileForm.name" />
+                        <Fragment set:html={error("name")} />
+                    </Field>
+
+                    <Field class="mb-0!" label={t("account.phone")} for="profile-phone">
+                        <Input type="tel" name="phone" id="profile-phone" inputmode="tel" autocomplete="tel" maxlength="20" x-model="profileForm.phone" />
+                        <Fragment set:html={error("phone")} />
+                    </Field>
+                </div>
+            </div>
+        </Panel>
+    </div>
+
+    <button type="submit" class={`${primary} mt-7.5 max-sm:w-full`} :class="{ 'btn-loading': saving }" :disabled="saving">
+        {trans("storefront::account.profile.save_changes")}
+    </button>
+</form>

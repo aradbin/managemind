@@ -1,0 +1,41 @@
+---
+// The account's pages with its menu (account/layout.blade.php): the
+// dashboard, orders, addresses and profile, run by bridge/account.ts.
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Dashboard from "./Dashboard.astro";
+import Orders from "./Orders.astro";
+import Addresses from "./Addresses.astro";
+import Profile from "./Profile.astro";
+import type { StoreMessageKey } from "../../../../../i18n";
+import type { Head } from "../../../../../lib/seo";
+
+interface Props {
+    tab: "dashboard" | "orders" | "addresses" | "profile";
+    route: string;
+    title: string;
+    head: Head;
+    keys: StoreMessageKey[];
+    breadcrumb: { label: string; url?: string }[];
+}
+
+const { tab, route, title, head, keys, breadcrumb } = Astro.props;
+---
+<AccountLayout route={route} head={head} keys={keys} data={`Account(${JSON.stringify(tab)})`} breadcrumb={breadcrumb}>
+    <template x-if="notice">
+        <p class="mb-7.5 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="notice"></p>
+    </template>
+
+    {tab === "dashboard" && <Dashboard title={title} />}
+
+    {tab === "orders" && <Orders title={title} />}
+
+    {tab === "addresses" && <Addresses title={title} />}
+
+    {tab === "profile" && <Profile title={title} />}
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../bridge/account";
+        </script>
+    </Fragment>
+</AccountLayout>

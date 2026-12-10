@@ -66,6 +66,8 @@ export function accountCalls(api: Api) {
         { method: 'POST', body: {} },
       ),
     addAddress: (body: AddressInput) => api<Address>('/account/addresses', { body }),
+    updateAddress: (id: string, body: AddressInput) =>
+      api<Address>(`/account/addresses/${id}`, { method: 'PATCH', body }),
     removeAddress: (id: string) => api(`/account/addresses/${id}`, { method: 'DELETE' }),
     makeDefault: (id: string) =>
       api(`/account/addresses/${id}`, { method: 'PATCH', body: { isDefault: true } }),

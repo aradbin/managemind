@@ -47,7 +47,7 @@ interface Opening {
   $nextTick(fn: () => void): void;
 }
 
-const track = () => {
+export const track = () => {
   let check: Check | undefined;
 
   return {

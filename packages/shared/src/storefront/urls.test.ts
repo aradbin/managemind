@@ -67,6 +67,7 @@ describe('parseStorePath', () => {
     expect(accountTab('/account')).toBe('dashboard');
     expect(accountTab('/en/account/addresses')).toBe('addresses');
     expect(accountTab('/account/orders/1002')).toBe('order');
+    expect(accountTab('/bn/account/sign-in')).toBe('sign-in');
     for (const path of ['/account/x', '/account/profile/x', '/account/orders/1/2']) {
       expect(parseStorePath(path)).toEqual({ type: 'not_found' });
       expect(accountTab(path)).toBeNull();
