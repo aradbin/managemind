@@ -5,13 +5,12 @@ import ProductSlider from "../product/ProductSlider.astro";
 import ProductSlide from "../product/ProductSlide.astro";
 import ProductCard from "../product/ProductCard.astro";
 import ProductCardSkeleton from "../product/ProductCardSkeleton.astro";
-import { home } from "../../lib/data";
 import { jsonEncode } from "../../lib/trans";
 
-const tabs: string[] = home.productGrid;
+const { tabs, id }: { tabs: string[]; id: string } = Astro.props;
 const skeletons = Array.from({ length: 8 });
 ---
-<section x-data={`ProductGrid(${jsonEncode(tabs)})`} class="mt-12.5 max-md:mt-8">
+<section x-data={`ProductGrid(${jsonEncode(tabs)})`} data-section={id} class="mt-12.5 max-md:mt-8">
     <div class="container">
         <div class="-mx-2.5 -mb-10 overflow-hidden px-2.5 pb-10">
             <TabsNav>

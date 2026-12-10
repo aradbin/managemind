@@ -10,10 +10,12 @@ const { banner, fill = false, class: className } = Astro.props;
     target={banner.target === "_blank" ? "_blank" : "_self"}
     class={cx(["banner", { "bg-black/4": fill }], className)}
 >
-    <img
-        src={url(banner.image)}
-        alt="Banner"
-        loading="lazy"
-        class={fill ? "absolute top-0 inset-s-0" : undefined}
-    />
+    {banner.image && (
+        <img
+            src={url(banner.image)}
+            alt="Banner"
+            loading="lazy"
+            class={fill ? "absolute top-0 inset-s-0" : undefined}
+        />
+    )}
 </a>

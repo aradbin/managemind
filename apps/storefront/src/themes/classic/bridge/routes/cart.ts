@@ -1,0 +1,52 @@
+// FleetCart's cart routes (theme-replacement-plan §5), answered from our
+// /api/cart: lines are keyed by variant, and every answer is the whole cart.
+import { type CartCalls, cartCalls } from '../../../../lib/client/cart';
+import type { Format } from '../../../../lib/client/format';
+import { fleetCart } from '../fleet';
+import type { Router } from '../router';
+import { reply } from '../router';
+import type { Api } from '../../../../lib/client/api';
+
+export function cartRoutes(router: Router, api: Api, f: Format) {
+  const cart: CartCalls = cartCalls(api);
+  const answer = async (call: Promise<Parameters<typeof fleetCart>[1]>) => fleetCart(f, await call);
+
+  router.get('/cart/items', () => answer(cart.get()));
+
+  router.post('/cart/items', async ({ query, data }) => {
+    const input = { ...query, ...(data as Record<string, unknown> | null) };
+    const variantId = String(input.variant_id ?? '');
+    const quantity = Math.max(1, Number(input.quantity ?? input.qty ?? 1) || 1);
+    if (!variantId) {
+      return reply(422, { message: f.t('card.choose') });
+    }
+    return answer(cart.add(variantId, quantity));
+  });
+
+  router.put('/cart/items/:id', ({ params, data }) => {
+    const quantity = Math.max(1, Number((data as { quantity?: number } | null)?.quantity ?? 1) || 1);
+    return answer(cart.setQuantity(params.id ?? '', quantity));
+  });
+
+  router.delete('/cart/items/:id', ({ params }) => answer(cart.remove(params.id ?? '')));
+
+  router.delete('/cart/clear', async () => {
+    const current = await cart.get();
+    let last = current;
+    for (const line of current.lines) last = await cart.remove(line.variantId);
+    return fleetCart(f, last);
+  });
+
+  router.post('/cart/coupon', async ({ query, data }) => {
+    const code = String({ ...query, ...(data as Record<string, unknown> | null) }.coupon ?? '').trim();
+    return answer(cart.applyCode(code));
+  });
+
+  router.delete('/cart/coupon', () => answer(cart.removeCode()));
+
+  // We show no tax lines to change; the cart is the answer.
+  router.post('/cart/taxes', () => answer(cart.get()));
+
+  // No cross-sells yet (theme-replacement-plan D4).
+  router.get('/cart/cross-sell-products', () => []);
+}

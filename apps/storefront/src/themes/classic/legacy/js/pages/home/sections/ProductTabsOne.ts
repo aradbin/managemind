@@ -9,7 +9,7 @@ Alpine.data("ProductTabsOne", (tabs: Tab[]): any => ({
     },
 
     url(tabIndex: number) {
-        return `/storefront/tab-products/sections/${1}/tabs/${tabIndex + 1}`;
+        return `/storefront/tab-products/sections/${this.$root.dataset.section}/tabs/${tabIndex + 1}`;
     },
 
     selector() {

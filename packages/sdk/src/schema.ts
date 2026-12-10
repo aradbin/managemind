@@ -584,6 +584,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/tabs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A homepage product tab’s products, for a tab opened in the browser */
+        get: {
+            parameters: {
+                query: {
+                    locale?: "bn" | "en";
+                    source: string;
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreTab"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/sitemap/{part}": {
         parameters: {
             query?: never;
@@ -16565,6 +16613,12 @@ export interface components {
             /** @description The current slug, for an old one (301) */
             redirect: string | null;
         };
+        StoreTab: {
+            /** @description Product cards */
+            items: {
+                [key: string]: unknown;
+            }[];
+        };
         StoreSitemap: {
             /** @enum {string} */
             defaultLocale: "bn" | "en";
@@ -16594,6 +16648,10 @@ export interface components {
                     en?: string;
                 };
                 optionLabels: {
+                    bn?: string;
+                    en?: string;
+                }[];
+                optionNames: {
                     bn?: string;
                     en?: string;
                 }[];

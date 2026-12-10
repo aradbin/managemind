@@ -114,6 +114,9 @@ export default function (product: ProductCardData): any {
 
             if (this.hasAnyVariant) {
                 url += `&variant_id=${this.item.id}`;
+            } else if (this.product.mm_variant_id) {
+                // Ours: a product with one variant is added as that variant.
+                url += `&variant_id=${this.product.mm_variant_id}`;
             }
 
             axios

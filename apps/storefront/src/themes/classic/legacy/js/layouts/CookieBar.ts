@@ -9,11 +9,11 @@ Alpine.data("CookieBar", (): any => ({
 
     decline() {
         this.show = false;
-        axios.delete("/storefront/cookie-bar");
+        axios.delete("/storefront/cookie-bar", { params: { choice: "denied" } });
     },
 
     accept() {
         this.show = false;
-        axios.delete("/storefront/cookie-bar");
+        axios.delete("/storefront/cookie-bar", { params: { choice: "granted" } });
     },
 }));

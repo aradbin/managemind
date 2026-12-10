@@ -1,0 +1,17 @@
+// The classic theme's page templates (theme-replacement-plan §2.1), by the
+// names pages/[...path].astro renders. Pages not wired yet show the 404
+// page until their template is in (5c).
+export { default as Home } from './templates/Home.astro';
+export {
+  default as NotFound,
+  default as Product,
+  default as Listing,
+  default as Cart,
+  default as Checkout,
+  default as Thanks,
+  default as Track,
+  default as Confirm,
+  default as MetaCheckout,
+  default as Account,
+  default as StaticPage,
+} from './templates/NotFound.astro';

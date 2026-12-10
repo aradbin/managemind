@@ -48,7 +48,6 @@ import {
   type StoreProduct,
   slugsById,
   storeCategories,
-  storeCollections,
   toImage,
 } from '../catalog/published';
 import type { TenantTx } from '../tenant';
@@ -285,6 +284,34 @@ export async function homePage(
     }
   }
   return { data, tags };
+}
+
+/**
+ * One product tab's products, for a tab the browser opens after the page
+ * (theme-replacement-plan §5, D3): the same listing the homepage sends for a
+ * first tab. Null for a source the browser draws itself.
+ */
+export async function tabProducts(
+  tx: TenantTx,
+  lang: Lang,
+  source: TabSource,
+): Promise<PageResult<ProductCard[]> | null> {
+  const from = tabListing(source);
+  if (!from) return null;
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    from.scope,
+    parseListingQuery(
+      new URLSearchParams(from.params),
+      from.scope.type === 'all' ? 'collection' : from.scope.type,
+    ),
+    { pageSize: TAB_PRODUCTS, facets: false },
+  );
+  return {
+    data: listing.items,
+    tags: [storeTag(tx.tenantId), listsTag(tx.tenantId), ...cardTags(tx.tenantId, listing.items)],
+  };
 }
 
 /** Images by media ID, in the page's language. */

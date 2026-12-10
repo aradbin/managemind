@@ -12,9 +12,16 @@ import SidebarCart from "../components/cart/SidebarCart.astro";
 import NewsletterPopup from "../components/layout/NewsletterPopup.astro";
 import CookieBar from "../components/layout/CookieBar.astro";
 import ScrollToTop from "../components/layout/ScrollToTop.astro";
+import MmHead from "../components/mm/Head.astro";
+import TopNote from "../components/mm/TopNote.astro";
+import BodyEnd from "../components/mm/BodyEnd.astro";
+import type { ShopFacts } from "@managemind/core";
+import type { StoreMessageKey } from "../../../i18n";
+import type { Head } from "../../../lib/seo";
 import { site } from "../lib/data";
-import { route, url } from "../lib/route";
+import { absoluteUrl, route } from "../lib/route";
 import { trans } from "../lib/trans";
+import { safeJson } from "../bridge/server/shop";
 
 interface Props {
     /** The Laravel route name of the page, for the parts of the layout that depend on it. */
@@ -25,21 +32,28 @@ interface Props {
     langs?: Record<string, string>;
     /** Extra entries for FleetCart.data. */
     data?: Record<string, unknown>;
+    /** Our SEO tags: title, canonical, hreflang, Open Graph, JSON-LD, noindex. */
+    head: Head;
+    /** Product pages: chat greetings name the product, and tags get a product view. */
+    product?: { id: string; title: string; price: number; url: string } | null;
+    /** Messages the page's scripts use (#mm-shop). */
+    keys?: StoreMessageKey[];
+    facts?: ShopFacts | null;
 }
 
-const { route: routeName, title = null, description = null, langs = {}, data = {} } = Astro.props;
+const { route: routeName, description = null, langs = {}, data = {}, head, product = null, keys = [], facts = null } = Astro.props;
 
 (Astro.locals as any).route = routeName;
 
-const fullTitle = title ? `${title} - ${site.storeName}` : site.storeTagline ? `${site.storeTagline} - ${site.storeName}` : site.storeName;
-const fontUrl = `https://fonts.googleapis.com/css2?family=${site.font}:wght@300;400;500;600;700&display=swap`;
+const fullTitle = head.title;
+const metaDescription = head.description ?? description;
 const baseUrl = route("home");
 
 const fleetCart = {
     baseUrl,
     rtl: false,
     storeName: site.storeName,
-    storeLogo: url(site.logo),
+    storeLogo: site.logo,
     currency: site.currency,
     locale: site.locale,
     supportedLocales: site.locales,
@@ -60,10 +74,10 @@ const fleetCart = {
 const schemaMarkup = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    url: new URL(baseUrl, Astro.site ?? "http://localhost").href,
+    url: absoluteUrl(baseUrl),
     potentialAction: {
         "@type": "SearchAction",
-        target: new URL(`${route("products.index")}?query={search_term_string}`, Astro.site ?? "http://localhost").href,
+        target: `${absoluteUrl(route("products.index"))}?q={search_term_string}`,
         "query-input": "required name=search_term_string",
     },
 };
@@ -76,23 +90,14 @@ const schemaMarkup = {
 
         <title>{fullTitle}</title>
 
-        {description && <meta name="description" content={description}>}
+        {metaDescription && <meta name="description" content={metaDescription}>}
         <slot name="meta" />
         <meta name="theme-color" content={site.themeColor}>
 
-        <link rel="shortcut icon" href={url(site.favicon)} type="image/x-icon">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href={fontUrl} media="print" onload="this.media='all'">
-
-        <noscript>
-            <link rel="stylesheet" href={fontUrl}>
-        </noscript>
+        <MmHead head={head} />
 
         <style is:inline set:html={`
     :root {
-        --base-font-family: "${site.font}", sans-serif;
-        --theme-primary: ${site.themeColor};
         --color-primary: var(--theme-primary);
 
         --font-light: 300;
@@ -112,7 +117,7 @@ const schemaMarkup = {
     }
 `} />
 
-        <script is:inline set:html={`window.FleetCart = ${JSON.stringify(fleetCart)};`} />
+        <script is:inline set:html={`window.FleetCart = ${safeJson(fleetCart)};`} />
 
         <script is:inline type="application/ld+json" set:html={JSON.stringify(schemaMarkup)} />
 
@@ -124,6 +129,7 @@ const schemaMarkup = {
         data-theme-color={site.themeColor}
     >
         <div x-data="App" class="wrapper">
+            <TopNote />
             <TopNav />
             <Header />
             <Navigation />
@@ -149,15 +155,17 @@ const schemaMarkup = {
             <ScrollToTop />
         </div>
 
+        <BodyEnd product={product} keys={keys} facts={facts} />
+
         <script>
             // The storefront's own bundles, as separate entries like the original's
             // @vite(['app.ts', 'main.ts']): app.ts defines the Alpine global that the
-            // shared chunks use, so it has to run first. The mock API sits in between.
+            // shared chunks use, so it has to run first. The bridge to our API sits in between.
             import "../legacy/js/app";
         </script>
 
         <script>
-            import "../mock";
+            import "../bridge/main";
             import "../legacy/js/main";
         </script>
 

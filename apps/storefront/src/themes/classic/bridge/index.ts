@@ -15,6 +15,8 @@ import { setHandler } from './axios';
 import { createRouter, setErrorMessages } from './router';
 
 export interface ShopConfig {
+  /** The store's slug: keys the browser's storage. */
+  store: string;
   locale: Locale;
   numerals: Numerals;
   /** The language prefix for links ('' or '/en'). */
@@ -32,5 +34,5 @@ export const format = createFormat(config);
 export const api = createApi(config.locale);
 export const router = createRouter();
 
-setErrorMessages({ error: format.t('error.generic'), notFound: format.t('error.notFound') });
+setErrorMessages({ error: format.t('cart.error'), notFound: format.t('notFound.title') });
 setHandler(router.handle);

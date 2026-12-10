@@ -1,0 +1,73 @@
+---
+// home/index.blade.php: the theme's sections, in order, each with the
+// template's component for its type (bridge/server/home.ts).
+import type { HomeData } from "@managemind/core";
+import { absolute, href } from "../../../lib/links";
+import type { PageContext } from "../../../lib/page";
+import { storeLd } from "../../../lib/seo";
+import Layout from "../layouts/Layout.astro";
+import Hero from "../components/home/Hero.astro";
+import Features from "../components/home/Features.astro";
+import FeaturedCategories from "../components/home/FeaturedCategories.astro";
+import ThreeColumnFullWidthBanner from "../components/home/ThreeColumnFullWidthBanner.astro";
+import ProductTabsOne from "../components/home/ProductTabsOne.astro";
+import TopBrands from "../components/home/TopBrands.astro";
+import ColumnBanners from "../components/home/ColumnBanners.astro";
+import ProductGrid from "../components/home/ProductGrid.astro";
+import TabProductsRight from "../components/home/TabProductsRight.astro";
+import { pageHead } from "../bridge/server/head";
+import { homeView } from "../bridge/server/home";
+
+interface Props {
+    ctx: PageContext;
+    home: HomeData;
+    noindex: boolean;
+}
+
+const { ctx, home, noindex } = Astro.props;
+const { layout, theme } = ctx;
+const logo = ctx.image(theme.tokens.logoMediaId)?.files.at(-1);
+const head = pageHead(ctx, {
+    title: null,
+    route: () => ({ kind: "home" }),
+    noindex,
+    // The layout carries the template's WebSite markup; ours adds the Organization.
+    jsonLd: storeLd(
+        layout.store.name,
+        ctx.link.origin,
+        logo ? absolute(ctx.link, `/media/${logo.file}`) : null,
+        absolute(ctx.link, href(ctx.link, { kind: "search" })),
+    ).slice(0, 1),
+});
+const view = homeView(ctx, home);
+---
+<Layout route="home" head={head} data={{ home: view.tabs }}>
+    {view.sections.map((s) => {
+        switch (s.type) {
+            case "slider":
+                return <Hero slider={s.slider} sliderBanners={s.sliderBanners} />;
+            case "features":
+                return <Features features={s.features} />;
+            case "featured_categories":
+                return <FeaturedCategories section={s.section} id={s.id} />;
+            case "banners_full":
+                return <ThreeColumnFullWidthBanner section={s.section} />;
+            case "banners":
+                return <ColumnBanners banners={s.banners} span={s.span} padding={s.padding} />;
+            case "product_tabs_above":
+                return <ProductTabsOne tabs={s.tabs} id={s.id} />;
+            case "product_tabs_right":
+                return <TabProductsRight section={s.section} id={s.id} />;
+            case "product_grid":
+                return <ProductGrid tabs={s.tabs} id={s.id} />;
+            case "top_brands":
+                return s.brands.length > 0 && <TopBrands brands={s.brands} />;
+        }
+    })}
+
+    <Fragment slot="scripts">
+        <script>
+            import "../legacy/js/pages/home/main";
+        </script>
+    </Fragment>
+</Layout>

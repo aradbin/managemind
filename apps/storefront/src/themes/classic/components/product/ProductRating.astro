@@ -3,12 +3,14 @@
 import StarIcon from "../StarIcon.astro";
 import { cx } from "../../lib/cx";
 import { trans, transJs } from "../../lib/trans";
+import { site } from "../../lib/data";
 
 const { data = "product", reviewCount = null, ratingPercent = null, size = "sm", class: className } = Astro.props;
 const starClass = cx({ "size-3": size === "sm", "size-4": size === "md" });
 const stars = [1, 2, 3, 4, 5];
 const reviewsLabel = `reviewCount > 1 ? ${transJs("storefront::product_card.reviews")} : ${transJs("storefront::product_card.review")}`;
 ---
+{site.reviewsEnabled && (
 <div x-data={`ProductRating(${data})`} class={cx("inline-flex items-center transition-all duration-150 max-lg:mb-1.25", className)}>
     <div class="relative flex items-center">
         <div class="flex -space-x-px text-neutral-300">
@@ -49,3 +51,4 @@ const reviewsLabel = `reviewCount > 1 ? ${transJs("storefront::product_card.revi
         </Fragment>
     )}
 </div>
+)}

@@ -1,13 +1,14 @@
-import site from "../data/site.json";
+// Money::format() for taka, in the store's digits: the bridge's Money
+// amounts are in taka (FleetCart's unit), our prices in poisha.
+import { pageCtx } from "../../../lib/request-scope";
+import { price } from "../../../lib/format";
 
-const formatter = new Intl.NumberFormat("en-US", { style: "currency", currency: site.currency });
-
-/** Money::format() for the store currency: "$1,499.00". */
+/** "৳1,499" (en) or "১,৪৯৯৳" (bn): whole taka show no decimals. */
 export function formatMoney(amount: number): string {
-    return formatter.format(amount);
+    return price(Math.round(amount * 100), pageCtx().d);
 }
 
-/** A Money JSON amount ("1499.0000" or null) as a number, like Money::amount(). */
+/** A Money JSON amount (taka, or null) as a number, like Money::amount(). */
 export function amountOf(money: { amount: string | number | null } | null | undefined): number {
     return Number(money?.amount ?? 0);
 }

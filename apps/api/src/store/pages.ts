@@ -17,14 +17,16 @@ import {
   shopFacts,
   sitemapPart,
   staticPage,
+  storeLang,
   storeLayout,
   type TenantTx,
+  tabProducts,
   withTenant,
 } from '@managemind/core';
 import { createDb } from '@managemind/db';
 import { AppError } from '@managemind/shared';
 import type { Locale } from '@managemind/shared/i18n';
-import { verifyPreviewToken } from '@managemind/shared/storefront';
+import { type TabSource, verifyPreviewToken } from '@managemind/shared/storefront';
 import { cacheTagHeader, legalTag } from '@managemind/shared/storefront/cache';
 import { parseListingQuery } from '@managemind/shared/storefront/listing';
 import { parseStorePath, SITEMAP_PARTS, type StoreRoute } from '@managemind/shared/storefront/urls';
@@ -61,6 +63,21 @@ const StoreSitemap = z
     entries: z.array(z.object({ slugs: z.record(z.string(), z.string()), updatedAt: z.string() })),
   })
   .openapi('StoreSitemap');
+
+/** A tab's source: newest, best_selling, on_sale, or a category or collection by ID. */
+const TAB_SOURCE =
+  /^(newest|best_selling|on_sale|(category|collection):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const StoreTab = z
+  .object({
+    items: z.array(z.record(z.string(), z.unknown())).openapi({ description: 'Product cards' }),
+  })
+  .openapi('StoreTab');
+
+function tabSourceOf(raw: string): TabSource {
+  const [type, id] = raw.split(':') as [string, string | undefined];
+  if (type === 'category' || type === 'collection') return { type, id: id as string };
+  return { type: type as 'newest' | 'best_selling' | 'on_sale' };
+}
 
 const pageResponses = {
   200: {
@@ -134,6 +151,24 @@ export const STORE_PAGE_ROUTES = {
     summary: 'A static page',
     request: { headers: Host, params: Slug, query: LocaleQuery },
     responses: pageResponses,
+  }),
+  tab: r({
+    method: 'get',
+    path: '/v1/store/tabs',
+    summary: 'A homepage product tab’s products, for a tab opened in the browser',
+    request: {
+      headers: Host,
+      query: LocaleQuery.extend({
+        source: z
+          .string()
+          .regex(TAB_SOURCE)
+          .openapi({ example: 'category:0b9a5ef0-6d1a-4c0e-9d8e-2f1f4f6f9a11' }),
+      }),
+    },
+    responses: {
+      200: { content: { 'application/json': { schema: StoreTab } }, description: 'The products' },
+      304: { description: 'Not modified (If-None-Match)' },
+    },
   }),
   sitemap: r({
     method: 'get',
@@ -334,6 +369,15 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
     R.page,
     page((c) => ({ kind: 'page', slug: slugOf(c.req.param('slug') ?? '') })) as never,
   );
+
+  app.openapi(R.tab, (async (c: Context<AppEnv>) => {
+    const source = tabSourceOf(c.req.query('source') ?? '');
+    return inHostStore(c, async (tx) => {
+      const lang = await storeLang(tx, localeOf(c));
+      const result = await tabProducts(tx, lang, source);
+      return respond(c, { items: result?.data ?? [] }, 200, result?.tags ?? [], 'published');
+    });
+  }) as never);
 
   app.openapi(R.sitemap, (async (c: Context<AppEnv>) => {
     const part = c.req.param('part') as (typeof SITEMAP_PARTS)[number];

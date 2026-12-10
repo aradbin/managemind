@@ -35,7 +35,7 @@ export default function (tabs: Tab[]): any {
         },
 
         hideSkeletons() {
-            const skeletons = document.querySelectorAll(
+            const skeletons = this.$root.querySelectorAll(
                 `${this.selector()} [data-skeleton]`
             );
 

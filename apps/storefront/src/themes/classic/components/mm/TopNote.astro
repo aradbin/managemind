@@ -1,0 +1,31 @@
+---
+// Designed by the agent, from the template's top nav (theme-replacement-plan
+// §2.2): the announcement bar and the holiday notice, which takes its place
+// during the holiday's dates; the admin preview's and local runs' notes.
+import { t as shared } from "@managemind/shared/i18n";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const ctx = pageCtx();
+const { layout, t, locale } = ctx;
+const announcement = ctx.theme.announcement;
+const text = announcement ? ctx.text(announcement.text) : "";
+const link = announcement ? ctx.themeLink(announcement.link) : null;
+const holiday = layout.storefront.holiday;
+const holidayText = holiday ? ctx.text(holiday.message) : "";
+const bar = "flex min-h-10 items-center justify-center px-4 py-2 text-center text-[13px] leading-5";
+---
+{Astro.locals.devStore && <p class={`${bar} bg-neutral-900 text-white`} role="note">{shared(locale, "store.devBanner", { store: layout.store.name })}</p>}
+{ctx.preview && <p class={`${bar} bg-neutral-900 text-white`} role="note">{t("preview.banner")}</p>}
+{holiday && holidayText && (
+    <p id="mm-holiday" class={`${bar} bg-primary font-medium text-white`} role="note" hidden data-start={holiday.startsAt} data-end={holiday.endsAt}>{holidayText}</p>
+)}
+{text && (
+    <p id="mm-announcement" class={`${bar} bg-primary font-medium text-white`}>
+        {link ? <a href={link} class="underline-offset-2 hover:underline">{text}</a> : text}
+    </p>
+)}
+{holiday && holidayText && (
+    <script is:inline>
+        (function(){var h=document.getElementById('mm-holiday');if(!h)return;var n=Date.now();if(n>=Date.parse(h.dataset.start)&&n<Date.parse(h.dataset.end)){h.hidden=false;var a=document.getElementById('mm-announcement');if(a)a.hidden=true;}})();
+    </script>
+)}

@@ -11,6 +11,8 @@ export interface CartLine {
   title: Localized;
   slugs: Localized;
   optionLabels: Localized[];
+  /** The options' names, in optionLabels' order. */
+  optionNames: Localized[];
   image: { files: { width: number; file: string }[] } | null;
   unitPrice: number;
   compareAtPrice: number | null;

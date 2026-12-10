@@ -1,3 +1,5 @@
+import { format } from "../../bridge";
+
 export function trans(langKey: string, replace: Record<string, string | number> = {}) {
     let line = window.FleetCart.langs[langKey];
 
@@ -9,19 +11,26 @@ export function trans(langKey: string, replace: Record<string, string | number> 
 }
 
 export function localizedUrl(path: string) {
-    return `${FleetCart.baseUrl.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
+    return `${FleetCart.baseUrl.replace(/\/$/, "")}/${ourPath(path).replace(/^\//, "")}`;
 }
 
+/** FleetCart's paths the template's scripts build, as our store's. */
+function ourPath(path: string) {
+    const [pathname, search = ""] = path.split("?");
+    const query = new URLSearchParams(search);
+    if (pathname === "/products" || pathname === "products") {
+        const q = query.get("query");
+        query.delete("query");
+        if (q !== null) query.set("q", q);
+        return `/search${query.size ? `?${query}` : ""}`;
+    }
+    const mapped = { "/login": "/account", "/checkout/complete": "/orders/thanks" }[pathname];
+    return mapped ? mapped + (search ? `?${search}` : "") : path;
+}
+
+/** Taka in the store's digits ("৳1,499" or "১,৪৯৯৳"): amounts are taka, as FleetCart's. */
 export function formatCurrency(amount: number) {
-    return new Intl.NumberFormat(FleetCart.locale.replace("_", "-"), {
-        ...(FleetCart.locale === "ar" && {
-            numberingSystem: "arab",
-        }),
-        style: "currency",
-        currency: FleetCart.currency,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    }).format(amount);
+    return format.money(Math.round(amount * 100));
 }
 
 export function compose(...parts: object[]) {

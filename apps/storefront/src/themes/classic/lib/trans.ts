@@ -1,25 +1,44 @@
-// Port of Laravel's trans() for the storefront's English language files
-// (converted from modules/Storefront/lang/en/*.php to JSON).
+// Port of Laravel's trans() for the storefront's language files, in the
+// page's language: lang/ holds the template's English lines (converted from
+// modules/Storefront/lang/en/*.php to JSON), lang-bn/ the same keys in
+// Bangla. A line missing in Bangla falls back to English.
+import { pageCtx } from "../../../lib/request-scope";
 
 // lang/*.json are the storefront's files; lang/<module>/*.json another module's.
-const files = import.meta.glob<Record<string, unknown>>("../lang/**/*.json", { eager: true, import: "default" });
+const files = {
+    en: import.meta.glob<Record<string, unknown>>("../lang/**/*.json", { eager: true, import: "default" }),
+    bn: import.meta.glob<Record<string, unknown>>("../lang-bn/**/*.json", { eager: true, import: "default" }),
+};
 
-const groups: Record<string, Record<string, unknown>> = {};
+const groups: Record<"en" | "bn", Record<string, Record<string, unknown>>> = { en: {}, bn: {} };
 
-for (const [path, data] of Object.entries(files)) {
-    const [, module = "storefront", group] = path.match(/\.\.\/lang\/(?:([^/]+)\/)?([^/]+)\.json$/)!;
+for (const locale of ["en", "bn"] as const) {
+    for (const [path, data] of Object.entries(files[locale])) {
+        const [, module = "storefront", group] = path.match(/\.\.\/lang(?:-bn)?\/(?:([^/]+)\/)?([^/]+)\.json$/)!;
 
-    groups[`${module}::${group}`] = data;
+        groups[locale][`${module}::${group}`] = data;
+    }
+}
+
+function lookup(locale: "en" | "bn", namespace: string, group: string, segments: string[]): unknown {
+    let line: unknown = groups[locale][`${namespace}::${group}`];
+
+    for (const segment of segments) {
+        line = (line as Record<string, unknown> | undefined)?.[segment];
+    }
+
+    return line;
 }
 
 export function trans(key: string, replace: Record<string, string | number> = {}): any {
     const [namespace, path] = key.includes("::") ? key.split("::") : ["storefront", key];
     const [group, ...segments] = path.split(".");
 
-    let line: unknown = groups[`${namespace}::${group}`];
+    const locale = pageCtx().locale;
+    let line = lookup(locale, namespace, group, segments);
 
-    for (const segment of segments) {
-        line = (line as Record<string, unknown> | undefined)?.[segment];
+    if (line === undefined && locale !== "en") {
+        line = lookup("en", namespace, group, segments);
     }
 
     // Like Laravel, a key that names a group of lines returns them all.

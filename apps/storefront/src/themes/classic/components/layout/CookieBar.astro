@@ -1,14 +1,20 @@
 ---
 // layouts/cookie_bar.blade.php
+import { DEFAULT_CONSENT_TEXT } from "@managemind/shared/storefront";
 import { site } from "../../lib/data";
 import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+// The store's consent text (Store settings), escaped: it is the shopper's choice for Meta and Google tags.
+const ctx = pageCtx();
+const consent = (ctx.text(ctx.layout.storefront.consent.text) || DEFAULT_CONSENT_TEXT[ctx.locale]).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 ---
 {site.cookieBarEnabled && (
 <Fragment>
     <div
         x-data="CookieBar"
         role="region"
-        aria-label={trans("storefront::layouts.the_website_uses_cookies").replace(/<[^>]*>/g, "")}
+        aria-label={ctx.t("consent.label")}
         class="invisible fixed inset-x-0 bottom-0 z-50 translate-y-full bg-white opacity-0 shadow-[0_-1px_3px_rgba(0,0,0,0.1)] transition-all duration-600 ease-in-out"
         :class="show && 'visible! translate-y-0! opacity-100!'"
         :inert="!show"
@@ -16,7 +22,7 @@ import { trans } from "../../lib/trans";
         <div class="container">
             <div class="flex items-center justify-center py-3.75 max-lg:flex-col max-lg:pt-4 max-lg:pb-5">
                 <p class="me-25 text-sm text-neutral-900 max-lg:me-0 max-lg:mb-3.5 max-lg:text-center" set:html={`
-                    ${trans("storefront::layouts.the_website_uses_cookies")}
+                    ${consent}
                 `} />
 
                 <div class="flex gap-2 whitespace-nowrap">
@@ -40,7 +46,7 @@ import { trans } from "../../lib/trans";
         </div>
     </div>
 <script is:inline>
-    if (localStorage.getItem('fleetcart:hide_cookie_bar')) document.currentScript.previousElementSibling.remove();
+    if (/(?:^|;\s*)mm_consent=(granted|denied)/.test(document.cookie)) document.currentScript.previousElementSibling.remove();
 </script>
 </Fragment>
 )}

@@ -18,6 +18,7 @@ import {
 } from '../lib/api';
 import { CACHE_TAGS_HEADER } from '../lib/cache';
 import { pageContext } from '../lib/page';
+import { requestScope } from '../lib/request-scope';
 import { apiPath, redirectTarget } from '../lib/store-page';
 import { THEMES } from '../themes/index';
 
@@ -99,6 +100,8 @@ const ctx =
       })
     : null;
 const theme = ctx ? THEMES[ctx.theme.name] : null;
+// The theme's data modules read these while it renders (lib/request-scope.ts).
+if (ctx) Object.assign(requestScope(), { ctx, page: body?.page });
 const noindex = !body?.layout.storefront.indexing || Boolean(previewToken);
 // The account page exists only where the store turned accounts on (§3.11).
 const accountOff = route?.kind === 'account' && !body?.layout.shop.accounts;

@@ -19,6 +19,8 @@ export interface OrderableVariant {
   /** Product slugs per language, for links back from the cart. */
   slugs: Localized;
   optionLabels: Localized[];
+  /** The options' names, in the same order as optionLabels ("Size" for "M"). */
+  optionNames: Localized[];
   sku: string | null;
   image: StoreImage | null;
   /** What the shopper pays now: the sale price inside its window. */
@@ -67,6 +69,13 @@ export async function loadVariants(
       'optionLabels', coalesce((select json_agg(
           (select json_object_agg(vt.locale, vt.label) from store.product_option_value_translations vt
             where vt.value_id = vo.value_id) order by o.position)
+          from store.variant_option_values vo
+          join store.product_option_values ov on ov.id = vo.value_id
+          join store.product_options o on o.id = ov.option_id
+         where vo.variant_id = v.id), '[]'::json),
+      'optionNames', coalesce((select json_agg(
+          (select json_object_agg(ot.locale, ot.name) from store.product_option_translations ot
+            where ot.option_id = o.id) order by o.position)
           from store.variant_option_values vo
           join store.product_option_values ov on ov.id = vo.value_id
           join store.product_options o on o.id = ov.option_id

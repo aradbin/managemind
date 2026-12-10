@@ -11,10 +11,10 @@ import ShareLinks from "../share-links/ShareLinks.astro";
 import { trans, js } from "../../lib/trans";
 import { route, absoluteUrl } from "../../lib/route";
 import { amountOf } from "../../lib/money";
-import { home } from "../../lib/data";
+import { home, site } from "../../lib/data";
 
 const { product, item, flashSalePrice } = Astro.props;
-const reviewsEnabled = true;
+const reviewsEnabled = site.reviewsEnabled;
 
 // The same numbers the pricing mixin shows once Alpine starts.
 const regularPrice = amountOf(item.price);

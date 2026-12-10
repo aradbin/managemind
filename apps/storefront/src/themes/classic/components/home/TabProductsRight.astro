@@ -3,12 +3,11 @@
 import SectionTitle from "../SectionTitle.astro";
 import Tabs from "../Tabs.astro";
 import ProductSlider from "../product/ProductSlider.astro";
-import { home } from "../../lib/data";
 import { jsonEncode } from "../../lib/trans";
 
-const section = home.productTabsTwo;
+const { section, id } = Astro.props;
 ---
-<section x-data={`TabProductsRight(${jsonEncode(section.tabs)})`} class="mt-9.25 max-md:mt-8">
+<section x-data={`TabProductsRight(${jsonEncode(section.tabs)})`} data-section={id} class="mt-9.25 max-md:mt-8">
     <div class="container">
         <div class="-mx-2.5 -mb-12.5 overflow-hidden px-2.5 pb-12.5">
             <SectionTitle title={section.title} centered>

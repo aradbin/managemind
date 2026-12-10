@@ -144,6 +144,15 @@ describe('store pages', () => {
       expect.objectContaining({ id: productId }),
     );
 
+    // A tab opened in the browser: the same products, cached, without the layout.
+    const tab = await get('/v1/store/tabs?source=newest&locale=en', a.host);
+    expect(tab.status).toBe(200);
+    expect(tab.headers.get('etag')).toBeTruthy();
+    const tabBody: Json = await tab.json();
+    expect(tabBody.layout).toBeUndefined();
+    expect(tabBody.items.map((i: Json) => i.id)).toContain(productId);
+    expect((await get('/v1/store/tabs?source=recently_viewed', a.host)).status).toBe(422);
+
     const search = await get('/v1/store/pages/search?q=product&utm_source=x', a.host);
     expect(((await search.json()) as Json).page.listing.items.map((i: Json) => i.id)).toEqual([
       productId,

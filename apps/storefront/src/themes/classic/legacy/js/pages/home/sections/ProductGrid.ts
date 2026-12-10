@@ -14,7 +14,7 @@ Alpine.data("ProductGrid", (tabs: Tab[]): any => ({
     },
 
     url(tabIndex: number) {
-        return `/storefront/product-grid/tabs/${tabIndex + 1}`;
+        return `/storefront/product-grid/${this.$root.dataset.section}/tabs/${tabIndex + 1}`;
     },
 
     selector() {

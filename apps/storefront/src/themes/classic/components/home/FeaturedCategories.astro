@@ -1,13 +1,12 @@
 ---
 // home/sections/featured_categories.blade.php
 import ProductSlider from "../product/ProductSlider.astro";
-import { home } from "../../lib/data";
 import { url } from "../../lib/route";
 import { jsonEncode } from "../../lib/trans";
 
-const section = home.featuredCategories;
+const { section, id } = Astro.props;
 ---
-<section x-data={`FeaturedCategories(${jsonEncode(section.categories)})`} class="mt-11 max-md:mt-8">
+<section x-data={`FeaturedCategories(${jsonEncode(section.categories)})`} data-section={id} class="mt-11 max-md:mt-8">
     <div class="container">
         <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
             <div class="max-w-2xl">

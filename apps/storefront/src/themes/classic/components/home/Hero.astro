@@ -1,11 +1,10 @@
 ---
 // home/sections/hero.blade.php + slider_banners.blade.php
 import Icon from "../Icon.astro";
-import { home } from "../../lib/data";
 import { url } from "../../lib/route";
 import { trans } from "../../lib/trans";
 
-const slider = home.slider;
+const { slider, sliderBanners } = Astro.props;
 const many = slider.slides.length > 1;
 ---
 <section
@@ -91,13 +90,13 @@ const many = slider.slides.length > 1;
                 </div>
 
                 <div class="flex h-full w-[30%] flex-col gap-6 px-3 max-[1800px]:w-[33%] max-[1600px]:w-[35%] max-[1255px]:w-[33.1%] max-[1199px]:hidden">
-                    {home.sliderBanners.map((banner) => (
+                    {sliderBanners.map((banner) => (
                         <a
                             href={url(banner.url)}
                             class="banner h-[calc(50%-12px)] bg-neutral-100"
                             target={banner.target}
                         >
-                            <img src={url(banner.image)} alt="Banner" class="h-full object-cover">
+                            {banner.image && <img src={url(banner.image)} alt="Banner" class="h-full object-cover">}
                         </a>
                     ))}
                 </div>

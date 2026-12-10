@@ -1,10 +1,9 @@
 ---
 // home/sections/three_column_full_width_banner.blade.php
 import Banner from "../Banner.astro";
-import { home } from "../../lib/data";
 import { url } from "../../lib/route";
 
-const section = home.threeColumnFullWidthBanners;
+const { section } = Astro.props;
 const [banner1, banner2, banner3] = section.banners;
 ---
 <section

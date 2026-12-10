@@ -16,7 +16,7 @@ Alpine.data("FeaturedCategories", (tabs: Tab[]): any => ({
     },
 
     url(tabIndex: number) {
-        return `/storefront/featured-categories/${tabIndex + 1}/products`;
+        return `/storefront/featured-categories/${this.$root.dataset.section}/${tabIndex + 1}/products`;
     },
 
     selector() {
