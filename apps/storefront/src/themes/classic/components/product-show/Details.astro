@@ -172,7 +172,7 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
                 :disabled="isAddToCartDisabled"
                 @click="buyNow"
             >
-                <i class="las la-bolt text-xl"></i>
+                <i class="las la-bolt text-xl" aria-hidden="true"></i>
 
                 <span class="truncate">{t("product.buyNow")}</span>
             </button>
@@ -186,7 +186,7 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
                             rel="noopener"
                             class="flex h-11 min-w-0 grow items-center justify-center gap-2 rounded-full bg-[#25d366] px-5 text-[15px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
                         >
-                            <i class="lab la-whatsapp text-2xl"></i>
+                            <i class="lab la-whatsapp text-2xl" aria-hidden="true"></i>
 
                             <span class="truncate">{t("product.orderWhatsapp")}</span>
                         </a>
@@ -199,7 +199,7 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
                             rel="noopener"
                             class="flex h-11 min-w-0 grow items-center justify-center gap-2 rounded-full border border-neutral-200 px-5 text-[15px] font-medium text-neutral-800 transition-colors duration-150 hover:border-primary hover:text-primary"
                         >
-                            <i class="lab la-facebook-messenger text-2xl text-[#0866ff]"></i>
+                            <i class="lab la-facebook-messenger text-2xl text-[#0866ff]" aria-hidden="true"></i>
 
                             <span class="truncate">{t("product.orderMessenger")}</span>
                         </a>
@@ -264,7 +264,7 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
             <ShareLinks
                 url={productUrl}
                 text={product.name}
-                bindUrl="productUrl"
+                bindUrl="new URL(productUrl, location.href).href"
                 class="flex-wrap gap-2"
                 linkClass="flex size-9 items-center justify-center rounded-full bg-neutral-100 text-lg text-neutral-700 transition-colors duration-150 hover:bg-primary/10 hover:text-primary"
             />

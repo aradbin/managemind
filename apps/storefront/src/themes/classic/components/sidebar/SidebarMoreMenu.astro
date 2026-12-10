@@ -2,13 +2,19 @@
 // layouts/sidebar_menu/more_menu.blade.php
 import Icon from "../Icon.astro";
 import { site } from "../../lib/data";
+import { languageUrl } from "../../bridge/server/site";
+import { pageCtx } from "../../../../lib/request-scope";
 import { route } from "../../lib/route";
 import { trans } from "../../lib/trans";
 
 const links = [
     { href: route("contact.create"), icon: "mail", label: trans("storefront::layouts.contact"), tagline: trans("storefront::layouts.contact_tagline") },
     ...(site.blogEnabled ? [{ href: route("blog.posts.index"), icon: "newspaper", label: trans("storefront::layouts.blog"), tagline: trans("storefront::layouts.blog_tagline") }] : []),
-];
+    // Ours: the language switch on phones, where the top bar's is hidden (theme-replacement-plan §7.1).
+    ...Object.entries(site.locales)
+        .filter(([locale]) => locale !== site.locale)
+        .map(([locale, language]) => ({ href: languageUrl(locale), icon: "globe", label: language.name, tagline: pageCtx().t("nav.languageTagline"), lang: locale })),
+] as { href: string; icon: string; label: string; tagline: string; lang?: string }[];
 ---
 <div
     class="-translate-x-4 px-2 pt-2 opacity-0 transition-[opacity,translate] delay-320 duration-0 group-data-open/sidebar:translate-x-0! group-data-open/sidebar:opacity-100 group-data-open/sidebar:delay-(--stagger) group-data-open/sidebar:duration-500 group-data-open/sidebar:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:translate-x-0! motion-reduce:opacity-100! rtl:translate-x-4"
@@ -26,7 +32,7 @@ const links = [
                     </span>
 
                     <span class="min-w-0 grow">
-                        <span class="block truncate text-[15px] leading-5 font-medium text-neutral-900">{link.label}</span>
+                        <span class="block truncate text-[15px] leading-5 font-medium text-neutral-900" lang={link.lang}>{link.label}</span>
                         <span class="mt-0.5 block truncate text-xs leading-4 text-neutral-500">{link.tagline}</span>
                     </span>
 

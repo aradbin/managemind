@@ -26,7 +26,7 @@ const show = facts.zones.length > 0 || facts.cod || facts.returns.shopperRequest
         {facts.zones.length > 0 && (
             <li class="flex min-w-0 items-start gap-3 rounded-2xl bg-neutral-50 p-3.5">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <i class="las la-shipping-fast text-2xl"></i>
+                    <i class="las la-shipping-fast text-2xl" aria-hidden="true"></i>
                 </span>
 
                 <div class="min-w-0 grow">
@@ -47,7 +47,7 @@ const show = facts.zones.length > 0 || facts.cod || facts.returns.shopperRequest
         {facts.cod && (
             <li class="flex min-w-0 items-center gap-3 rounded-2xl bg-neutral-50 p-3.5">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <i class="las la-money-bill-wave text-2xl"></i>
+                    <i class="las la-money-bill-wave text-2xl" aria-hidden="true"></i>
                 </span>
 
                 <div class="min-w-0">
@@ -61,7 +61,7 @@ const show = facts.zones.length > 0 || facts.cod || facts.returns.shopperRequest
         {facts.returns.shopperRequests && (
             <li class="flex min-w-0 items-center gap-3 rounded-2xl bg-neutral-50 p-3.5">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <i class="las la-undo-alt text-2xl"></i>
+                    <i class="las la-undo-alt text-2xl" aria-hidden="true"></i>
                 </span>
 
                 <div class="min-w-0">
