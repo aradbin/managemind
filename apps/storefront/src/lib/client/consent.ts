@@ -24,8 +24,11 @@ export function remember(value: Choice): void {
 
 /** Runs `fn` once the page is really shown: now, or when a prerendered page is opened. */
 export function whenShown(fn: () => void): void {
-  const doc = document as Document & { prerendering?: boolean };
-  if (doc.prerendering) {
+  const doc = globalThis.document as (Document & { prerendering?: boolean }) | undefined;
+  if (doc?.prerendering) {
     document.addEventListener('prerenderingchange', () => fn(), { once: true });
   } else fn();
 }
+
+/** Resolves once the page is really shown: the bridge's requests wait for it (D10). */
+export const shown = (): Promise<void> => new Promise((resolve) => whenShown(resolve));

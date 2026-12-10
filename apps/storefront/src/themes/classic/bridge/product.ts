@@ -4,6 +4,7 @@
 //   one, so the gallery is redrawn for it;
 // - the product joins this shopper's recently viewed list (lib/client/recent);
 // - Buy now (ours, §2.2) adds to the cart, then goes to checkout.
+import { whenShown } from '../../../lib/client/consent';
 import { recentlyViewed } from '../../../lib/client/recent';
 import type { FleetCard } from './fleet';
 import { config, router } from './index';
@@ -53,7 +54,9 @@ Alpine.data = (name: string, make: (props: never) => unknown) => {
     const init = component.init;
 
     if (page)
-      recentlyViewed<FleetCard>(config.store).remember(page.card.id, config.locale, page.card);
+      whenShown(() =>
+        recentlyViewed<FleetCard>(config.store).remember(page.card.id, config.locale, page.card),
+      );
 
     return Object.assign(component, {
       buyingNow: false,

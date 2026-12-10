@@ -7,6 +7,8 @@
 // `isCancel`, a response's `data` and `status`, and an error's `response`.
 // Anything else is missing on purpose, so a new use fails loudly in a test.
 
+import { shown } from '../../../lib/client/consent';
+
 export interface RequestConfig {
   params?: Record<string, unknown>;
   signal?: AbortSignal;
@@ -92,6 +94,8 @@ async function request<T>(
   config: RequestConfig = {},
 ): Promise<AxiosResponse<T>> {
   const { signal } = config;
+  // A prerendered page asks nothing (cart, wishlist, the shopper) until it is shown.
+  await shown();
   if (signal?.aborted) throw new CanceledError();
   const target = split(url, config.params);
   const settle = handler({ method, url: target.url, params: target.params, data, signal });

@@ -7,6 +7,7 @@ import { FONT_STACKS } from "@managemind/shared/storefront";
 import { previewParents } from "../../../../lib/preview";
 import { pageCtx } from "../../../../lib/request-scope";
 import { type Head, ldJson } from "../../../../lib/seo";
+import { speculationRules } from "../../../../lib/speculation";
 
 interface Props {
     head: Head;
@@ -47,6 +48,7 @@ const parents = ctx.preview ? JSON.stringify(previewParents()) : "[]";
 {poppins && locale === "bn" && <link rel="preload" href="/fonts/hind-siliguri-bengali-400-normal.woff2" as="font" type="font/woff2" crossorigin />}
 <style is:inline set:html={fonts + vars}></style>
 {(head.jsonLd ?? []).map((data) => <script type="application/ld+json" set:html={ldJson(data)} />)}
+{!ctx.preview && <script type="speculationrules" set:html={speculationRules()} />}
 {ctx.preview && (
     <script is:inline define:vars={{ parents }}>
         (function(){var ok=JSON.parse(parents);var keys=['--theme-primary','--base-font-family'];addEventListener('message',function(e){if(ok.indexOf(e.origin)<0||!e.data||e.data.type!=='mm-theme-vars')return;var v=e.data.vars||{};keys.forEach(function(k){var x=v[k];if(typeof x==='string'&&x.length<200&&!/[;{}<>]/.test(x))document.documentElement.style.setProperty(k,x);});});})();
