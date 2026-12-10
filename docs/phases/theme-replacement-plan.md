@@ -1,6 +1,6 @@
 # Theme replacement plan: the FleetCart template replaces the `classic` theme
 
-- Status: **Step 0 (inventory). Waiting for the owner's OK. Decisions so far are in §12.1; the other questions in §12.2 are open, to be discussed.** Nothing is built yet.
+- Status: **Step 0 (inventory) done; every question is decided (§12, D1–D13).** Nothing is built yet. The owner will add observations once it is implemented.
 - Date: 2026-12-09
 - Branch: `storefront/fleetcart`. Small commits in the order of §10. No PR until the owner asks.
 - Replaces ADR 0035 (the storefront redesign) once approved; a new ADR records the switch (§11).
@@ -32,7 +32,7 @@ These are the owner's rules, adjusted for this template, which is an Astro port 
    - d. Add `data-*` hooks and scripts so our features work. This includes **the bridge** (§5): a script that answers the template's own data requests from our API, so the template's Alpine components run unchanged.
    - e. Repeat a pattern the template already has (a list item, a card, a state) for more data.
 
-   Anything else (accessibility, pages that work without JavaScript, performance budgets) is **stopped and asked**, with what and why. §12 holds the ones already known.
+   Anything else (accessibility, pages that work without JavaScript, performance budgets) is **stopped and asked**, with what and why. §12 records what the owner has already decided.
 3. **Nothing visual from the old theme**: no CSS, markup, icons or class names. Behaviour logic is the exception (rule 6).
 4. **The template's runtime stays**: Alpine.js and its components, unchanged. No React or other framework is added. The JavaScript budget is raised to fit the template (D1).
 5. **Tailwind stays** with the template's exact config, at build time only. Every font and asset is self-hosted: no Google Fonts and no CDNs.
@@ -316,8 +316,8 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - core and API tests.
 - The nine old section types (D6) and their editors in `apps/admin/src/components/theme/section-editor.tsx`, which is rewritten for the template's types; the tokens D7 removes (six colours, radius, card settings) and their admin editors; `RADII`, `RADIUS_CSS`, `IMAGE_RATIOS` and the colour pairs in `CONTRAST_PAIRS` beyond the primary colour's.
 - Messages in `apps/storefront/src/i18n.ts` that only the old theme used. Every new key is added in **both** Bangla and English, in real Bangla.
-- ADR 0035 is marked superseded. `design/storefront-redesign/` is removed or kept as history (Q12).
-- `design/storefront-astro/` is kept until the visual check is done (Q12).
+- ADR 0035 is marked superseded. `design/storefront-redesign/` is removed (D12).
+- `design/storefront-astro/` is removed once the visual check's report is done, as the last commit (D12).
 - **Check:** `grep` for the old preset names, the old theme's component names and the class names only it used: zero hits outside migrations and ADRs.
 
 ## 10. Steps
@@ -391,9 +391,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - data the design shows that the API doesn't provide;
   - every departure from the template's code with its reason (there should be none beyond rule 2).
 
-## 12. Decisions and open questions
-
-### 12.1 Decided
+## 12. Decisions
 
 - **D1. The JavaScript budget is raised to fit the template** (owner, Dec 9; Q1, option 1). The template's code is loaded as it is: nothing is deferred or split to save bytes.
   - **The budget:** one number, 80 KB on every store page, gzipped, measured cold (owner: one number, not one per page kind). It is checked on every page the E2E visits. The product page, the heaviest, is expected at about 75 KB.
@@ -467,9 +465,5 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
     - D7's two colour fixes.
   - **Where the images go:** composites in the repo (about 40 images, about 10 MB); full-size shots out of git, available on request. FleetCart's demo photos appear in the composites; the repository is private.
 
-### 12.2 Open
-
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q11 are answered above as D1–D11.
-
-12. **Leftovers:** remove `design/storefront-redesign/` (the old boards), and remove `design/storefront-astro/` after the visual check? *Recommendation: remove both, as git history keeps them.*
-13. **Licence.** FleetCart is a paid CodeCanyon item. Its licences don't, as we read them, cover a platform where many customers build their own shops. Does your licence cover this?
+- **D12. Both design folders are removed** (owner, Dec 10; Q12). `design/storefront-redesign/` (the old boards) goes with the old theme. `design/storefront-astro/` (the template) stays as the reference until the visual check's report is done, then goes in the last commit. Git history keeps both.
+- **D13. The licence covers this use** (owner, Dec 10; Q13). The owner confirmed the FleetCart licence covers the template's use across the platform's stores.
