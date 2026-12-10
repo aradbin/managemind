@@ -1,6 +1,7 @@
 ---
 // products/show/tab_specification.blade.php: attributes grouped by attribute set.
-const { product } = Astro.props;
+// The store's specifications setting: the template's table, or a plain list.
+const { product, layout = "table" } = Astro.props;
 
 const attributeSets = new Map<string, any[]>();
 
@@ -12,6 +13,13 @@ for (const attribute of product.attributes) {
 ---
 {product.attributes.length > 0 && (
     <div x-cloak x-show="activeTab === 'specification'" class="pt-7.5 max-lg:pt-5">
+        {layout === "list" ? (
+            <ul class="prose max-w-none">
+                {product.attributes.map((attribute: any) => (
+                    <li><strong>{attribute.name}:</strong> {attribute.values.map((value: any) => value.value).join(", ")}</li>
+                ))}
+            </ul>
+        ) : (
         <div class="overflow-hidden rounded-2xl border border-neutral-200">
             {[...attributeSets].map(([attributeSet, attributes]) => (
                 <Fragment>
@@ -29,5 +37,6 @@ for (const attribute of product.attributes) {
                 </Fragment>
             ))}
         </div>
+        )}
     </div>
 )}

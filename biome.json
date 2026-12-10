@@ -15,11 +15,13 @@
       "!design",
       "!apps/storefront/src/themes/classic/components",
       "!apps/storefront/src/themes/classic/layouts",
+      "!apps/storefront/src/themes/classic/templates",
       "!apps/storefront/src/themes/classic/legacy",
       "!apps/storefront/src/themes/classic/legacy-core",
       "!apps/storefront/src/themes/classic/lib",
       "!apps/storefront/src/themes/classic/lang",
-      "!apps/storefront/src/themes/classic/public"
+      "!apps/storefront/src/themes/classic/public",
+      "!apps/storefront/public/build"
     ]
   },
   "formatter": {

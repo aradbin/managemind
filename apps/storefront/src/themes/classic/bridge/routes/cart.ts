@@ -9,6 +9,10 @@ import type { Router } from '../router';
 import { reply } from '../router';
 import { rememberCartCount } from '../session';
 
+declare const FleetCart: {
+  data?: { mmProduct?: { card?: { id: string }; variantId?: string | null } };
+};
+
 export function cartRoutes(router: Router, api: Api, f: Format) {
   const cart: CartCalls = cartCalls(api);
   const answer = async (call: Promise<Parameters<typeof fleetCart>[1]>) => {
@@ -21,7 +25,10 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
 
   router.post('/cart/items', async ({ query, data }) => {
     const input = { ...query, ...(data as Record<string, unknown> | null) };
-    const variantId = String(input.variant_id ?? '');
+    // A product with one variant sends no variant_id; its page names it (bridge/product.ts).
+    const page = FleetCart.data?.mmProduct;
+    const only = page?.card?.id === String(input.product_id) ? page.variantId : null;
+    const variantId = String(input.variant_id ?? only ?? '');
     const quantity = Math.max(1, Number(input.quantity ?? input.qty ?? 1) || 1);
     if (!variantId) {
       return reply(422, { message: f.t('card.choose') });

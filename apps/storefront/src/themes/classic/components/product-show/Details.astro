@@ -8,13 +8,16 @@ import Variations from "./Variations.astro";
 import CustomOption from "./custom-options/CustomOption.astro";
 import Features from "./Features.astro";
 import ShareLinks from "../share-links/ShareLinks.astro";
+import ProductFacts from "../mm/ProductFacts.astro";
 import { trans, js } from "../../lib/trans";
-import { route, absoluteUrl } from "../../lib/route";
+import { route } from "../../lib/route";
 import { amountOf } from "../../lib/money";
 import { home, site } from "../../lib/data";
+import { pageCtx } from "../../../../lib/request-scope";
 
-const { product, item, flashSalePrice } = Astro.props;
+const { product, item, flashSalePrice, productUrl, facts = null, order = null } = Astro.props;
 const reviewsEnabled = site.reviewsEnabled;
+const { t } = pageCtx();
 
 // The same numbers the pricing mixin shows once Alpine starts.
 const regularPrice = amountOf(item.price);
@@ -24,7 +27,6 @@ const discountPercent = hasSpecialPrice && regularPrice > 0 ? Math.round((1 - sp
 const priceProps = { regularPrice, specialPrice, hasSpecialPrice, discountPercent };
 
 const features = home.features;
-const productUrl = absoluteUrl(route("products.show", { product: product.slug, ...(product.variant ? { variant: product.variant.uid } : {}) }));
 const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 0;
 ---
 <div class="min-w-0 lg:sticky lg:top-22.5 lg:self-start max-lg:relative max-lg:z-2 max-lg:-mx-3.75 max-lg:-mt-5 max-lg:rounded-t-3xl max-lg:bg-white max-lg:px-3.75 max-lg:pt-5 max-lg:shadow-[0_-8px_24px_rgba(0,0,0,0.06)]">
@@ -160,9 +162,55 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
                 <Icon name="repeat" class="size-5" />
             </button>
         </div>
+
+        <div class="flex flex-col gap-2.5 pb-6 max-lg:pb-5">
+            <button
+                type="button"
+                class="relative flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-primary px-8 text-[15px] font-medium text-primary transition-all duration-150 hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400"
+                :class="buyingNow && 'btn-loading'"
+                :disabled="isAddToCartDisabled"
+                @click="buyNow"
+            >
+                <i class="las la-bolt text-xl"></i>
+
+                <span class="truncate">{t("product.buyNow")}</span>
+            </button>
+
+            {order && (
+                <div class="flex gap-2.5 max-sm:flex-col">
+                    {order.whatsapp && (
+                        <a
+                            href={order.whatsapp}
+                            target="_blank"
+                            rel="noopener"
+                            class="flex h-11 min-w-0 grow items-center justify-center gap-2 rounded-full bg-[#25d366] px-5 text-[15px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
+                        >
+                            <i class="lab la-whatsapp text-2xl"></i>
+
+                            <span class="truncate">{t("product.orderWhatsapp")}</span>
+                        </a>
+                    )}
+
+                    {order.messenger && (
+                        <a
+                            href={order.messenger}
+                            target="_blank"
+                            rel="noopener"
+                            class="flex h-11 min-w-0 grow items-center justify-center gap-2 rounded-full border border-neutral-200 px-5 text-[15px] font-medium text-neutral-800 transition-colors duration-150 hover:border-primary hover:text-primary"
+                        >
+                            <i class="lab la-facebook-messenger text-2xl text-[#0866ff]"></i>
+
+                            <span class="truncate">{t("product.orderMessenger")}</span>
+                        </a>
+                    )}
+                </div>
+            )}
+        </div>
     </form>
 
     {features.length > 0 && <Features features={features} />}
+
+    {facts && <ProductFacts facts={facts} />}
 
     <div
         class="flex flex-col gap-4 border-t border-neutral-200 pt-5 max-lg:-mx-3.75 max-lg:border-t-8 max-lg:border-neutral-100 max-lg:px-3.75 max-lg:pb-5"

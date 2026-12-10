@@ -5,7 +5,6 @@ export { default as Home } from './templates/Home.astro';
 export { default as Listing } from './templates/Listing.astro';
 export {
   default as NotFound,
-  default as Product,
   default as Cart,
   default as Checkout,
   default as Thanks,
@@ -15,3 +14,4 @@ export {
   default as Account,
   default as StaticPage,
 } from './templates/NotFound.astro';
+export { default as Product } from './templates/Product.astro';

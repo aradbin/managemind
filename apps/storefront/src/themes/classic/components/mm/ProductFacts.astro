@@ -1,0 +1,77 @@
+---
+// Designed by the agent, from the product page's features list (theme-
+// replacement-plan §2.2): delivery charges and times by zone, cash on
+// delivery, and the return window, from the store's settings.
+import type { ShopFacts } from "@managemind/core";
+import { href } from "../../../../lib/links";
+import { price } from "../../../../lib/format";
+import { pageCtx } from "../../../../lib/request-scope";
+
+interface Props {
+    facts: ShopFacts;
+}
+
+const { facts } = Astro.props;
+const ctx = pageCtx();
+const { t, locale, layout } = ctx;
+const returnsPage = layout.pages.find((p) => p.kind === "returns");
+const zoneText = (z: ShopFacts["zones"][number]) => [z.estimate?.[locale], price(z.fee, ctx.d)].filter(Boolean).join(" · ");
+const show = facts.zones.length > 0 || facts.cod || facts.returns.shopperRequests;
+---
+{show && (
+    <ul class="flex flex-col gap-2.5 pb-6 max-lg:-mx-3.75 max-lg:border-t-8 max-lg:border-neutral-100 max-lg:px-3.75 max-lg:pt-5 max-lg:pb-5">
+        {facts.zones.length > 0 && (
+            <li class="flex min-w-0 items-start gap-3 rounded-2xl bg-neutral-50 p-3.5">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <i class="las la-shipping-fast text-2xl"></i>
+                </span>
+
+                <div class="min-w-0 grow">
+                    <h6 class="text-sm leading-5 font-medium text-neutral-900">{t("product.delivery")}</h6>
+
+                    <dl class="mt-1 flex flex-col gap-1">
+                        {facts.zones.map((z) => (
+                            <div class="flex justify-between gap-3 text-xs leading-4.5">
+                                <dt class="text-neutral-500">{z.name[locale]}</dt>
+                                <dd class="text-end font-medium text-neutral-800">{zoneText(z)}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            </li>
+        )}
+
+        {facts.cod && (
+            <li class="flex min-w-0 items-center gap-3 rounded-2xl bg-neutral-50 p-3.5">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <i class="las la-money-bill-wave text-2xl"></i>
+                </span>
+
+                <div class="min-w-0">
+                    <h6 class="text-sm leading-5 font-medium text-neutral-900">{t("product.cod")}</h6>
+
+                    <span class="mt-0.5 block text-xs leading-4.5 text-neutral-500">{t("product.codText")}</span>
+                </div>
+            </li>
+        )}
+
+        {facts.returns.shopperRequests && (
+            <li class="flex min-w-0 items-center gap-3 rounded-2xl bg-neutral-50 p-3.5">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <i class="las la-undo-alt text-2xl"></i>
+                </span>
+
+                <div class="min-w-0">
+                    <h6 class="text-sm leading-5 font-medium text-neutral-900">{t("product.returns")}</h6>
+
+                    <span class="mt-0.5 block text-xs leading-4.5 text-neutral-500">
+                        {t("product.returnsText", { count: facts.returns.windowDays })}
+                        {returnsPage && (
+                            <a href={href(ctx.link, { kind: "page", slug: returnsPage.slug })} class="text-primary underline-offset-2 hover:underline">{t("product.returnPolicy")}</a>
+                        )}
+                    </span>
+                </div>
+            </li>
+        )}
+    </ul>
+)}

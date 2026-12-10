@@ -1,0 +1,193 @@
+---
+// products/show.blade.php: one page per product, built with its default
+// variant; ?variant= is applied in the browser (bridge/product.ts), since the
+// page cache ignores it. Our additions (theme-replacement-plan §2.2): Buy now
+// and Order on WhatsApp or Messenger beside the template's buttons, and the
+// delivery, cash on delivery and returns box under its features.
+import type { ProductPageData, StoreProduct } from '@managemind/core';
+import { richTextToPlainText } from '@managemind/shared/rich-text';
+import { messengerLink, whatsappLink } from '@managemind/shared/storefront';
+import { decimalPrice } from '../../../lib/format';
+import { absolute, href } from '../../../lib/links';
+import type { PageContext } from '../../../lib/page';
+import { breadcrumbLd, productLd } from '../../../lib/seo';
+import { pageHead } from '../bridge/server/head';
+import { defaultVariant, productView } from '../bridge/server/product';
+import Breadcrumb from '../components/Breadcrumb.astro';
+import Details from '../components/product-show/Details.astro';
+import Gallery from '../components/product-show/Gallery.astro';
+import LeftSidebar from '../components/product-show/LeftSidebar.astro';
+import MobileActionBar from '../components/product-show/MobileActionBar.astro';
+import RelatedProducts from '../components/product-show/RelatedProducts.astro';
+import TabDescription from '../components/product-show/TabDescription.astro';
+import TabReviews from '../components/product-show/TabReviews.astro';
+import TabSpecification from '../components/product-show/TabSpecification.astro';
+import SegmentedTabs from '../components/SegmentedTabs.astro';
+import Layout from '../layouts/Layout.astro';
+import { site } from '../lib/data';
+import { route } from '../lib/route';
+import { jsonEncode, trans } from '../lib/trans';
+import '../legacy/css/vendors/typography.css';
+import '../legacy/css/pages/products/show/main.css';
+
+interface Props {
+  ctx: PageContext;
+  data: ProductPageData & { product: StoreProduct };
+  noindex: boolean;
+}
+
+const { ctx, data, noindex } = Astro.props;
+const { t, layout } = ctx;
+const source = data.product;
+const view = productView(ctx, data);
+const { product, item, gallery, related } = view;
+
+const upSellProducts: unknown[] = [];
+const banner = site.productPageBanner;
+const hasSidebar = upSellProducts.length > 0 || Boolean(banner);
+const reviewsEnabled = site.reviewsEnabled;
+const specifications = ctx.theme.pages.product.specifications;
+
+const productPath = href(ctx.link, { kind: 'product', slug: source.slug });
+const productUrl = absolute(ctx.link, productPath);
+const images = source.media.map((m) => absolute(ctx.link, `/media/${m.files.at(-1)?.file ?? ''}`));
+const first = defaultVariant(source);
+const description =
+  source.seoDescription ??
+  (source.description ? richTextToPlainText(source.description).slice(0, 160) : null);
+const crumbs = source.breadcrumbs.map((c) => ({
+  label: c.name,
+  url: href(ctx.link, { kind: 'category', slug: c.slug }),
+}));
+const head = pageHead(ctx, {
+  title: source.seoTitle ?? source.title,
+  description,
+  route: (slug) => (slug ? { kind: 'product', slug } : null),
+  slugs: source.slugs,
+  noindex,
+  image: images[0] ?? null,
+  type: 'product',
+  jsonLd: [
+    productLd(source, productUrl, images),
+    breadcrumbLd([
+      { name: t('nav.home'), url: absolute(ctx.link, href(ctx.link, { kind: 'home' })) },
+      ...crumbs.map((c) => ({ name: c.label, url: absolute(ctx.link, c.url) })),
+      { name: source.title, url: productUrl },
+    ]),
+  ],
+});
+
+const tabs = Object.fromEntries(
+  Object.entries({
+    description: trans('storefront::product.description'),
+    specification:
+      product.attributes.length > 0 ? trans('storefront::product.specification') : null,
+    reviews: reviewsEnabled
+      ? {
+          label: trans('storefront::product.reviews', { count: product.reviews.length }),
+          text: "trans('storefront::product.reviews', { count: totalReviews })",
+        }
+      : null,
+  }).filter(([, value]) => value),
+);
+
+const breadcrumb = [
+  ...(crumbs.length > 0
+    ? crumbs
+    : [{ label: trans('storefront::products.shop'), url: route('products.index') }]),
+  { label: source.title },
+];
+
+// Order by chat: the store's greeting naming the product, as the chat buttons do.
+const chat = layout.storefront.chat;
+const orderText = t('chat.productGreeting', {
+  greeting: ctx.text(chat.greeting),
+  product: source.title,
+  url: productUrl,
+}).trim();
+const showOrder = chat.show !== 'none' && Boolean(chat.whatsapp || chat.messenger);
+
+const langs = {
+  'storefront::product.left_in_stock': trans('storefront::product.left_in_stock'),
+  'storefront::product.reviews': trans('storefront::product.reviews'),
+  'storefront::product.review_submitted': trans('storefront::product.review_submitted'),
+};
+const pageData = {
+  mmProduct: {
+    card: view.card,
+    variantId: source.variants.length === 1 ? (source.variants[0]?.id ?? null) : null,
+    checkout: href(ctx.link, { kind: 'checkout' }),
+  },
+};
+---
+<Layout
+    route="products.show"
+    head={head}
+    langs={langs}
+    data={pageData}
+    product={{ id: source.id, title: source.title, price: first?.price ?? 0, url: productUrl }}
+    facts={data.facts}
+>
+    <Fragment slot="meta">
+        <meta property="product:price:amount" content={decimalPrice(first?.price ?? 0)}>
+        <meta property="product:price:currency" content={site.currency}>
+    </Fragment>
+
+    <Breadcrumb slot="breadcrumb" class="max-lg:hidden" items={breadcrumb} />
+
+    <section
+        x-data={`ProductShow({
+            product: ${jsonEncode(product)},
+${product.variant ? `
+                variant: ${jsonEncode(product.variant)},
+` : ""}
+            reviewCount: 0,
+            avgRating: 0,
+            flashSalePrice: ''
+        })`}
+        class="mt-7.5 max-lg:mt-0"
+    >
+        <div class="container">
+            <div class="grid gap-x-10 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)] 2xl:gap-x-16 min-[1600px]:grid-cols-[minmax(0,680px)_minmax(0,1fr)]">
+                <Gallery product={product} galleryMedia={gallery} />
+
+                <Details
+                    product={product}
+                    item={item}
+                    flashSalePrice=""
+                    productUrl={productUrl}
+                    facts={data.facts}
+                    order={showOrder ? {
+                        whatsapp: chat.whatsapp ? whatsappLink(chat.whatsapp, orderText) : null,
+                        messenger: chat.messenger ? messengerLink(chat.messenger, orderText) : null,
+                    } : null}
+                />
+            </div>
+
+            <div class={hasSidebar ? "mt-7 grid gap-x-10 max-lg:mt-0 2xl:gap-x-16 lg:grid-cols-[minmax(0,1fr)_285px]" : "mt-7 grid gap-x-10 max-lg:mt-0 2xl:gap-x-16"}>
+                <div class="min-w-0">
+                    <div id="product-details-tabs" class="scroll-mt-28 max-lg:-mx-3.75 max-lg:border-t-8 max-lg:border-neutral-100 max-lg:px-3.75 max-lg:pt-5">
+                        <SegmentedTabs model="activeTab" responsive tabs={tabs} />
+
+                        <TabDescription product={product} />
+                        <TabSpecification product={product} layout={specifications} />
+                        {reviewsEnabled && <TabReviews />}
+                    </div>
+
+                    {related.length > 0 && <RelatedProducts products={related} />}
+                </div>
+
+                {hasSidebar && <LeftSidebar upSellProducts={upSellProducts} banner={banner} />}
+            </div>
+        </div>
+
+        <MobileActionBar item={item} />
+    </section>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../bridge/product";
+            import "../legacy/js/pages/products/show/main";
+        </script>
+    </Fragment>
+</Layout>

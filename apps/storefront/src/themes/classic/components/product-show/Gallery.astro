@@ -24,7 +24,7 @@ const name = product.name;
             <div data-gallery-preview class="overflow-hidden transition-all duration-150" :class="hasAnyVariationImage && 'invisible opacity-0'">
                 <div class="flex">
                     {galleryMedia.length > 0
-                        ? galleryMedia.map((path: string) => <GalleryPreviewSlide path={path} name={name} />)
+                        ? galleryMedia.map((image: any, index: number) => <GalleryPreviewSlide path={image.path} srcset={image.srcset} zoom={image.zoom} eager={index === 0} name={name} />)
                         : <GalleryPreviewSlide placeholder name={name} />}
                 </div>
             </div>
@@ -104,7 +104,7 @@ const name = product.name;
         <div data-gallery-thumbnails class="overflow-hidden">
             <div class="flex gap-2.5">
                 {galleryMedia.length > 0
-                    ? galleryMedia.map((path: string, index: number) => <GalleryThumbnailSlide path={path} name={name} active={index === 0} number={index + 1} />)
+                    ? galleryMedia.map((image: any, index: number) => <GalleryThumbnailSlide path={image.thumb} name={name} active={index === 0} number={index + 1} />)
                     : <GalleryThumbnailSlide placeholder active name={name} />}
             </div>
         </div>
