@@ -2,12 +2,13 @@
 // /api/cart: lines are keyed by variant, and every answer is the whole cart.
 
 import type { Api } from '../../../../lib/client/api';
-import { type CartCalls, cartCalls, lineProblem } from '../../../../lib/client/cart';
+import { type CartCalls, cartCalls, lineName, lineProblem } from '../../../../lib/client/cart';
 import type { Format } from '../../../../lib/client/format';
 import { fleetCart } from '../fleet';
 import type { Router } from '../router';
 import { reply } from '../router';
 import { rememberCartCount } from '../session';
+import { tracker } from '../tracking';
 
 declare const FleetCart: {
   data?: { mmProduct?: { card?: { id: string }; variantId?: string | null } };
@@ -38,7 +39,17 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
     if (!variantId) {
       return reply(422, { message: f.t('card.choose') });
     }
-    return answer(cart.add(variantId, quantity));
+    const added = await cart.add(variantId, quantity);
+    // Meta and GA4, once the shopper accepted them (bridge/tracking.ts).
+    const line = added.lines.find((l) => l.variantId === variantId);
+    if (line)
+      tracker()?.addToCart({
+        id: variantId,
+        name: lineName(f, line),
+        price: line.unitPrice,
+        quantity,
+      });
+    return answer(Promise.resolve(added));
   });
 
   router.put('/cart/items/:id', ({ params, data }) => {
@@ -66,6 +77,10 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
   });
 
   router.delete('/cart/coupon', () => answer(cart.removeCode()));
+
+  // The one shipping method is the area's delivery zone (fleet.ts): choosing it
+  // changes nothing.
+  router.post('/cart/shipping-method', () => answer(cart.get()));
 
   // We show no tax lines to change; the cart is the answer.
   router.post('/cart/taxes', () => answer(cart.get()));

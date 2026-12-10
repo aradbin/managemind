@@ -1,0 +1,214 @@
+---
+// checkout/create.blade.php. The page is the same for every shopper (the cart,
+// the account and the store's checkout settings come from /api/checkout in the
+// browser: bridge/checkout.ts), noindex and never cached for a shopper's data.
+// The payment choices start as the store's facts say, for the skeleton; the
+// API answer sets them. Ours (theme-replacement-plan §2.2), in the template's
+// parts: the phone code dialog, the Turnstile check, a notice for our
+// refusals (with WhatsApp and call links), the terms checkbox a store can ask
+// for, and a panel in the empty cart's style when the store can't take orders.
+import type { ShopFacts } from "@managemind/core";
+import type { StoreMessageKey } from "../../../i18n";
+import type { PageContext } from "../../../lib/page";
+import { pageHead } from "../bridge/server/head";
+import { shopConfig } from "../bridge/server/shop";
+import CheckoutLayout from "../layouts/CheckoutLayout.astro";
+import CreateHeader from "../components/checkout/CreateHeader.astro";
+import OrderSummary from "../components/checkout/OrderSummary.astro";
+import Contact from "../components/checkout/Contact.astro";
+import Delivery from "../components/checkout/Delivery.astro";
+import Shipping from "../components/checkout/Shipping.astro";
+import Payment from "../components/checkout/Payment.astro";
+import OrderNote from "../components/checkout/OrderNote.astro";
+import Checkbox from "../components/checkout/Checkbox.astro";
+import OtpDialog from "../components/mm/OtpDialog.astro";
+import Icon from "../components/Icon.astro";
+import { jsonEncode, trans } from "../lib/trans";
+
+interface Props {
+    ctx: PageContext;
+    facts?: ShopFacts | null;
+}
+
+const { ctx, facts = null } = Astro.props;
+const { t } = ctx;
+const head = pageHead(ctx, { title: trans("storefront::checkout.checkout"), noindex: true });
+const termsUrl = shopConfig(ctx, []).links.terms;
+
+const gateways: Record<string, { label: string; description: string }> = {};
+if (facts?.cod !== false) gateways.cod = { label: t("checkout.cod"), description: t("checkout.codHint") };
+if (facts?.online) gateways.sslcommerz = { label: t("checkout.online"), description: t("checkout.onlineHint") };
+
+const keys: StoreMessageKey[] = [
+    "checkout.cod",
+    "checkout.codHint",
+    "checkout.advance",
+    "checkout.advanceHint",
+    "checkout.online",
+    "checkout.onlineHint",
+    "checkout.payNow",
+    "checkout.payNowFee",
+    "checkout.payOnDelivery",
+    "checkout.call",
+    "checkout.required",
+    "checkout.badPhone",
+    "checkout.badEmail",
+    "checkout.areaPick",
+    "checkout.noDelivery",
+    "checkout.redirecting",
+    "checkout.wasNow",
+    "checkout.priceChanged",
+    "checkout.stock",
+    "checkout.advanceRequired",
+    "checkout.codUnavailable",
+    "checkout.limited",
+    "checkout.check",
+    "checkout.invalid",
+    "checkout.otpSent",
+    "checkout.otpTooMany",
+    "checkout.otpWrong",
+    "checkout.otpExpired",
+    "checkout.otpResend",
+    "checkout.otpWait",
+];
+
+const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+const termsLink = termsUrl
+    ? `<a href="${escape(termsUrl)}" target="_blank" rel="noreferrer" class="font-medium text-primary underline-offset-2 hover:underline">${escape(trans("storefront::checkout.terms_&_conditions"))}</a>`
+    : "";
+const terms = termsUrl ? trans("storefront::checkout.place_order_terms", { terms: termsLink }) : "";
+const quote = (text: string) => JSON.stringify(text);
+---
+<CheckoutLayout route="checkout.create" head={head} keys={keys} facts={facts}>
+    <CreateHeader slot="header" />
+
+    <div
+        x-data={`
+            Checkout({
+                customerEmail: '',
+                customerPhone: '',
+                addresses: [],
+                defaultAddress: [],
+                gateways: ${jsonEncode(gateways)}
+            })
+        `}
+        class="flex grow flex-col"
+    >
+        <template x-if="blocked">
+            <div class="flex w-full grow flex-col items-center justify-center px-4 py-16 text-center max-md:py-12">
+                <span class="mb-6 flex size-24 items-center justify-center rounded-full bg-primary/8 text-primary">
+                    <Icon name="shopping-bag" class="size-11" />
+                </span>
+
+                <h2
+                    class="text-2xl leading-8 font-semibold text-neutral-900 max-md:text-xl max-md:leading-7"
+                    x-text={`blocked.kind === 'paused' ? ${quote(t("checkout.paused"))} : blocked.kind === 'nopay' ? ${quote(trans("storefront::checkout.no_payment_method"))} : ${quote(t("cart.error"))}`}
+                ></h2>
+
+                <p
+                    class="mt-2 max-w-100 text-[15px] leading-6 text-neutral-500"
+                    x-text={`blocked.message || (blocked.kind === 'paused' ? ${quote(t("checkout.pausedNext"))} : blocked.kind === 'nopay' ? ${quote(t("checkout.noPayNext"))} : '')`}
+                ></p>
+
+                <template x-if="whatsappHref()">
+                    <a
+                        :href="whatsappHref()"
+                        target="_blank"
+                        rel="noopener"
+                        class="mt-7 flex h-12 items-center justify-center rounded-full bg-primary px-8 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-primary-hover"
+                    >
+                        {t("checkout.whatsapp")}
+                    </a>
+                </template>
+
+                <a href={shopConfig(ctx, []).links.cart} class="mt-5 text-sm font-medium text-primary underline-offset-2 hover:underline">{t("checkout.backToCart")}</a>
+            </div>
+        </template>
+
+        <form x-show="!blocked" class="flex grow flex-col lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" @submit.prevent>
+            <OrderSummary />
+
+            <div class="lg:order-1">
+                <div class="mx-auto w-full max-w-160 px-4 pt-5 pb-10 sm:px-6 lg:ms-auto lg:me-0 lg:px-11 lg:pt-7">
+                    <Contact />
+                    <Delivery />
+                    <Shipping />
+                    <Payment gateways={gateways} />
+                    <OrderNote />
+
+                    <template x-if="account">
+                        <div class="mt-6">
+                            <Checkbox id="save-details" x-model="form.save_details">{t("checkout.saveDetails")}</Checkbox>
+                        </div>
+                    </template>
+
+                    <div class="mt-6">
+                        <template x-if="termsCheckbox">
+                            <div class="mb-4">
+                                <Checkbox id="accept-terms" x-model="form.accept_terms" @change="errors.clear('accept_terms')">
+                                    {t("checkout.terms")}
+                                    <Fragment slot="after">
+                                        {termsUrl && (
+                                            <a href={termsUrl} target="_blank" rel="noreferrer" class="text-sm font-medium text-primary underline-offset-2 hover:underline">({trans("storefront::checkout.terms_&_conditions")})</a>
+                                        )}
+                                    </Fragment>
+                                </Checkbox>
+
+                                <template x-if="errors.has('accept_terms')">
+                                    <span data-checkout-error class="mt-1.5 block text-[13px] leading-5 text-red-500" x-text="errors.get('accept_terms')"></span>
+                                </template>
+                            </div>
+                        </template>
+
+                        <div x-ref="turnstile" class="mb-4 empty:hidden"></div>
+
+                        <template x-if="notice">
+                            <div
+                                x-ref="notice"
+                                role="alert"
+                                class="mb-4 rounded-xl border px-4 py-4 text-sm leading-6"
+                                :class="notice.kind === 'error' ? 'border-neutral-300 text-red-500' : 'border-neutral-200 bg-neutral-100 text-neutral-700'"
+                            >
+                                <p x-text="notice.text"></p>
+
+                                <template x-if="notice.contact && (whatsappHref() || callHref())">
+                                    <p class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                                        <template x-if="whatsappHref()">
+                                            <a :href="whatsappHref()" target="_blank" rel="noopener" class="font-medium text-primary underline-offset-2 hover:underline">{t("checkout.whatsapp")}</a>
+                                        </template>
+
+                                        <template x-if="callHref()">
+                                            <a :href="callHref()" class="font-medium text-primary underline-offset-2 hover:underline" x-text="callLabel()"></a>
+                                        </template>
+                                    </p>
+                                </template>
+                            </div>
+                        </template>
+
+                        <button
+                            type="button"
+                            class="relative flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+                            :class="{ 'btn-loading': placingOrder }"
+                            :disabled="placingOrder || !cartFetched || !ready"
+                            disabled
+                            @click="placeOrder"
+                        >
+                            {trans("storefront::checkout.place_order")}
+                        </button>
+
+                        {terms && <p x-show="!termsCheckbox" class="mt-3 text-center text-[13px] leading-5 text-neutral-500" set:html={terms} />}
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <OtpDialog />
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../bridge/checkout";
+            import "../legacy/js/pages/checkout/create/main";
+        </script>
+    </Fragment>
+</CheckoutLayout>

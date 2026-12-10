@@ -15,14 +15,16 @@ interface Props {
     /** The messages the page's scripts use, beyond the shared ones. */
     keys?: StoreMessageKey[];
     facts?: ShopFacts | null;
+    /** The checkout pages leave the chat buttons out. */
+    chat?: boolean;
 }
 
-const { product = null, keys = [], facts = null } = Astro.props;
+const { product = null, keys = [], facts = null, chat: withChat = true } = Astro.props;
 const ctx = pageCtx();
 const { layout, t } = ctx;
 const storefront = layout.storefront;
 const chat = storefront.chat;
-const showChat = (chat.show === "all" || (chat.show === "product" && product !== null)) && Boolean(chat.whatsapp || chat.messenger);
+const showChat = withChat && (chat.show === "all" || (chat.show === "product" && product !== null)) && Boolean(chat.whatsapp || chat.messenger);
 const greeting = ctx.text(chat.greeting);
 const chatText = product ? t("chat.productGreeting", { greeting, product: product.title, url: product.url }).trim() : greeting;
 const tracking = storefront.tracking;

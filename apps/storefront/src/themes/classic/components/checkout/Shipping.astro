@@ -1,7 +1,12 @@
 ---
-// checkout/create/shipping.blade.php
+// checkout/create/shipping.blade.php. Ours: the one method is the delivery
+// zone of the area chosen (bridge/fleet.ts); until an area is chosen, or for
+// an area the store doesn't deliver to, the box says so.
 import Radio from "../form/Radio.astro";
 import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
 ---
 <section class="mt-8">
     <h2 class="mb-4 text-xl font-medium text-neutral-900">{trans("storefront::checkout.shipping_method")}</h2>
@@ -51,8 +56,9 @@ import { trans } from "../../lib/trans";
     </template>
 
     <template x-if="cartFetched && !hasShippingMethod">
-        <div class="rounded-xl border border-neutral-300 px-4 py-4 text-sm text-red-500">
-            {trans("checkout::messages.no_shipping_method")}
+        <div class="rounded-xl border border-neutral-300 px-4 py-4 text-sm" :class="unserved ? 'text-red-500' : 'text-neutral-500'">
+            <span x-show="unserved">{t("checkout.noDelivery")}</span>
+            <span x-show="!unserved">{t("checkout.chooseArea")}</span>
         </div>
     </template>
 </section>

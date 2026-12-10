@@ -146,18 +146,29 @@ export function fleetCart(f: Fmt, cart: Cart) {
   const taxes =
     !t.vatIncluded && t.vatTotal > 0 ? [{ name: 'VAT', amount: money(f, t.vatTotal) }] : [];
   const tax = taxes.length ? t.vatTotal : 0;
-  const discount = t.subtotal + tax + t.deliveryFee - t.total;
+  // The delivery discount stays with delivery, as FleetCart's free shipping.
+  const shipping = Math.max(0, t.deliveryFee - t.deliveryDiscount);
+  const freeShipping = t.deliveryFee > 0 && shipping === 0;
+  const discount = t.subtotal + tax + shipping - t.total;
   const code = cart.code?.status === 'applied' ? cart.code.code : null;
+  // The chosen area's delivery zone is the one shipping method.
+  const zone = cart.zone
+    ? {
+        name: 'zone',
+        label: [f.pick(cart.zone.name), f.pick(cart.zone.estimate)].filter(Boolean).join(' · '),
+        cost: money(f, freeShipping ? t.deliveryFee : shipping),
+      }
+    : null;
   return {
     items: Object.fromEntries(cart.lines.map((l) => [l.variantId, fleetCartItem(f, l)])),
     quantity: cart.itemCount,
-    availableShippingMethods: {},
+    availableShippingMethods: zone ? { zone } : {},
     subTotal: money(f, t.subtotal),
-    shippingMethodName: null,
-    shippingCost: money(f, t.deliveryFee),
+    shippingMethodName: zone ? 'zone' : null,
+    shippingCost: money(f, shipping),
     coupon:
-      code || discount !== 0
-        ? { code: code ?? '', value: money(f, discount), free_shipping: false }
+      code || discount !== 0 || freeShipping
+        ? { code: code ?? '', value: money(f, discount), free_shipping: freeShipping }
         : {},
     taxes,
     total: money(f, t.total),

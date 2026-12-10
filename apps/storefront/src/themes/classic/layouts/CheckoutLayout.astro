@@ -1,24 +1,39 @@
 ---
 // checkout/layout.blade.php: the checkout and order complete pages, without the
-// storefront's header, navigation and footer.
+// storefront's header, navigation and footer. Ours as in Layout.astro: our
+// head tags and self-hosted fonts (components/mm/Head.astro), and the
+// #mm-shop JSON and tags (components/mm/BodyEnd.astro), without the chat buttons.
 import "../legacy/css/vendors/line-awesome.css";
 import "../legacy/css/vendors/toastify.css";
 import "../legacy/css/app.css";
+import type { ShopFacts } from "@managemind/core";
+import type { StoreMessageKey } from "../../../i18n";
+import type { Head } from "../../../lib/seo";
+import MmHead from "../components/mm/Head.astro";
+import BodyEnd from "../components/mm/BodyEnd.astro";
+import { safeJson } from "../bridge/server/shop";
 import { site } from "../lib/data";
 import { route, url } from "../lib/route";
 import { trans } from "../lib/trans";
 
 interface Props {
-    title: string;
+    /** The Laravel route name of the page. */
+    route: string;
+    head: Head;
     /** Extra entries for FleetCart.langs (the page's @push('globals') translations). */
     langs?: Record<string, string>;
     /** Extra FleetCart settings set by the page's @push('globals'). */
     settings?: Record<string, unknown>;
+    /** Extra entries for FleetCart.data. */
+    data?: Record<string, unknown>;
+    /** Messages the page's scripts use (#mm-shop). */
+    keys?: StoreMessageKey[];
+    facts?: ShopFacts | null;
 }
 
-const { title, langs = {}, settings = {} } = Astro.props;
+const { route: routeName, head, langs = {}, settings = {}, data = {}, keys = [], facts = null } = Astro.props;
 
-const fontUrl = `https://fonts.googleapis.com/css2?family=${site.font}:wght@300;400;500;600;700&display=swap`;
+(Astro.locals as any).route = routeName;
 
 const fleetCart = {
     baseUrl: route("home"),
@@ -33,7 +48,7 @@ const fleetCart = {
     cartQuantity: 0,
     wishlistCount: 0,
     csrfToken: "static",
-    data: {},
+    data,
     langs: {
         "storefront::storefront.something_went_wrong": trans("storefront::storefront.something_went_wrong"),
         ...langs,
@@ -46,23 +61,12 @@ const fleetCart = {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
-        <meta name="robots" content="noindex, nofollow">
+        <title>{head.title}</title>
 
-        <title>{`${title} - ${site.storeName}`}</title>
-
-        <link rel="shortcut icon" href={url(site.favicon)} type="image/x-icon">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href={fontUrl} media="print" onload="this.media='all'">
-
-        <noscript>
-            <link rel="stylesheet" href={fontUrl}>
-        </noscript>
+        <MmHead head={head} />
 
         <style is:inline set:html={`
     :root {
-        --base-font-family: "${site.font}", sans-serif;
-        --theme-primary: ${site.themeColor};
         --color-primary: var(--theme-primary);
 
         --font-light: 300;
@@ -82,7 +86,7 @@ const fleetCart = {
     }
 `} />
 
-        <script is:inline set:html={`window.FleetCart = ${JSON.stringify(fleetCart)};`} />
+        <script is:inline set:html={`window.FleetCart = ${safeJson(fleetCart)};`} />
     </head>
 
     <body class="page-template bg-white" data-theme-color={site.themeColor}>
@@ -92,13 +96,15 @@ const fleetCart = {
             <slot />
         </div>
 
+        <BodyEnd keys={keys} facts={facts} chat={false} />
+
         <script>
             // See Layout.astro: app.ts first, as its own entry.
             import "../legacy/js/app";
         </script>
 
         <script>
-            import "../mock";
+            import "../bridge/main";
             import "../legacy/js/main";
         </script>
 

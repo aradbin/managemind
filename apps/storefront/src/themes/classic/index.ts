@@ -2,11 +2,11 @@
 // names pages/[...path].astro renders. Pages not wired yet show the 404
 // page until their template is in (5c).
 export { default as Cart } from './templates/Cart.astro';
+export { default as Checkout } from './templates/Checkout.astro';
 export { default as Home } from './templates/Home.astro';
 export { default as Listing } from './templates/Listing.astro';
 export {
   default as NotFound,
-  default as Checkout,
   default as Thanks,
   default as Track,
   default as Confirm,

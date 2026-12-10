@@ -1,0 +1,98 @@
+---
+// Ours, designed by the agent (theme-replacement-plan §2.2): the phone code a
+// store can ask for before it takes an order. The template has no such step;
+// this is its newsletter popup's modal (backdrop, panel, transitions) with
+// the checkout's Input field and Place order button. bridge/checkout.ts runs it.
+import Icon from "../Icon.astro";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
+---
+<div
+    x-cloak
+    x-show="otp.open"
+    class="fixed inset-0 z-190 flex items-center justify-center p-4"
+    @keydown.escape.window="otp.open && closeOtp()"
+>
+    <div
+        x-show="otp.open"
+        x-transition:enter="transition duration-200 ease"
+        x-transition:enter-start="opacity-0"
+        x-transition:leave="transition duration-200 ease"
+        x-transition:leave-end="opacity-0"
+        aria-hidden="true"
+        class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+        @click="closeOtp"
+    ></div>
+
+    <div
+        x-show="otp.open"
+        x-transition:enter="transition duration-200 ease"
+        x-transition:enter-start="scale-95 opacity-0"
+        x-transition:leave="transition duration-200 ease"
+        x-transition:leave-end="scale-95 opacity-0"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="otp-title"
+        class="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-110 flex-col overflow-y-auto rounded-xl bg-white px-8 py-8 shadow-xl outline-none max-[500px]:px-6.25"
+    >
+        <button
+            type="button"
+            class="absolute inset-e-3 top-3 flex size-9 cursor-pointer items-center justify-center rounded-full text-neutral-500 transition-colors duration-150 hover:bg-neutral-100 hover:text-neutral-900"
+            aria-label={t("checkout.close")}
+            @click="closeOtp"
+        >
+            <Icon name="x" class="size-5" />
+        </button>
+
+        <h2 id="otp-title" class="pe-8 text-xl font-medium text-neutral-900">{t("checkout.otpTitle")}</h2>
+
+        <p class="mt-2 text-sm leading-6 text-neutral-500">
+            {t("checkout.otpSentTo")}
+            <span class="font-medium text-neutral-900" x-text="otp.phone"></span>
+            <button type="button" class="ms-1 cursor-pointer font-medium text-primary underline-offset-2 hover:underline" @click="changeNumber">{t("checkout.changeNumber")}</button>
+        </p>
+
+        <div class="relative mt-5">
+            <input
+                type="text"
+                id="otp-code"
+                x-ref="otpInput"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                placeholder=" "
+                class="peer h-13 w-full rounded-xl border border-neutral-300 bg-white px-3.5 pt-4 text-sm tracking-[0.3em] text-neutral-900 outline-none transition-colors duration-150 focus:border-primary"
+                :class="otp.status && !otp.ok && 'border-red-500!'"
+                x-model="otp.code"
+                @input="typedCode"
+                @keydown.enter.prevent="verifyCode"
+            >
+
+            <label
+                for="otp-code"
+                class="pointer-events-none absolute inset-x-3.5 top-1/2 -translate-y-1/2 truncate text-start text-sm text-neutral-500 transition-all duration-150 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-xs peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-xs"
+            >{t("checkout.otpLabel")}</label>
+        </div>
+
+        <p class="mt-1.5 min-h-5 text-[13px] leading-5" :class="otp.ok ? 'text-neutral-500' : 'text-red-500'" role="status" x-text={`otp.status || ${JSON.stringify(t("checkout.otpAuto"))}`}></p>
+
+        <button
+            type="button"
+            class="relative mt-4 flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+            :class="{ 'btn-loading': otp.checking || placingOrder }"
+            :disabled="otp.checking || placingOrder"
+            @click="verifyCode"
+        >
+            {t("checkout.otpVerify")}
+        </button>
+
+        <button
+            type="button"
+            class="mt-3 cursor-pointer self-center text-sm font-medium text-primary underline-offset-2 hover:underline disabled:pointer-events-none disabled:text-neutral-500 disabled:no-underline"
+            :disabled="otp.wait > 0"
+            @click="sendCode"
+            x-text="resendLabel()"
+        ></button>
+    </div>
+</div>

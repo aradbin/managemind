@@ -1,6 +1,7 @@
 ---
 // checkout/create/order_summary.blade.php (with cart_items_skeleton and
-// order_summary_total_skeleton)
+// order_summary_total_skeleton). Ours: under a line, its price before and now
+// after a price change, and why it can't be ordered as it is.
 import Icon from "../Icon.astro";
 import Coupon from "./Coupon.astro";
 import Totals from "./Totals.astro";
@@ -89,6 +90,14 @@ import { trans } from "../../lib/trans";
                                                 </span>
                                             </template>
                                         </p>
+                                    </template>
+
+                                    <template x-if="priceWas[cartItem.id]">
+                                        <p class="mt-0.5 text-xs leading-4.5 font-medium text-primary" x-text="priceWas[cartItem.id]"></p>
+                                    </template>
+
+                                    <template x-if="cartItem.problem_message">
+                                        <p class="mt-0.5 text-xs leading-4.5 font-medium text-red-600" x-text="cartItem.problem_message"></p>
                                     </template>
                                 </div>
 
