@@ -3,23 +3,12 @@
 // equally easy. The choice is a first-party cookie read only here, kept six
 // months. After consent, the tags load once the page has loaded, so they
 // never compete with the page's own content.
-import { captureAttribution, forgetAttribution } from './attribution';
-import { createTracker } from './events';
-
-const COOKIE = 'mm_consent';
-const SIX_MONTHS = 180 * 86_400;
+import { captureAttribution, forgetAttribution } from '../../../lib/client/attribution';
+import { choice, remember } from '../../../lib/client/consent';
+import { createTracker } from '../../../lib/client/events';
 
 const banner = document.getElementById('mm-consent');
 const config = document.getElementById('mm-tracking');
-
-const choice = (): string | null =>
-  /(?:^|;\s*)mm_consent=(granted|denied)/.exec(document.cookie)?.[1] ?? null;
-
-function remember(value: 'granted' | 'denied') {
-  const secure = location.protocol === 'https:' ? '; Secure' : '';
-  // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing in Safari and Firefox
-  document.cookie = `${COOKIE}=${value}; Path=/; Max-Age=${SIX_MONTHS}; SameSite=Lax${secure}`;
-}
 
 function start() {
   if (!config) return;

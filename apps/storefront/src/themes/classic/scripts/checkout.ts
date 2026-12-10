@@ -5,8 +5,18 @@
 // idempotency key kept in sessionStorage, so a double tap, a lost response
 // or a reload sends the same key and never makes two orders. Online payment
 // (phase-5a-plan §3.3, §3.4) goes on to SSLCommerz once the order is saved.
+
+import { attributionForCheckout } from '../../../lib/client/attribution';
+import {
+  attemptKey,
+  type CheckoutState,
+  newAttempt,
+  PHONE,
+  type Placed,
+} from '../../../lib/client/checkout';
+import { latin } from '../../../lib/client/format';
+import { type Check, mountTurnstile } from '../../../lib/client/turnstile';
 import { type AreaField, loadGeo, setupAreaField } from './area-field';
-import { attributionForCheckout } from './attribution';
 import { type Cart, codeForm, lineName, problemText, totals } from './cart-view';
 import {
   api,
@@ -22,50 +32,12 @@ import {
   t,
   tracker,
 } from './shop';
-import { type Check, mountTurnstile } from './turnstile';
-
-interface CheckoutState {
-  cart: Cart;
-  cod: { enabled: boolean; maxOrderValue: number | null };
-  online: { enabled: boolean; advance: 'never' | 'always' | 'flagged' };
-  holiday: { active: boolean; message: { bn?: string; en?: string } };
-  email: 'optional' | 'required' | 'hidden';
-  termsCheckbox: boolean;
-  accounts: boolean;
-  /** The signed-in shopper's details and saved addresses (§3.11). */
-  account: {
-    name: string;
-    email: string;
-    phone: string | null;
-    addresses: {
-      id: string;
-      name: string;
-      phone: string;
-      divisionId: number;
-      districtId: number;
-      areaId: number;
-      line: string;
-      label: string | null;
-      isDefault: boolean;
-    }[];
-  } | null;
-  turnstileSiteKey: string | null;
-  recovery: { save: boolean };
-}
-interface Placed {
-  id: string;
-  displayNumber: string;
-  total: number;
-  viewToken: string;
-  payUrl: string | null;
-}
 
 const cfg = config();
 const form = document.querySelector<HTMLFormElement>('[data-checkout]');
 const notice = document.querySelector<HTMLElement>('[data-notice]');
 const summary = document.querySelector<HTMLElement>('[data-summary]');
 const place = document.querySelector<HTMLButtonElement>('[data-place]');
-const KEY = 'mm_checkout_key';
 
 let cart: Cart | null = null;
 let check: Check | undefined;
@@ -470,9 +442,6 @@ function setupAccount(account: NonNullable<CheckoutState['account']>) {
   );
 }
 
-const PHONE = /^(?:\+?88)?0?1[3-9]\d{8}$/;
-const latin = (s: string) => s.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
-
 /** The field a problem belongs to: the area's is the search field (or its chosen card). */
 const fieldInput = (field: string): HTMLElement | null =>
   field === 'areaId' || field === 'districtId' || field === 'divisionId'
@@ -645,26 +614,6 @@ function setupRecovery() {
     await api('/checkout/draft', { method: 'DELETE' }).catch(() => {});
   });
 }
-
-/** One key per attempt: kept until the order is placed, so retries reuse it. */
-function attemptKey(): string {
-  let key: string | null = null;
-  try {
-    key = sessionStorage.getItem(KEY);
-    if (!key) {
-      key = crypto.randomUUID();
-      sessionStorage.setItem(KEY, key);
-    }
-  } catch {
-    key = key ?? crypto.randomUUID();
-  }
-  return key;
-}
-const newAttempt = () => {
-  try {
-    sessionStorage.removeItem(KEY);
-  } catch {}
-};
 
 /** The phone's code check (phase-5a-plan §3.14), once the store asked for it. */
 let otpToken: string | undefined;

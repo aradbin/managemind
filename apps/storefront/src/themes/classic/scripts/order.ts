@@ -5,7 +5,8 @@
 // server or a log; tracking asks for the number and the phone. An online
 // payment still waiting gets "pay now" (phase-5a-plan §3.3, §8).
 
-import type { ReturnOptions } from './returns';
+import { headline as head, type OrderView, stage } from '../../../lib/client/order';
+import type { ReturnOptions } from '../../../lib/client/returns';
 import {
   add,
   api,
@@ -13,58 +14,16 @@ import {
   digits,
   el,
   fill,
+  format,
   imageUrl,
-  type Localized,
   money,
   pick,
   ShopError,
   t,
 } from './shop';
 
-interface OrderView {
-  displayNumber: string;
-  status: string;
-  deliveryStatus: string;
-  contact: { name: string; phone: string };
-  address: {
-    line: string;
-    names: { division: Localized; district: Localized; area: Localized };
-  } | null;
-  lines: {
-    title: Localized;
-    optionLabels: Localized[];
-    image: { files: { width: number; file: string }[] } | null;
-    unitPrice: number;
-    quantity: number;
-    total: number;
-  }[];
-  adjustments: { title: Localized; amount: number; target: string }[];
-  totals: {
-    subtotal: number;
-    discountTotal: number;
-    deliveryFee: number;
-    deliveryDiscount: number;
-    vatTotal: number;
-    vatIncluded: boolean;
-    total: number;
-    codDue: number;
-  };
-  shipments: {
-    status: string;
-    carrier: string | null;
-    trackingNumber: string | null;
-    trackingUrl: string | null;
-    /** The courier's updates (phase-7-plan §3.10), oldest first. */
-    events?: { update: string; message: { en?: string; bn?: string }; at: string }[];
-  }[];
-  cancellable: boolean;
-  /** Bangladesh dates (YYYY-MM-DD), once the store has confirmed. */
-  expectedDelivery?: { from: string; to: string } | null;
-  deliveredAt?: string | null;
-  onlineDue: number;
-}
-
 const cfg = config();
+const headline = (o: OrderView, at: number) => head(format, o, at);
 
 /** The courier's updates, newest first, in the shopper's language. */
 function courierEvents(events: NonNullable<OrderView['shipments'][number]['events']>) {
@@ -96,35 +55,6 @@ function courierEvents(events: NonNullable<OrderView['shipments'][number]['event
 }
 const row = (label: string, value: string, cls = 'row') =>
   el('div', { class: cls }, el('dt', { text: label }), el('dd', { text: value }));
-
-/**
- * Where the order is, as five steps (design/storefront-redesign: Track):
- * placed, confirmed, prepared, on the way, delivered. 0-based index of the
- * current step; 5 when delivered, -1 when cancelled.
- */
-function stage(o: OrderView): number {
-  if (o.status === 'cancelled') return -1;
-  if (o.deliveryStatus === 'delivered') return 5;
-  if (o.deliveryStatus === 'shipped' || o.deliveryStatus === 'partially_shipped') return 3;
-  if (o.status === 'confirmed' || o.status === 'processing' || o.status === 'completed') return 2;
-  return 1;
-}
-
-/** One headline: the order's status until it leaves, then the parcel's. */
-function headline(o: OrderView, at: number): string {
-  if (at < 0) return t('status.cancelled');
-  if (o.deliveryStatus === 'failed') return t('delivery.failed');
-  return (
-    [
-      t('step.placed'),
-      t('track.waiting'),
-      t('step.prepared'),
-      t('step.onTheWay'),
-      '',
-      t('step.delivered'),
-    ][at] ?? ''
-  );
-}
 
 /**
  * When it should arrive (design/storefront-redesign: Track): a word on when

@@ -1,7 +1,5 @@
 // Turnstile (phase-4-plan §3.15), loaded only by the pages that need it and
 // only when the store's host has a site key. Checkout and sign-in share it.
-import { add } from './shop';
-
 type Api = {
   render: (el: HTMLElement, o: Record<string, unknown>) => string;
   reset: (id?: string) => void;
@@ -39,7 +37,7 @@ export function mountTurnstile(box: HTMLElement, siteKey: string, locale: string
     'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=mmTurnstile';
   s.async = true;
   s.defer = true;
-  add(document.head, s);
+  document.head.appendChild(s);
   return {
     token: async () => {
       const start = Date.now();

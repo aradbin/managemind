@@ -5,6 +5,8 @@
 // Storage is per store and can be missing or full; then nothing shows.
 // Text only, never HTML.
 
+import { recentlyViewed } from '../../../lib/client/recent';
+
 interface View {
   id: string;
   href: string;
@@ -23,36 +25,7 @@ interface View {
   amount: number;
 }
 
-interface Entry {
-  id: string;
-  /** When it was last viewed (ms). */
-  at: number;
-  views: { bn?: View; en?: View };
-}
-
-const KEEP = 12;
 const SHOW = 4;
-const MAX_AGE = 60 * 86_400_000;
-const keyFor = (store: string) => `mm_recent:${store}`;
-
-function read(store: string): Entry[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(keyFor(store)) ?? '[]') as Entry[];
-    const now = Date.now();
-    return Array.isArray(list) ? list.filter((e) => e?.id && now - e.at < MAX_AGE) : [];
-  } catch {
-    return [];
-  }
-}
-
-function write(store: string, list: Entry[]) {
-  try {
-    if (list.length) localStorage.setItem(keyFor(store), JSON.stringify(list.slice(0, KEEP)));
-    else localStorage.removeItem(keyFor(store));
-  } catch {
-    // Private windows and full storage: no history, nothing else breaks.
-  }
-}
 
 // A product page: remember this product, newest first.
 const item = document.getElementById('mm-recent-item');
@@ -63,10 +36,7 @@ if (item) {
       locale: 'bn' | 'en';
       view: View;
     };
-    const list = read(store);
-    const old = list.find((e) => e.id === view.id);
-    const entry: Entry = { id: view.id, at: Date.now(), views: { ...old?.views, [locale]: view } };
-    write(store, [entry, ...list.filter((e) => e.id !== view.id)]);
+    recentlyViewed<View>(store).remember(view.id, locale, view);
   } catch {
     // A malformed copy: skip it.
   }
@@ -233,19 +203,13 @@ for (const section of document.querySelectorAll<HTMLElement>('[data-recent]')) {
   const except = section.dataset.except;
   const messages = JSON.parse(section.dataset.messages ?? '{}') as Messages;
   const grid = section.querySelector('ul');
-  const views = read(store)
-    .filter((e) => e.id !== except)
-    .map((e) => e.views[locale])
-    .filter((v): v is View => Boolean(v))
-    .slice(0, SHOW);
+  const recent = recentlyViewed<View>(store);
+  const views = recent.list(locale, { ...(except ? { except } : {}), limit: SHOW });
   if (!grid || !views.length) continue;
   for (const v of views) grid.appendChild(node('li', {}, card(v, messages)));
   section.hidden = false;
   section.querySelector('[data-recent-clear]')?.addEventListener('click', () => {
-    write(store, []);
+    recent.clear();
     section.hidden = true;
   });
 }
-
-// A module, so its names stay its own.
-export {};

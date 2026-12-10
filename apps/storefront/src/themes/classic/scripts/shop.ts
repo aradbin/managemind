@@ -41,17 +41,11 @@ export interface ShopFactsView {
   returnDays: number | null;
 }
 
-export type Localized = { bn?: string; en?: string };
+import { createApi, ShopError } from '../../../lib/client/api';
+import { createFormat, type Localized } from '../../../lib/client/format';
 
-export class ShopError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly body: Record<string, unknown>,
-  ) {
-    super(code);
-  }
-}
+export type { Localized };
+export { ShopError };
 
 export function config(): ShopConfig {
   const el = document.getElementById('mm-shop');
@@ -59,71 +53,20 @@ export function config(): ShopConfig {
 }
 
 const cfg = config();
-
-const plurals = new Intl.PluralRules(cfg.locale === 'bn' ? 'bn-BD' : 'en-BD');
+const format = createFormat({ locale: cfg.locale, numerals: cfg.numerals, msg: cfg.msg });
 
 /** A message with {placeholders} filled; digits in the store's numerals; plurals by {count}. */
-export function t(key: string, params: Record<string, string | number> = {}): string {
-  const message = cfg.msg[key] ?? key;
-  const text =
-    typeof message === 'string'
-      ? message
-      : plurals.select(Number(params.count ?? 0)) === 'one'
-        ? message.one
-        : message.other;
-  return text.replace(/\{(\w+)\}/g, (m, name: string) => {
-    const v = params[name];
-    if (v === undefined) return m;
-    return typeof v === 'number' ? digits(String(v)) : v;
-  });
-}
-
-const BANGLA = '০১২৩৪৫৬৭৮৯';
-export const digits = (s: string) =>
-  cfg.numerals === 'bengali' ? s.replace(/\d/g, (d) => BANGLA[Number(d)] ?? d) : s;
-
-const formatter = new Intl.NumberFormat(cfg.locale === 'bn' ? 'bn-BD' : 'en-BD', {
-  style: 'currency',
-  currency: 'BDT',
-  currencyDisplay: 'narrowSymbol',
-  numberingSystem: cfg.numerals === 'bengali' ? 'beng' : 'latn',
-});
-
+export const t = format.t;
+export const digits = format.digits;
 /** "৳1,250" or "৳1,250.50", like the server's price() (whole taka show no decimals). */
-export function money(amount: number): string {
-  const whole = Math.trunc(Math.abs(amount) / 100);
-  const fraction = Math.abs(amount) % 100;
-  const text = formatter.format(
-    `${amount < 0 ? '-' : ''}${whole}.${String(fraction).padStart(2, '0')}` as unknown as number,
-  );
-  return fraction === 0 ? text.replace(/[.,]?[0০]{2}(?=[^0-9০-৯]*$)/u, '') : text;
-}
-
-export const pick = (v: Localized | null | undefined): string =>
-  (v?.[cfg.locale] ?? v?.bn ?? v?.en ?? '').trim();
+export const money = format.money;
+export const pick = format.pick;
+export { format };
 
 export const path = (p: string) => `${cfg.prefix}${p}` || '/';
 
 /** A JSON call to /api/* ; problems come back as ShopError with their code. */
-export async function api<T>(
-  route: string,
-  init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
-): Promise<T> {
-  const sep = route.includes('?') ? '&' : '?';
-  const res = await fetch(`/api${route}${sep}locale=${cfg.locale}`, {
-    method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
-    headers: {
-      accept: 'application/json',
-      ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...init.headers,
-    },
-    credentials: 'same-origin',
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-  });
-  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new ShopError(res.status, String(body.code ?? `http_${res.status}`), body);
-  return body as T;
-}
+export const api = createApi(cfg.locale);
 
 /** An element with text and attributes; children are nodes or text. */
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -168,12 +111,9 @@ export function setCount(n: number) {
   }
 }
 
-/** An image of the cart's or order's lines: the smallest file at least `width` wide. */
-export function imageUrl(image: { files: { width: number; file: string }[] } | null, width = 160) {
-  const file = image?.files.find((f) => f.width >= width) ?? image?.files.at(-1);
-  return file ? `/media/${file.file}` : null;
-}
+export { imageUrl } from '../../../lib/client/api';
 
 /** The tag loader, once the shopper has agreed (consent.ts sets it). */
 export const tracker = () =>
-  (window as unknown as { mmTracker?: import('./events').Tracker }).mmTracker ?? null;
+  (window as unknown as { mmTracker?: import('../../../lib/client/events').Tracker }).mmTracker ??
+  null;

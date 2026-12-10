@@ -2,33 +2,12 @@
 // the shopper's details, the orders placed while signed in and saved
 // addresses. Everything goes through /api/account and /api/auth on the
 // store's own host; the session cookie never leaves /api.
+import type { Account, Address, AccountOrder as Order } from '../../../lib/client/account';
+import { localPhone, PHONE, toE164 } from '../../../lib/client/checkout';
+import { latin } from '../../../lib/client/format';
+import { type Check, mountTurnstile } from '../../../lib/client/turnstile';
 import { type AreaField, type GeoFile, loadGeo, placeName, setupAreaField } from './area-field';
 import { api, config, digits, el, fill, money, ShopError, setCount, t } from './shop';
-import { type Check, mountTurnstile } from './turnstile';
-
-interface Address {
-  id: string;
-  name: string;
-  phone: string;
-  divisionId: number;
-  districtId: number;
-  areaId: number;
-  line: string;
-  label: string | null;
-  isDefault: boolean;
-}
-interface Account {
-  profile: { id: string; name: string; email: string; phone: string | null };
-  addresses: Address[];
-}
-interface Order {
-  id: string;
-  displayNumber: string;
-  status: string;
-  total: number;
-  itemCount: number;
-  placedAt: string;
-}
 
 const cfg = config();
 const byId = <T = HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -40,17 +19,10 @@ const codeForm = document.querySelector<HTMLFormElement>('[data-code-form]');
 const phoneForm = document.querySelector<HTMLFormElement>('[data-phone-form]');
 const switcher = document.querySelector<HTMLButtonElement>('[data-switch-signin]');
 const otherButton = document.querySelector<HTMLButtonElement>('[data-other-email]');
-const PHONE = /^(?:\+?88)?0?1[3-9]\d{8}$/;
-const latin = (s: string) => s.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 let email = '';
 /** Sign-in by email code, or by a code to the phone where the store has SMS (phase-5a-plan §3.14). */
 let mode: 'email' | 'phone' = 'email';
 let phone = '';
-/** 01XXXXXXXXX in any of its usual forms, as +8801XXXXXXXXX. */
-const toE164 = (s: string) =>
-  `+880${latin(s)
-    .replace(/[\s\-.()]/g, '')
-    .replace(/^(?:\+?88)?0?/, '')}`;
 let geo: GeoFile | null = null;
 let areaField: AreaField | null = null;
 let check: Check | undefined;
@@ -418,12 +390,6 @@ function renderAddresses(addresses: Address[]) {
   );
   const none = document.querySelector<HTMLElement>('[data-no-addresses]');
   if (none) none.hidden = addresses.length > 0;
-}
-
-/** 01712-345678, as numbers are written on the forms. */
-function localPhone(e164: string) {
-  const local = e164.replace(/^\+?88/, '');
-  return /^01\d{9}$/.test(local) ? `${local.slice(0, 5)}-${local.slice(5)}` : local;
 }
 
 function areaError(message: string) {

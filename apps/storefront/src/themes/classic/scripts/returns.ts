@@ -4,54 +4,12 @@
 // browser (1600 px, JPEG), which also drops their EXIF data, uploaded by
 // their SHA-256, then attached by name; Turnstile checks the request where
 // the store's host runs it.
-import { add, api, el, type Localized, pick, ShopError, t } from './shop';
-import { type Check, mountTurnstile } from './turnstile';
+import { MAX_PHOTOS, type ReturnOptions, shrink, upload } from '../../../lib/client/returns';
+import { add, api, el, pick, ShopError, t } from './shop';
 
-export interface ReturnOptions {
-  open: boolean;
-  until: string | null;
-  turnstileSiteKey: string | null;
-  reasons: string[];
-  lines: {
-    orderLineId: string;
-    title: Localized;
-    optionLabels: Localized[];
-    returnable: number;
-    excluded: boolean;
-  }[];
-}
+export type { ReturnOptions };
 
-const MAX_SIDE = 1600;
-const MAX_PHOTOS = 3;
-
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('resize'))), 'image/jpeg', 0.82),
-  );
-}
-
-async function upload(blob: Blob, token: string): Promise<string> {
-  const bytes = await blob.arrayBuffer();
-  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-  const name = `${hash}.jpg`;
-  const res = await fetch(`/api/returns/photos/${name}`, {
-    method: 'PUT',
-    headers: { 'content-type': 'image/jpeg', 'x-order-token': token },
-    body: bytes,
-    credentials: 'same-origin',
-  });
-  if (!res.ok) throw new ShopError(res.status, 'upload_failed', {});
-  return name;
-}
+import { type Check, mountTurnstile } from '../../../lib/client/turnstile';
 
 /** The form, replacing `box`'s content; `done` gets the new return's number. */
 export function mountReturnForm(

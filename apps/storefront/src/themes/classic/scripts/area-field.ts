@@ -3,27 +3,18 @@
 // language, list the matching areas with their district and division; arrow
 // keys and Enter pick, and the pick shows as a card with Change. The
 // geography file is cached for a year, so the search runs here.
+import { type GeoFile, loadGeo as load, placeName as name } from '../../../lib/client/area';
 import { config, el, t } from './shop';
 
-export interface GeoFile {
-  v: string;
-  d: [number, string, string][];
-  s: [number, number, string, string][];
-  a: [number, number, string, string][];
-}
-
 const cfg = config();
-let geo: Promise<GeoFile> | null = null;
+
+export type { GeoFile };
 
 /** The geography file, fetched once per page. */
-export function loadGeo(): Promise<GeoFile> {
-  geo ??= fetch(cfg.geo ?? '/geo/bd.json').then((r) => r.json() as Promise<GeoFile>);
-  return geo;
-}
+export const loadGeo = (): Promise<GeoFile> => load(cfg.geo);
 
 /** A row's name in the page's language (rows end with the Bangla, then the English name). */
-export const placeName = (n: [unknown, ...unknown[]]) =>
-  String(cfg.locale === 'bn' ? n[n.length - 2] : n[n.length - 1]);
+export const placeName = (n: [unknown, ...unknown[]]) => name(cfg.locale, n);
 
 export interface AreaField {
   /** Shows an area as chosen, as a reload or a saved address does (no onPick). */

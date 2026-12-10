@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { metaCart } from './meta-cart';
+import { metaCart } from './meta';
 
 const a = '0192f0c3-1111-7222-8333-444455556666';
 const b = '0192f0c3-1111-7222-8333-444455557777';

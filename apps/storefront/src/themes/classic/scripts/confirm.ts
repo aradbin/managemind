@@ -2,15 +2,8 @@
 // items, total, the amount to pay on delivery and the area (never the
 // street), and Confirm or Cancel. A wrong, used or expired code gets the
 // same message.
-import { api, el, fill, type Localized, money, pick, ShopError, t } from './shop';
-
-interface LinkOrder {
-  displayNumber: string;
-  items: { title: Localized; optionLabels: Localized[]; quantity: number }[];
-  total: number;
-  codDue: number;
-  area: Localized | null;
-}
+import type { LinkOrder } from '../../../lib/client/order';
+import { api, el, fill, money, pick, ShopError, t } from './shop';
 
 const root = document.querySelector<HTMLElement>('[data-confirm]');
 const notice = document.querySelector<HTMLElement>('[data-notice]');

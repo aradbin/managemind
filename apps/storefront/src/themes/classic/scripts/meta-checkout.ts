@@ -4,7 +4,7 @@
 // cart_origin. The variants go into the cart through the same API as the
 // product page, with prices and stock from the server; then checkout opens,
 // or the cart when something couldn't be added, where its lines say why.
-import { metaCart } from './meta-cart';
+import { metaCart } from '../../../lib/client/meta';
 import { api, config, t } from './shop';
 
 const status = document.querySelector<HTMLElement>('[data-meta-checkout]');
