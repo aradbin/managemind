@@ -393,7 +393,7 @@ Everything below comes from outside the codebase (accounts, domains, credentials
 **Themes**
 
 - [x] A theme is a named template set plus design tokens (colors, fonts, radius, logo, banners, homepage sections) stored in tenant settings and validated by a zod schema.
-- [x] Start with one theme and two or three homepage layouts; adding a theme later means adding a folder of templates, not changing the core. *One theme (`classic`) with three presets: fashion, grocery, general.*
+- [x] Start with one theme and two or three homepage layouts; adding a theme later means adding a folder of templates, not changing the core. *One theme (`classic`) with three presets: fashion, grocery, general. Since ADR 0036: `classic` is the storefront template, with one preset, `general`.*
 - [x] Theme settings editor in the admin with live preview.
 
 **Pages and SEO**

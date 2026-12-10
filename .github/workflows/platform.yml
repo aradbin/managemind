@@ -3,7 +3,7 @@
 #
 #   gh workflow run platform.yml -f command=platform:grant-role -f email=a@b.c -f role=super_admin
 #   gh workflow run platform.yml -f command=tenant:create -f slug=acme -f name="Acme" -f owner_email=a@b.c \
-#     -f setup=plan=starter,billing-day=5,preset=grocery
+#     -f setup=plan=starter,billing-day=5,preset=general
 #   gh workflow run platform.yml -f command=kv:sync
 #
 # Inputs reach the script as environment variables, never inside the shell
@@ -36,7 +36,7 @@ on:
         description: tenant:create — bn or en (optional; default bn)
         required: false
       setup:
-        description: "tenant:create — plan=…,billing-day=1-28,preset=fashion|grocery|general,kind=client|demo|test,trial-ends=YYYY-MM-DD (optional)"
+        description: "tenant:create — plan=…,billing-day=1-28,preset=general,kind=client|demo|test,trial-ends=YYYY-MM-DD (optional)"
         required: false
       email:
         description: platform:grant-role — the user's email
