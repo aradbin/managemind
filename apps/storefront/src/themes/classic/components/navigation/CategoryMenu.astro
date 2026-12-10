@@ -1,0 +1,80 @@
+---
+// layouts/navigation/category_menu.blade.php + menu/vertical.blade.php
+import Icon from "../Icon.astro";
+import NavItem from "./NavItem.astro";
+import CategoryLink from "./CategoryLink.astro";
+import MenuSub from "./MenuSub.astro";
+import { site } from "../../lib/data";
+import { route, url } from "../../lib/route";
+import { trans } from "../../lib/trans";
+import { cx } from "../../lib/cx";
+
+const home = (Astro.locals as any).route === "home";
+const menus: any[] = site.categoryMenu;
+---
+<div
+    x-data="{ open: false }"
+    class="relative z-3 flex w-68 shrink-0 items-center self-stretch rounded-s-[15px] bg-white ps-1 pe-2.5 max-[1400px]:w-63.75"
+    @click.outside="open = false"
+>
+    <button
+        type="button"
+        class={cx("flex h-11 w-full items-center gap-3 rounded-xl bg-primary px-4 text-[15px] font-medium text-white transition-colors duration-150", {
+            "cursor-default": home,
+            "cursor-pointer hover:bg-primary-hover": !home,
+        })}
+        {...(home ? {} : { "@click": "open = !open" })}
+    >
+        <Icon name="layout-grid" class="size-5 shrink-0" />
+
+        <span class="grow truncate text-start">{trans("storefront::layouts.all_categories")}</span>
+
+        {!home && <Icon name="chevron-down" class="size-4 shrink-0" />}
+    </button>
+
+    {menus.length > 0 && (
+        <div
+            class={cx("absolute -inset-s-px z-4 w-65.75 rounded-2xl border border-neutral-200 bg-white max-[1400px]:w-61.5", {
+                "top-[calc(100%+35px)] block h-130 max-[1600px]:h-120 max-[1500px]:h-115 max-[1400px]:h-107.5 max-[1300px]:h-100 max-[1199px]:h-107.5": home,
+                "invisible top-[calc(100%+20px)] h-auto max-h-130 opacity-0 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.18)] transition-[opacity,visibility] duration-200": !home,
+            })}
+            :class="open && 'visible! opacity-100!'"
+        >
+            <span aria-hidden="true" class="absolute -top-2 inset-s-1/2 size-4 -translate-x-1/2 rotate-45 border-t border-s border-neutral-200 bg-white rtl:translate-x-1/2"></span>
+
+            <ul
+                class={cx("static flex flex-col gap-0.5 p-2", {
+                    "h-full": home,
+                    "min-[1601px]:[&>li:nth-child(10)~li:not(.more-categories)]:hidden min-[1501px]:max-[1600px]:[&>li:nth-child(9)~li:not(.more-categories)]:hidden min-[1301px]:max-[1500px]:[&>li:nth-child(8)~li:not(.more-categories)]:hidden min-[1200px]:max-[1300px]:[&>li:nth-child(7)~li:not(.more-categories)]:hidden max-[1199px]:[&>li:nth-child(8)~li:not(.more-categories)]:hidden": home,
+                    "[&>li:nth-child(10)~li:not(.more-categories)]:hidden": !home,
+                })}
+            >
+                {menus.map((menu) => (
+                    <NavItem type="category_menu" hasFlyout={(menu.sub?.items?.length ?? 0) > 0}>
+                        <CategoryLink
+                            href={url(menu.url)}
+                            title={menu.name}
+                            target={menu.target}
+                            icon={menu.icon}
+                            chevron={(menu.sub?.items?.length ?? 0) > 0}
+                        >
+                            {menu.name}
+                        </CategoryLink>
+
+                        <MenuSub menu={menu} type="category_menu" />
+                    </NavItem>
+                ))}
+
+                <NavItem type="category_menu" class="more-categories mt-auto border-t border-neutral-100 pt-1.5">
+                    <CategoryLink
+                        href={route("categories.index")}
+                        title={trans("storefront::layouts.all_categories")}
+                        icon="las la-th-large"
+                    >
+                        {trans("storefront::layouts.all_categories")}
+                    </CategoryLink>
+                </NavItem>
+            </ul>
+        </div>
+    )}
+</div>

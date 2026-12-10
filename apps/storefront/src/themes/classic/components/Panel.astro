@@ -1,0 +1,17 @@
+---
+// <x-storefront::panel>
+import { cx } from "../lib/cx";
+
+const { title = null, href = null, link = null, class: className, ...attributes } = Astro.props;
+---
+<div class={cx("overflow-hidden rounded-xl border border-neutral-200 bg-white", className)} {...attributes}>
+    {title && (
+        <div class="flex items-center justify-between border-b border-neutral-200 px-6.25 py-4">
+            <h4 class="text-lg">{title}</h4>
+
+            {href && <a href={href} class="text-sm font-medium text-neutral-600 transition-all duration-150 hover:text-primary">{link}</a>}
+        </div>
+    )}
+
+    <slot />
+</div>

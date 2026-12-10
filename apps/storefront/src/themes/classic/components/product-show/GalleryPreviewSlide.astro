@@ -1,0 +1,27 @@
+---
+// products/show/gallery_preview_slide.blade.php
+import Icon from "../Icon.astro";
+
+const { path = "", placeholder = false, name } = Astro.props;
+---
+<div class="min-w-0 flex-[0_0_100%]">
+    <div class="relative">
+        <div
+            class={placeholder ? "gallery-preview-item relative flex w-full bg-white pb-[100%] cursor-default" : "gallery-preview-item relative flex w-full bg-white pb-[100%] cursor-crosshair max-lg:cursor-pointer"}
+            @click={placeholder ? undefined : "triggerGalleryPreviewLightbox($event)"}
+        >
+            {placeholder ? (
+                <Icon name="image" class="absolute top-1/2 left-1/2 size-32.5 -translate-x-1/2 -translate-y-1/2 text-neutral-300" />
+            ) : (
+                <img
+                    src={path}
+                    data-zoom={path}
+                    alt={name}
+                    class="absolute top-1/2 left-1/2 max-h-full max-w-full -translate-x-1/2 -translate-y-1/2"
+                >
+            )}
+        </div>
+
+        {!placeholder && <a href={path} data-gallery="product-gallery-preview" class="glightbox hidden" aria-hidden="true" tabindex="-1"></a>}
+    </div>
+</div>

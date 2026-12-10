@@ -1,0 +1,31 @@
+---
+// checkout/create/header.blade.php
+import Logo from "./Logo.astro";
+import Icon from "../Icon.astro";
+import { trans } from "../../lib/trans";
+import { route } from "../../lib/route";
+---
+<header class="border-b border-neutral-200 bg-white">
+    <div class="mx-auto flex h-14 w-full max-w-160 items-center justify-between gap-4 px-4 sm:px-6 md:h-16 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-0 lg:px-0">
+        <div class="min-w-0 lg:ms-auto lg:w-full lg:max-w-160 lg:px-11">
+            <Logo />
+        </div>
+
+        <div class="flex items-center justify-end gap-1 sm:gap-4 lg:w-full lg:max-w-130 lg:px-11">
+            <span class="hidden items-center gap-1.5 text-sm text-neutral-500 sm:flex">
+                <Icon name="lock" class="size-4" />
+
+                {trans("storefront::checkout.secure_checkout")}
+            </span>
+
+            <a
+                href={route("cart.index")}
+                title={trans("storefront::layouts.cart")}
+                aria-label={trans("storefront::layouts.cart")}
+                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-800 transition-colors duration-150 hover:bg-primary/10 hover:text-primary"
+            >
+                <Icon name="shopping-cart" class="size-5.5" />
+            </a>
+        </div>
+    </div>
+</header>

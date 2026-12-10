@@ -1,0 +1,85 @@
+---
+// layouts/sidebar_menu/menu.blade.php
+import Icon from "../Icon.astro";
+import SidebarMenuDropdown from "./SidebarMenuDropdown.astro";
+import { route, url } from "../../lib/route";
+import { trans } from "../../lib/trans";
+
+const { type, menus } = Astro.props;
+const stagger = "-translate-x-4 opacity-0 transition-[opacity,translate] delay-320 duration-0 group-data-open/sidebar:translate-x-0! group-data-open/sidebar:opacity-100 group-data-open/sidebar:delay-(--stagger) group-data-open/sidebar:duration-500 group-data-open/sidebar:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:translate-x-0! motion-reduce:opacity-100! rtl:translate-x-4";
+
+// Flattens the fluid (mega) menu columns into the nested submenu shape.
+function subMenusOf(menu: any): any[] {
+    if (!menu.sub) return [];
+    if (menu.sub.type === "fluid") {
+        return menu.sub.items.map((column: any) => ({ ...column, sub: { type: "dropdown", items: column.items.map((item: any) => ({ ...item, target: column.target })) } }));
+    }
+    return menu.sub.items;
+}
+---
+<ul class="py-1">
+    {menus.map((menu: any, index: number) => {
+        const subMenus = subMenusOf(menu);
+
+        return (
+            <li
+                x-data="{ open: false }"
+                class={stagger}
+                style={`--stagger: ${140 + Math.min(index, 10) * 35}ms`}
+            >
+                <div
+                    class="group/item flex items-center rounded-xl transition-colors duration-150"
+                    :class="open ? 'bg-neutral-100' : 'active:bg-neutral-50'"
+                >
+                    <a
+                        href={url(menu.url)}
+                        target={menu.target}
+                        class="flex h-12 min-w-0 grow items-center gap-3 px-2.5 [-webkit-tap-highlight-color:transparent]"
+                    >
+                        {type === "category_menu" && (
+                            <span
+                                class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-[17px] text-neutral-600 transition-colors duration-150"
+                                :class="open && 'bg-primary/10! text-primary!'"
+                            >
+                                <i class={menu.icon || "las la-tag"}></i>
+                            </span>
+                        )}
+
+                        <span
+                            class="truncate text-[15px] text-neutral-800 transition-colors duration-150"
+                            :class="open && 'font-medium text-neutral-900!'"
+                        >{menu.name}</span>
+                    </a>
+
+                    {subMenus.length > 0 && (
+                        <button
+                            type="button"
+                            class="me-1 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition-colors duration-150 active:bg-neutral-900/5 [-webkit-tap-highlight-color:transparent]"
+                            :aria-expanded="open"
+                            @click="open = !open"
+                        >
+                            <Icon name="chevron-right" class="size-4 transition-transform duration-200 rtl:-scale-x-100" :class="open && 'rotate-90 rtl:-rotate-90 text-neutral-700'" />
+                        </button>
+                    )}
+                </div>
+
+                {subMenus.length > 0 && <SidebarMenuDropdown subMenus={subMenus} />}
+            </li>
+        );
+    })}
+
+    {type === "category_menu" && (
+        <li class={stagger} style="--stagger: 320ms">
+            <a
+                href={route("categories.index")}
+                class="flex h-12 items-center gap-3 rounded-xl px-2.5 transition-colors duration-150 active:bg-neutral-50 [-webkit-tap-highlight-color:transparent]"
+            >
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600">
+                    <Icon name="layout-grid" class="size-4.5" />
+                </span>
+
+                <span class="truncate text-[15px] text-neutral-800">{trans("storefront::layouts.all_categories")}</span>
+            </a>
+        </li>
+    )}
+</ul>

@@ -1,0 +1,13 @@
+---
+// <x-storefront::account.empty>
+import { cx } from "../../lib/cx";
+
+const { icon = null, message, class: className, ...attributes } = Astro.props;
+---
+<div class={cx("flex flex-col items-center px-3.75 pt-16 pb-15.75 text-center", className)} {...attributes}>
+    {icon && <i class={`${icon} mb-3 text-5xl text-neutral-300`}></i>}
+
+    <h3 class="font-normal">{message}</h3>
+
+    <slot />
+</div>

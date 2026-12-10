@@ -1,0 +1,120 @@
+---
+// layouts/newsletter_popup.blade.php
+import Icon from "../Icon.astro";
+import { site } from "../../lib/data";
+import { url } from "../../lib/route";
+import { trans, transJs } from "../../lib/trans";
+---
+{site.newsletterEnabled && (
+<Fragment>
+    <div
+        x-data="NewsletterPopup"
+        x-cloak
+        x-show="open"
+        class="fixed inset-0 z-190 flex items-center justify-center p-4"
+        @keydown.escape.window="close"
+    >
+        <div
+            x-show="open"
+            x-transition:enter="transition duration-200 ease"
+            x-transition:enter-start="opacity-0"
+            x-transition:leave="transition duration-200 ease"
+            x-transition:leave-end="opacity-0"
+            aria-hidden="true"
+            class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            @click="close"
+        ></div>
+
+        <div
+            x-show="open"
+            x-transition:enter="transition duration-200 ease"
+            x-transition:enter-start="scale-95 opacity-0"
+            x-transition:leave="transition duration-200 ease"
+            x-transition:leave-end="scale-95 opacity-0"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="newsletter-popup-title"
+            class="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-179 flex-col overflow-hidden rounded-xl bg-white shadow-xl outline-none max-lg:max-w-137.5"
+        >
+            <div class="flex min-h-0 overflow-y-auto">
+                {site.newsletterBgImage && (
+                    <div class="relative w-75 shrink-0 max-lg:hidden">
+                        <img src={url(site.newsletterBgImage)} alt="" class="absolute inset-0 size-full object-cover object-top">
+                    </div>
+                )}
+
+                <div class="flex grow flex-col justify-center px-10 py-8.75 max-lg:p-10 max-lg:text-center max-[500px]:px-6.25 max-[500px]:pt-7.5 max-[500px]:pb-8.75">
+                    <h2 id="newsletter-popup-title" class="mb-2.75 text-3xl leading-9 font-medium text-neutral-900 max-lg:text-[28px]">
+                        {trans("storefront::layouts.subscribe_to_our_newsletter")}
+                    </h2>
+
+                    <p class="mb-7.5 text-base leading-5.25 text-neutral-500 max-lg:mb-6.5 max-lg:text-[17px]">
+                        {trans("storefront::layouts.subscribe_to_our_newsletter_subtitle")}
+                    </p>
+
+                    <form x-ref="form" @submit.prevent="subscribe" class="mb-6.5 max-lg:mb-4.5">
+                        <div class="relative">
+                            <input
+                                type="email"
+                                name="email"
+                                autocomplete="email"
+                                placeholder={trans("storefront::layouts.enter_your_email_address")}
+                                aria-label={trans("storefront::layouts.enter_your_email_address")}
+                                class="h-13 w-full rounded-full border border-neutral-200 bg-white ps-5 pe-15 text-sm text-neutral-900 transition-colors duration-150 outline-none placeholder:text-neutral-400 focus:border-primary"
+                                @input="subscribed = false"
+                                x-model="email"
+                            />
+
+                            <button
+                                type="submit"
+                                class="absolute inset-e-1 top-1 flex size-11 cursor-pointer items-center justify-center rounded-full bg-neutral-900 text-white transition-colors duration-150 hover:bg-primary disabled:pointer-events-none disabled:opacity-65"
+                                :class="{ 'btn-loading': subscribing }"
+                                :disabled="subscribing"
+                                :aria-busy="subscribing"
+                                :aria-label={`subscribed ? ${transJs("storefront::layouts.subscribed")} : ${transJs("storefront::layouts.subscribe")}`}
+                                :title={`subscribed ? ${transJs("storefront::layouts.subscribed")} : ${transJs("storefront::layouts.subscribe")}`}
+                            >
+                                <Icon x-show="subscribed" name="check" class="size-5" />
+                                <Icon x-show="!subscribed" name="send" class="size-5 rtl:-scale-x-100" />
+                            </button>
+                        </div>
+
+                        <div class="px-5 text-start text-sm">
+                            <template x-if="error">
+                                <span class="mt-1 -mb-1.25 block leading-5 text-red-500" x-text="error"></span>
+                            </template>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="mx-auto mt-4.5 block cursor-pointer px-2.5 py-1 text-sm text-neutral-500 transition-colors duration-150 hover:text-primary"
+                            @click="disableNewsletterPopup"
+                        >
+                            {trans("storefront::layouts.no_thanks")}
+                        </button>
+                    </form>
+
+                    <p class="text-[13px] leading-4.75 text-neutral-500">
+                        {trans("storefront::layouts.by_subscribing")}
+                        <a href={url(site.privacyPageUrl)} class="text-primary transition-colors duration-150 hover:text-primary-hover">{trans("storefront::layouts.privacy_policy")}</a>
+                    </p>
+                </div>
+            </div>
+
+            <button
+                type="button"
+                aria-label={trans("storefront::layouts.close")}
+                class="absolute inset-e-4 top-4 flex size-6 cursor-pointer items-center justify-center text-neutral-500 transition-colors duration-150 hover:text-red-500 max-lg:inset-e-2.5 max-lg:top-2.5"
+                @click="close"
+            >
+                <Icon name="x" class="size-4.5" />
+            </button>
+        </div>
+    </div>
+<script is:inline>
+    // The server leaves the popup out once it was dismissed (a cookie); here the mock API keeps that in localStorage.
+    if (localStorage.getItem('fleetcart:hide_newsletter_popup')) document.currentScript.previousElementSibling.remove();
+</script>
+</Fragment>
+)}
+

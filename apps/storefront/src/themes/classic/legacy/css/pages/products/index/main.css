@@ -1,0 +1,34 @@
+@reference "../../../app.css";
+
+@import "nouislider/dist/nouislider.css";
+
+.price-range {
+    &.noUi-target {
+        @apply h-0.75 border-0 bg-neutral-200 shadow-none;
+    }
+
+    .noUi-connect {
+        @apply bg-primary;
+    }
+
+    .noUi-connect,
+    .noUi-origin {
+        transform-origin: 0 100%;
+    }
+
+    .noUi-handle {
+        @apply -top-1.5 -right-1.75 size-3.5 cursor-ew-resize rounded-full border-0 bg-primary/30 shadow-none;
+
+        &::before {
+            @apply content-none;
+        }
+
+        &::after {
+            @apply top-0.75 left-0.75 size-2 rounded-full bg-primary;
+        }
+    }
+
+    &.noUi-txt-dir-rtl .noUi-handle {
+        @apply right-auto -left-1.75;
+    }
+}

@@ -1,0 +1,22 @@
+@utility custom-scrollbar {
+    @apply overflow-y-auto;
+
+    &::-webkit-scrollbar {
+        width: var(--scrollbar-size, 8px);
+        height: var(--scrollbar-size, 8px);
+    }
+
+    &::-webkit-scrollbar-track,
+    &::-webkit-scrollbar-track-piece {
+        @apply rounded-[5px] bg-neutral-200;
+    }
+
+    &::-webkit-scrollbar-thumb,
+    &::-webkit-scrollbar-thumb:vertical {
+        @apply rounded-[5px] bg-neutral-300 transition-all duration-200 ease-in-out;
+
+        &:hover {
+            @apply bg-primary;
+        }
+    }
+}

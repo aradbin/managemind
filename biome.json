@@ -12,7 +12,14 @@
       "!**/migrations/meta",
       "!packages/sdk/src/schema.ts",
       "!apps/admin/src/routeTree.gen.ts",
-      "!design"
+      "!design",
+      "!apps/storefront/src/themes/classic/components",
+      "!apps/storefront/src/themes/classic/layouts",
+      "!apps/storefront/src/themes/classic/legacy",
+      "!apps/storefront/src/themes/classic/legacy-core",
+      "!apps/storefront/src/themes/classic/lib",
+      "!apps/storefront/src/themes/classic/lang",
+      "!apps/storefront/src/themes/classic/public"
     ]
   },
   "formatter": {

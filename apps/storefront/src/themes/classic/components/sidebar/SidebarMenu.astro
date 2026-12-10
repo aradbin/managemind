@@ -1,0 +1,53 @@
+---
+// layouts/sidebar_menu.blade.php
+import Icon from "../Icon.astro";
+import SegmentedTabs from "../SegmentedTabs.astro";
+import SidebarMenuList from "./SidebarMenuList.astro";
+import SidebarMoreMenu from "./SidebarMoreMenu.astro";
+import { site } from "../../lib/data";
+import { trans } from "../../lib/trans";
+---
+<aside
+    x-data="{ tab: 'category' }"
+    class="group/sidebar invisible fixed inset-y-0 inset-s-0 z-200 flex w-[min(340px,calc(100vw-60px))] min-w-65 -translate-x-full flex-col bg-white shadow-[8px_0_40px_rgba(0,0,0,0.18)] transition-[translate,visibility] duration-320 ease-[cubic-bezier(0.4,0,0.2,1)] rtl:translate-x-full"
+    :class="$store.layout.isOpenSidebarMenu && 'visible! translate-x-0! duration-550! ease-[cubic-bezier(0.32,0.72,0,1)]!'"
+    :data-open="$store.layout.isOpenSidebarMenu"
+    aria-label={trans("storefront::layouts.menu")}
+>
+    <button
+        type="button"
+        class="absolute top-[calc(env(safe-area-inset-top)+10px)] -inset-e-9 flex size-7 scale-50 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-800 opacity-0 shadow-[0_4px_12px_rgba(0,0,0,0.2)] transition-[scale,opacity,background-color] duration-150 active:bg-neutral-100 group-data-open/sidebar:scale-100 group-data-open/sidebar:opacity-100 group-data-open/sidebar:delay-250 group-data-open/sidebar:duration-300 group-data-open/sidebar:ease-[cubic-bezier(0.34,1.56,0.64,1)] [-webkit-tap-highlight-color:transparent]"
+        aria-label={trans("storefront::layouts.close")}
+        @click="$store.layout.closeSidebarMenu()"
+    >
+        <Icon name="x" class="size-3.5" />
+    </button>
+
+    <div
+        class="shrink-0 -translate-x-4 px-4 pt-[calc(env(safe-area-inset-top)+12px)] opacity-0 transition-[opacity,translate] delay-320 duration-0 group-data-open/sidebar:translate-x-0! group-data-open/sidebar:opacity-100 group-data-open/sidebar:delay-(--stagger) group-data-open/sidebar:duration-500 group-data-open/sidebar:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:translate-x-0! motion-reduce:opacity-100! rtl:translate-x-4"
+        style="--stagger: 90ms"
+    >
+        <SegmentedTabs
+            model="tab"
+            tabs={{
+                category: trans("storefront::layouts.categories"),
+                main: trans("storefront::layouts.menu"),
+                more: trans("storefront::layouts.more"),
+            }}
+        />
+    </div>
+
+    <div class="custom-scrollbar mt-2 min-h-0 grow overflow-y-auto overscroll-contain px-2 pb-[calc(env(safe-area-inset-bottom)+16px)] [--scrollbar-size:3px]">
+        <div x-show="tab === 'category'">
+            <SidebarMenuList type="category_menu" menus={site.categoryMenu} />
+        </div>
+
+        <div x-cloak x-show="tab === 'main'">
+            <SidebarMenuList type="primary_menu" menus={site.primaryMenu} />
+        </div>
+
+        <div x-cloak x-show="tab === 'more'">
+            <SidebarMoreMenu />
+        </div>
+    </div>
+</aside>

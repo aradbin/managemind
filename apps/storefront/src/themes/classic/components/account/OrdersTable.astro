@@ -1,0 +1,54 @@
+---
+// account/orders/partials/orders_table.blade.php: the rows come from the API.
+import Table from "./Table.astro";
+import IconButton from "./IconButton.astro";
+import Badge from "../Badge.astro";
+import Icon from "../Icon.astro";
+import { trans } from "../../lib/trans";
+---
+<Table class="[&_td]:min-w-30 [&_td:first-child]:font-medium [&_td:nth-child(2)]:min-w-35">
+    <Fragment slot="head">
+        <th>{trans("storefront::account.orders.order_id")}</th>
+        <th>{trans("storefront::account.date")}</th>
+        <th>{trans("storefront::account.status")}</th>
+        <th>{trans("storefront::account.orders.total")}</th>
+        <th>{trans("storefront::account.orders.tracking")}</th>
+        <th>{trans("storefront::account.action")}</th>
+    </Fragment>
+
+    <template x-for="order in orders.data" :key="order.id">
+        <tr>
+            <td x-text="order.id"></td>
+
+            <td x-text="order.date"></td>
+
+            <td>
+                <Badge type="none" :class="statusClass(order.status)" x-text="order.status_label" />
+            </td>
+
+            <td x-text="order.total"></td>
+
+            <td>
+                <template x-if="order.tracking_reference && order.tracking_is_url">
+                    <IconButton :href="order.tracking_reference" target="_blank" title={trans("storefront::account.orders.open_link")}>
+                        <Icon name="external-link" class="size-4" />
+                    </IconButton>
+                </template>
+
+                <template x-if="order.tracking_reference && !order.tracking_is_url">
+                    <span x-text="order.tracking_reference.length > 20 ? order.tracking_reference.slice(0, 20) + '...' : order.tracking_reference"></span>
+                </template>
+
+                <template x-if="!order.tracking_reference">
+                    <span>-</span>
+                </template>
+            </td>
+
+            <td>
+                <IconButton :href="order.url" title={trans("storefront::account.orders.view")}>
+                    <Icon name="eye" class="size-4" />
+                </IconButton>
+            </td>
+        </tr>
+    </template>
+</Table>

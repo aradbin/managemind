@@ -1,0 +1,38 @@
+---
+// layouts/sidebar_menu/more_menu.blade.php
+import Icon from "../Icon.astro";
+import { site } from "../../lib/data";
+import { route } from "../../lib/route";
+import { trans } from "../../lib/trans";
+
+const links = [
+    { href: route("contact.create"), icon: "mail", label: trans("storefront::layouts.contact"), tagline: trans("storefront::layouts.contact_tagline") },
+    ...(site.blogEnabled ? [{ href: route("blog.posts.index"), icon: "newspaper", label: trans("storefront::layouts.blog"), tagline: trans("storefront::layouts.blog_tagline") }] : []),
+];
+---
+<div
+    class="-translate-x-4 px-2 pt-2 opacity-0 transition-[opacity,translate] delay-320 duration-0 group-data-open/sidebar:translate-x-0! group-data-open/sidebar:opacity-100 group-data-open/sidebar:delay-(--stagger) group-data-open/sidebar:duration-500 group-data-open/sidebar:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:translate-x-0! motion-reduce:opacity-100! rtl:translate-x-4"
+    style="--stagger: 140ms"
+>
+    <ul class="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+        {links.map((link) => (
+            <li>
+                <a
+                    href={link.href}
+                    class="flex items-center gap-3.5 px-3.5 py-3 transition-colors duration-150 active:bg-neutral-50 [-webkit-tap-highlight-color:transparent]"
+                >
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Icon name={link.icon} class="size-5" />
+                    </span>
+
+                    <span class="min-w-0 grow">
+                        <span class="block truncate text-[15px] leading-5 font-medium text-neutral-900">{link.label}</span>
+                        <span class="mt-0.5 block truncate text-xs leading-4 text-neutral-500">{link.tagline}</span>
+                    </span>
+
+                    <Icon name="chevron-right" class="size-4 shrink-0 text-neutral-400 rtl:-scale-x-100" />
+                </a>
+            </li>
+        ))}
+    </ul>
+</div>

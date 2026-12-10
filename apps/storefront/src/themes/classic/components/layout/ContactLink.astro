@@ -1,0 +1,20 @@
+---
+// <x-storefront::contact-link>: the address is split in two halves (with junk
+// in between) and the real href is set by a script, against scrapers.
+import { cx } from "../../lib/cx";
+
+const { type, value, textClass = "flex min-w-0", class: className } = Astro.props;
+const half = Math.floor(value.length / 2);
+---
+<a
+    href={type === "phone" ? "tel:+1 206 555 0100" : "mailto:user@email.com"}
+    class={cx(`store-${type}`, "w-fit max-w-full", className)}
+>
+    <slot name="icon" />
+
+    <span class={textClass}>
+        <span class={cx({ truncate: type === "email" }) || undefined}>{value.slice(0, half)}</span>
+        <span class="hidden">JUNK LOAD</span>
+        <span class={cx({ truncate: type === "email" }) || undefined}>{value.slice(half)}</span>
+    </span>
+</a>
