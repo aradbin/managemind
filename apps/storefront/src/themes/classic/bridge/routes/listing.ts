@@ -20,6 +20,8 @@ interface Params {
   sort?: string;
   perPage?: number | string;
   page?: number | string;
+  inStock?: boolean | string;
+  onSale?: boolean | string;
 }
 
 type Answer = ReturnType<typeof fleetListing>;
@@ -59,6 +61,10 @@ export function listingRoutes(router: Router, api: Api, f: Fmt) {
     params.set('per_page', String(perPage));
     if (p.fromPrice != null) params.set('min', String(Math.max(0, Math.floor(p.fromPrice))));
     if (p.toPrice != null) params.set('max', String(Math.ceil(p.toPrice)));
+    const inStock = p.inStock === true || p.inStock === 'true';
+    const onSale = p.onSale === true || p.onSale === 'true';
+    if (inStock) params.set('stock', '1');
+    if (onSale) params.set('sale', '1');
     let filtered = p.fromPrice != null || p.toPrice != null;
     for (const [slug, labels] of Object.entries(p.attribute ?? {})) {
       const values = labels.map((label) => keys.get(`${slug}\u0000${label}`) ?? label);
@@ -78,6 +84,8 @@ export function listingRoutes(router: Router, api: Api, f: Fmt) {
         (p.sort ?? s.sort) === s.sort &&
         page === s.page &&
         perPage === (s.perPage ?? 20) &&
+        inStock === s.inStock &&
+        onSale === Boolean(s.onSale) &&
         !s.min &&
         !s.max &&
         !Object.keys(s.attributes).length &&

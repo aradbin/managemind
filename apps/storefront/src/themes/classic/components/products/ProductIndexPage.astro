@@ -27,9 +27,17 @@ interface Props {
     latestProducts: unknown[];
     /** A collection's or a search's name where FleetCart has none. */
     title?: string | null;
+    /** "Did you mean": the store's own spelling, when a search found nothing. */
+    suggestion?: string | null;
 }
 
-const { route, head, category = null, brand = null, tag = null, seed, categories, latestProducts, title = null } = Astro.props;
+const { route, head, category = null, brand = null, tag = null, seed, categories, latestProducts, title = null, suggestion = null } = Astro.props;
+// The page's name: the category, brand or collection, or what was searched.
+const heading =
+    category?.name ??
+    brand?.name ??
+    title ??
+    (seed.query.q ? `${trans("storefront::products.search_results_for")} ${seed.query.q}` : trans("storefront::products.shop"));
 
 const searchParams = {
     query: seed.query.q ?? "",
@@ -72,6 +80,8 @@ const data = {
     initialPage: searchParams.page,
     initialPerPage: searchParams.perPage,
     initialViewMode: searchParams.viewMode,
+    initialInStock: seed.query.inStock,
+    initialOnSale: seed.query.onSale ?? false,
     initialTitle: title ?? "",
     mm: seed,
 };
@@ -83,6 +93,8 @@ const langs = {
 };
 ---
 <Layout route={route} head={head} data={data} langs={langs}>
+    {/* The page's one heading, for screen readers and search engines: the template's page has none. */}
+    <h1 class="sr-only">{heading}</h1>
     <section x-data="ProductIndex" class="mt-12.5 max-lg:mt-6">
         <div class="container">
             <div class="flex max-lg:flex-col-reverse">
@@ -133,7 +145,7 @@ const langs = {
                         />
                     </template>
 
-                    <SearchResult searchParams={searchParams} title={title} />
+                    <SearchResult searchParams={searchParams} title={title} suggestion={suggestion} />
                 </div>
             </div>
         </div>

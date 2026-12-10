@@ -29,7 +29,7 @@ interface Props {
     noindex: boolean;
 }
 
-const { ctx, route, title, slugs = null, category = null, brand = null, listing, query, latest = [], noindex } = Astro.props;
+const { ctx, route, title, slugs = null, category = null, brand = null, listing, query, suggestion = null, latest = [], noindex } = Astro.props;
 const { t, layout } = ctx;
 const search = route.kind === "search";
 const filtered = isFiltered(query);
@@ -74,4 +74,5 @@ const seed = listingSeed(ctx, kind, "slug" in route ? route.slug : null, listing
     categories={categoryTree(ctx)}
     latestProducts={latestCards(ctx, latest)}
     title={route.kind === "collection" ? title : null}
+    suggestion={search ? suggestion : null}
 />

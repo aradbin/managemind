@@ -8,7 +8,12 @@ import ListViewProducts from "./ListViewProducts.astro";
 import emptyResultsLogo from "./empty-results-logo.svg?raw";
 import { trans } from "../../lib/trans";
 
-const { searchParams, title = null } = Astro.props;
+import { href } from "../../../../lib/links";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { searchParams, title = null, suggestion = null } = Astro.props;
+const ctx = pageCtx();
+const suggestionUrl = suggestion ? `${href(ctx.link, { kind: "search" })}?q=${encodeURIComponent(suggestion)}` : null;
 ---
 <div>
     <div class="mb-5 flex items-center justify-between max-lg:flex-col max-lg:items-stretch">
@@ -113,6 +118,12 @@ const { searchParams, title = null } = Astro.props;
                 <div class="mb-5.75 fill-primary [&_svg]:h-17.5 [&_svg]:w-25" set:html={emptyResultsLogo} />
 
                 <h2 class="text-2xl">{trans("storefront::products.no_products_found")}</h2>
+
+                {suggestionUrl && (
+                    <p class="mt-2.5 text-neutral-500" x-show={`queryParams.query === ${JSON.stringify(searchParams.query)}`}>
+                        {ctx.t("search.didYouMean")} <a href={suggestionUrl} class="font-medium text-primary hover:underline">{suggestion}</a>
+                    </p>
+                )}
             </div>
         </template>
     </div>

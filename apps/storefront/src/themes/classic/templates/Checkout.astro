@@ -81,6 +81,8 @@ const quote = (text: string) => JSON.stringify(text);
 ---
 <CheckoutLayout route="checkout.create" head={head} keys={keys} facts={facts}>
     <CreateHeader slot="header" />
+    {/* The page's one heading, for screen readers and search engines: the template's page has none. */}
+    <h1 class="sr-only">{trans("storefront::checkout.checkout")}</h1>
 
     <div
         x-data={`

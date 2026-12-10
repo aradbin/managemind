@@ -327,6 +327,9 @@ export interface ProductIndexInitialData {
     initialPage: number;
     initialPerPage: number;
     initialViewMode: "grid" | "list";
+    /** Ours: the In stock and On sale filters (theme-replacement-plan §7.1). */
+    initialInStock: boolean;
+    initialOnSale: boolean;
 }
 
 export interface HeaderSearchCategory {

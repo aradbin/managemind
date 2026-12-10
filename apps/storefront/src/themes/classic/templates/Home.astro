@@ -42,6 +42,8 @@ const head = pageHead(ctx, {
 const view = homeView(ctx, home);
 ---
 <Layout route="home" head={head} data={{ home: view.tabs }}>
+    {/* The page's one heading, for screen readers and search engines: the template's home page has none. */}
+    <h1 class="sr-only">{layout.store.name}</h1>
     {view.sections.map((s) => {
         switch (s.type) {
             case "slider":

@@ -27,6 +27,8 @@ const keys: StoreMessageKey[] = ["product.yes", "product.no"];
 const two = [1, 2];
 ---
 <Layout route="compare.index" head={head} keys={keys}>
+    {/* The page's one heading, for screen readers and search engines: the template's page has none. */}
+    <h1 class="sr-only">{trans("storefront::compare.compare")}</h1>
     <div x-data="Compare">
         <section class="mt-12.5 max-md:mt-8">
             <div class="container" data-compare>

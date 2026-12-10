@@ -20,6 +20,8 @@ const {
     initialPage,
     initialPerPage,
     initialViewMode,
+    initialInStock,
+    initialOnSale,
 } = FleetCart.data as unknown as ProductIndexInitialData;
 
 Alpine.data("ProductIndex", (): any =>
@@ -46,6 +48,8 @@ Alpine.data("ProductIndex", (): any =>
                 sort: initialSort,
                 perPage: initialPerPage,
                 page: initialPage,
+                inStock: initialInStock,
+                onSale: initialOnSale,
             },
 
             get emptyProducts() {
@@ -116,6 +120,14 @@ Alpine.data("ProductIndex", (): any =>
 
                 url.searchParams.set("category", category.slug);
                 window.history.replaceState({}, "", url);
+            },
+
+            /** Ours: In stock and On sale start again from the first page. */
+            toggleFlag(flag: "inStock" | "onSale") {
+                this.queryParams[flag] = !this.queryParams[flag];
+                this.currentPage = 1;
+                this.queryParams.page = 1;
+                this.fetchProducts();
             },
 
             changePage(page: number) {
