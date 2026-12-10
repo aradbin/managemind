@@ -129,3 +129,20 @@ Still open, needing the owner's decision (D1, D3, D8):
   - the icon fonts, 178 KB, `font-display: block`;
   - up to three Bangla weights, about 215 KB. On English pages they load only for the language switch's "বাংলা".
 - **TBT on home (about 300 ms):** Alpine starting every home section at once.
+
+## 8. E2E flows moved to the template's way
+
+No flow was deleted and no assertion weakened. The flows that tested a behaviour the template does differently (plan §7.3) now test the template's version:
+
+| Before (old theme) | Now (template) |
+| --- | --- |
+| Load more on listings | The template's numbered pages |
+| Quick add from a card's option picker | A card with options opens the product page; a card without adds at once |
+| Filter chips and one-tap price ranges | The filter sidebar, the price slider's fields, In stock and On sale |
+| Desktop mini-cart after adding | The side cart |
+| The slim bar pinned on scroll | The template's header, which stays on scroll |
+| Promo code in the cart | Code at checkout, in the template's coupon field |
+| Address delete with Undo | Delete with the template's confirm dialog |
+| Headings and labels of the old theme | The template's, in Bangla and English |
+
+`e2e/tests/helpers.ts` gained the template's selectors, waits for Alpine's fades before the axe check, and the JavaScript budget that follows imports (D1).

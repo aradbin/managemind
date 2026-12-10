@@ -1,6 +1,6 @@
 # Theme replacement plan: the FleetCart template replaces the `classic` theme
 
-- Status: **Step 0 (inventory) done; every question is decided (§12, D1–D13).** Nothing is built yet. The owner will add observations once it is implemented.
+- Status: **Built** on `storefront/fleetcart`. Every question is decided (§12, D1–D13). The visual check is in [theme-replacement-report.md](theme-replacement-report.md), the decision in [ADR 0036](../adr/0036-storefront-template.md). Lighthouse items open for the owner are in the report §7. The owner adds observations next.
 - Date: 2026-12-09
 - Branch: `storefront/fleetcart`. Small commits in the order of §10. No PR until the owner asks.
 - Replaces ADR 0035 (the storefront redesign) once approved; a new ADR records the switch (§11).
@@ -124,7 +124,78 @@ These all go on the "Designed by the agent" list (§3).
 
 ## 3. "Designed by the agent, not in the template"
 
-This list starts as §2.2. It grows during the build, and the owner reviews it at the end. Each item says which template components it was made from.
+This list starts as §2.2. It grew during the build, and the owner reviews it. Each item says which template components it was made from. None of them borrows anything from the old theme.
+
+### 3.1 Pages, panels and states
+
+Every row of §2.2 was built as planned, with these specifics:
+
+| Ours | Built from the template's | Where |
+| --- | --- | --- |
+| Track: find-order form, the order with our five steps, parcels, courier updates, Pay now, WhatsApp, Cancel, return request | Sign-in page's heading, fields and button; account order page's panels, badge, items table, customer panel | `templates/Track.astro`, `components/mm/OrderView.astro`, `components/mm/ReturnPanel.astro` |
+| Confirm (SMS link) and Meta checkout | Checkout layout; order complete page's heading, summary card, buttons, loading spinner | `templates/Confirm.astro`, `templates/MetaCheckout.astro` |
+| Checkout: mobile number first, email as the store asks, saved address, the Area field, the address line, the delivery zone as the only shipping method, COD / delivery charge online / online | The checkout page's form fields and its shipping and payment radio blocks; the header search's suggestion panel for the Area list | `components/checkout/*` |
+| Checkout's phone-code dialog with resend countdown | Its modal | `components/mm/OtpDialog.astro` |
+| Checkout refusals: price changed, too many orders, COD refused, holiday, no way to pay | Its alerts and `Panel` | `templates/Checkout.astro` |
+| Checkout with no cart goes to the cart before anything loads (from the cart count cookie, since the page is cached) | none: a redirect | `layouts/CheckoutLayout.astro` |
+| Order complete: what to pay and when, Pay now, Copy order number, WhatsApp | The order complete page's panels and buttons | `templates/Thanks.astro` |
+| Sign-in by a code to the email or mobile number | The login page and its auth layout | `components/mm/account/SignInPage.astro` |
+| Account: addresses with the Area field, delete with a confirm dialog (the old Undo toast is dropped), Order again on the orders table, one order with Pay, Cancel and return | Account address cards, form and delete dialog; orders table; order page | `templates/Account.astro`, `components/mm/account/`, `components/account/` |
+| Wishlist tab and the dashboard's saved-items card | The template's wishlist page and account dashboard cards | `components/mm/account/` |
+| Delivery, COD and return window box (product page, cart) | The product page's features list | `components/mm/ProductFacts.astro` |
+| Buy now, Order on WhatsApp or Messenger | Its product page buttons | `templates/Product.astro` |
+| A cart line's problem (gone, not enough stock, over the limit) under its name, page and side cart | Its small red helper text | `templates/Cart.astro`, side cart |
+| Floating WhatsApp and Messenger buttons | Its scroll-to-top button | layout |
+| Consent bar with Accept and Decline; Cookie settings link under the copyright reopens it | Its cookie bar; its footer links | layout, footer |
+| Announcement bar and holiday notice | Its top nav | layout |
+| In stock and On sale filters | Its filter sidebar's checkbox block | listing sidebar |
+| "Did you mean" on an empty search | Its empty-results block | listing |
+| Store message page (maintenance, closed, not found, busy) | Its 404 page | `layouts/StoreMessage.astro` |
+| Contact form's sent and refused states | Its contact page and toasts | `templates/Contact.astro` |
+| Language switch on phones, in the side menu's More tab | The side menu's own links (the template's switch is in the top bar, hidden on phones) | side menu |
+| TikTok, LinkedIn and Pinterest in the footer | Its share links (line-awesome brand icons) | footer |
+
+### 3.2 Small additions for accessibility and SEO
+
+Invisible or nearly so; each was found by the E2E's axe check or Lighthouse:
+- one `h1` per page: pages whose template has none (home, listings, checkout, compare) get a screen-reader-only one;
+- our icon-font icons hidden from screen readers;
+- home product tabs and the side menu tabs work from a keyboard (tab roles, arrow keys);
+- the phone search icon is a button;
+- repeated product image links in the cart, side cart, checkout summary and wishlist are out of the tab order, as the template's cards already do;
+- the price filter's fields and slider handles have names;
+- banners without a link are a block, not an empty link;
+- the Area field points at its active option only while the list is open;
+- checkout focuses the first field with an error; Escape closes panels;
+- account tables that scroll on phones are reachable by keyboard and named;
+- links inside text (returns policy, sign in, WhatsApp, call) are underlined, so colour isn't the only cue.
+
+### 3.3 Behaviour wired in
+
+- The side cart's free-delivery bar follows the pricing engine's threshold.
+- Thanks and order pages list the lines before the order's discounts, so they add up.
+- A one-item return is chosen already.
+- Counts, quantities, page numbers and discounts are drawn in the store's numerals.
+- `?variant=` picks the variant in the browser.
+
+## 3A. Departures from the template's code beyond rule 2
+
+Every change to the template's code that rule 2 doesn't cover. Each was agreed in §12 or is an invisible fix listed here for review.
+
+| Change | Why | Agreed |
+| --- | --- | --- |
+| `--color-neutral-400`, `red-500`, `red-600`, `green-500` darkened in `legacy/css/app.css` | WCAG AA contrast (axe and Lighthouse) | D7 |
+| axios replaced by the bridge's wrapper, through the build config | 22 KB per page | D2 |
+| The CSS is one linked file, not inlined | Cached across pages | D8 |
+| Speculation Rules on cacheable pages | Faster next page | D10 |
+| The first products of listings and home tabs come with the page | No request before the first products | D3 |
+| `TAB_PRODUCTS` = 14 | The template's grid is two rows of seven | data, no markup |
+| The side cart's getters read our cart's totals and problems | Our cart's shape | wiring |
+| The §3.2 accessibility fixes (roles, names, tab order, underlines, `h1`s) | axe and Lighthouse; the E2E requires zero violations | listed for review |
+| Slides and banners with no image set no `url(#)` | The browser fetched the page itself as an image | listed for review |
+| The track form is in the HTML (`x-show`, not `x-if`) | CLS 0.35 on the track page | listed for review |
+| The store message page's styles stay on that page | They leaked into every page's CSS | a fix to ours, not the template's |
+| The template's reviews, flash sale, blog, newsletter, currency switcher and notifications hidden | Not built yet or never (D4) | D4 |
 
 ## 4. Home sections
 
