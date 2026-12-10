@@ -32,6 +32,26 @@ export const SHELL_PATHS = {
   metaCheckout: 'checkout/meta',
 } as const;
 export type ShellKind = keyof typeof SHELL_PATHS;
+
+/**
+ * The account's pages (theme-replacement-plan D5): /account/<tab>, and one of
+ * the shopper's orders at /account/orders/<number>. All are the account
+ * shell; its script reads the tab from the path.
+ */
+export const ACCOUNT_TABS = ['orders', 'addresses', 'profile', 'wishlist'] as const;
+export type AccountTab = 'dashboard' | (typeof ACCOUNT_TABS)[number] | 'order';
+
+/** Which account page a path is (after the language prefix), or null. */
+export function accountTab(pathname: string): AccountTab | null {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments[0] === 'bn' || segments[0] === 'en') segments.shift();
+  if (segments[0] !== SHELL_PATHS.account) return null;
+  const tab = ACCOUNT_TABS.find((t) => t === segments[1]);
+  if (segments.length === 1) return 'dashboard';
+  if (tab && segments.length === 2) return tab;
+  if (tab === 'orders' && segments.length === 3 && segments[2]) return 'order';
+  return null;
+}
 const SHELL_BY_PATH = Object.fromEntries(
   Object.entries(SHELL_PATHS).map(([kind, path]) => [path, kind]),
 ) as Record<string, ShellKind>;
@@ -94,6 +114,11 @@ export function parseStorePath(pathname: string): ParsedPath {
   if (segments.length === 0) return { type: 'route', locale, route: { kind: 'home' } };
   if (segments.length === 1 && segments[0] === 'search') {
     return { type: 'route', locale, route: { kind: 'search' } };
+  }
+  if (segments[0] === SHELL_PATHS.account && segments.length > 1) {
+    return accountTab(pathname)
+      ? { type: 'route', locale, route: { kind: 'account' } }
+      : { type: 'not_found' };
   }
   const shell = SHELL_BY_PATH[segments.join('/')];
   if (shell) return { type: 'route', locale, route: { kind: shell } };

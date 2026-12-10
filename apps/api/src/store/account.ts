@@ -11,7 +11,9 @@ import {
   orderSettings,
   reorderToCart,
   shopperAddresses,
+  shopperOrderId,
   shopperOrders,
+  shopperOrderView,
   shopperProfile,
   signInCart,
   type TenantTx,
@@ -21,6 +23,7 @@ import {
 import { shopperSignInCodeEmail } from '@managemind/providers/email';
 import { AppError } from '@managemind/shared';
 import type { Locale } from '@managemind/shared/i18n';
+import { signOrderToken } from '@managemind/shared/orders';
 import type { Context } from 'hono';
 import { createShopperMailer, shopperEmailReady } from '../auth/email';
 import type { AppEnv } from '../env';
@@ -124,7 +127,7 @@ export async function currentShopper(
 /** Runs `fn` for the signed-in shopper, in one store transaction; 401 when signed out. */
 const asShopper = <T>(
   c: Context<AppEnv>,
-  fn: (tx: TenantTx, userId: string) => Promise<T>,
+  fn: (tx: TenantTx, userId: string, tenantId: string) => Promise<T>,
 ): Promise<T> =>
   inShopStore(c, async (tx, tenantId) => {
     const settings = await orderSettings(tx);
@@ -139,7 +142,7 @@ const asShopper = <T>(
           phoneSignIn: (await smsGatewayFor(tx, c.env)) !== null,
         },
       });
-    return fn(tx, userId);
+    return fn(tx, userId, tenantId);
   });
 
 async function bodyPhone(request: Request): Promise<string | undefined> {
@@ -230,6 +233,17 @@ export const ACCOUNT_ROUTES = {
         }),
       ),
       'Orders',
+    ),
+  }),
+  accountOrder: r({
+    method: 'get',
+    path: '/account/orders/{number}',
+    summary:
+      'One of the orders placed while signed in, by number, with the token that cancels, pays and returns (as tracking gives)',
+    request: { headers: Host, params: z.object({ number: z.coerce.number().int().positive() }) },
+    responses: json(
+      z.object({ order: z.record(z.string(), z.unknown()), token: z.string() }),
+      'The order',
     ),
   }),
   reorder: r({
@@ -387,6 +401,20 @@ export function registerAccount(app: OpenAPIHono<AppEnv>): void {
   app.openapi(R.accountOrders, (async (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store');
     return c.json(await asShopper(c, (tx, userId) => shopperOrders(tx, userId)), 200);
+  }) as never);
+  app.openapi(R.accountOrder, (async (c: Context<AppEnv>) => {
+    const number = Number(c.req.param('number'));
+    const out = await asShopper(c, async (tx, userId, tenantId) => {
+      const id = await shopperOrderId(tx, userId, number);
+      const order = id ? await shopperOrderView(tx, id) : null;
+      if (!id || !order) throw new AppError('not_found');
+      return {
+        order,
+        token: await signOrderToken('track', tenantId, id, c.var.config.AUTH_SECRET),
+      };
+    });
+    c.header('Cache-Control', 'no-store');
+    return c.json(out, 200);
   }) as never);
   app.openapi(R.reorder, (async (c: Context<AppEnv>) => {
     await limiterFor(c).check('cart:ip', shopperIp(c));

@@ -16,7 +16,7 @@ import {
   priceRanges,
   withListing,
 } from './listing';
-import { canonicalPath, parseStorePath, storePath } from './urls';
+import { accountTab, canonicalPath, parseStorePath, storePath } from './urls';
 
 const SAREE = 'লাল-শাড়ি';
 const SAREE_PATH = encodeURIComponent(SAREE);
@@ -51,6 +51,26 @@ describe('parseStorePath', () => {
     expect(storePath({ kind: 'confirm' }, 'en', 'bn')).toBe('/en/c');
     // Categories and collections are untouched by the short path.
     expect(parseStorePath('/categories/c')).toMatchObject({ route: { kind: 'category' } });
+  });
+
+  it("reads the account's pages as the account shell (theme-replacement-plan D5)", () => {
+    for (const path of [
+      '/account',
+      '/account/orders',
+      '/en/account/addresses',
+      '/account/profile',
+      '/account/wishlist',
+      '/account/orders/1002',
+    ]) {
+      expect(parseStorePath(path)).toMatchObject({ type: 'route', route: { kind: 'account' } });
+    }
+    expect(accountTab('/account')).toBe('dashboard');
+    expect(accountTab('/en/account/addresses')).toBe('addresses');
+    expect(accountTab('/account/orders/1002')).toBe('order');
+    for (const path of ['/account/x', '/account/profile/x', '/account/orders/1/2']) {
+      expect(parseStorePath(path)).toEqual({ type: 'not_found' });
+      expect(accountTab(path)).toBeNull();
+    }
   });
 
   it('reads sitemaps and robots', () => {

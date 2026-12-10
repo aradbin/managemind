@@ -269,6 +269,14 @@ describe('shopper accounts', () => {
     const orders = await (await b.call('GET', '/v1/store/account/orders')).json();
     expect(orders).toHaveLength(1);
 
+    // One order by number, with a token that cancels as tracking's does; not another shopper's.
+    const one = await b.call('GET', `/v1/store/account/orders/${orders[0].number}`);
+    expect(one.res.status).toBe(200);
+    const shown = await one.json();
+    expect(shown.order).toMatchObject({ displayNumber: orders[0].displayNumber });
+    expect(typeof shown.token).toBe('string');
+    expect((await b.call('GET', '/v1/store/account/orders/999999')).res.status).toBe(404);
+
     // Order again: the items back in the (now empty) cart; another shopper can't.
     const again = await b.call(
       'POST',
@@ -281,6 +289,9 @@ describe('shopper accounts', () => {
     await signIn(other, `other${Date.now()}@example.test`);
     expect(
       (await other.call('POST', `/v1/store/account/orders/${orders[0].id}/reorder`, {})).res.status,
+    ).toBe(404);
+    expect(
+      (await other.call('GET', `/v1/store/account/orders/${orders[0].number}`)).res.status,
     ).toBe(404);
     await b.call('DELETE', `/v1/store/cart/lines/${s.variant}`);
     const account = await (await b.call('GET', '/v1/store/account')).json();

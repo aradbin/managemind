@@ -73,6 +73,22 @@ export interface ShopperOrder {
   placedAt: string;
 }
 
+/**
+ * One of the orders placed while signed in, by its number (the account's
+ * order page, theme-replacement-plan D5); null when it isn't theirs.
+ */
+export async function shopperOrderId(
+  tx: TenantTx,
+  userId: string,
+  number: number,
+): Promise<string | null> {
+  if (!Number.isSafeInteger(number) || number < 1) return null;
+  const { rows } = await tx.db.execute<{ id: string }>(sql`
+    select o.id from store.orders o
+     where o.shopper_user_id = ${userId} and o.number = ${number} limit 1`);
+  return rows[0]?.id ?? null;
+}
+
 /** Orders placed while signed in, newest first (at most 50). */
 export async function shopperOrders(tx: TenantTx, userId: string): Promise<ShopperOrder[]> {
   const { checkout } = await orderSettings(tx);

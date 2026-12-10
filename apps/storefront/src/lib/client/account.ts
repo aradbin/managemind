@@ -5,6 +5,7 @@
 import type { Api } from './api';
 import { ShopError } from './api';
 import type { SavedAddress } from './checkout';
+import type { OrderView } from './order';
 
 export type Address = SavedAddress;
 
@@ -54,6 +55,11 @@ export function accountCalls(api: Api) {
     update: (body: { name: string; phone: string | null }) =>
       api('/account', { method: 'PATCH', body }),
     orders: () => api<AccountOrder[]>('/account/orders'),
+    /** One of the shopper's orders by number, with the token that cancels, pays and returns. */
+    order: (number: string) =>
+      api<{ order: OrderView; token: string }>(
+        `/account/orders/${encodeURIComponent(number.replace(/\D/g, ''))}`,
+      ),
     reorder: (orderId: string) =>
       api<{ cart: { itemCount: number }; added: number; skipped: number }>(
         `/account/orders/${orderId}/reorder`,
