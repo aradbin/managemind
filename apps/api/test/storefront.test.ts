@@ -153,6 +153,13 @@ describe('store pages', () => {
     expect(tabBody.items.map((i: Json) => i.id)).toContain(productId);
     expect((await get('/v1/store/tabs?source=recently_viewed', a.host)).status).toBe(422);
 
+    // Suggestions under the search field: products, and nothing for an empty query.
+    const suggest: Json = await (await get('/v1/store/suggestions?q=product', a.host)).json();
+    expect(suggest.products.map((i: Json) => i.id)).toEqual([productId]);
+    expect(suggest.remaining).toBe(0);
+    const empty: Json = await (await get('/v1/store/suggestions?q=', a.host)).json();
+    expect(empty).toEqual({ categories: [], products: [], remaining: 0 });
+
     const search = await get('/v1/store/pages/search?q=product&utm_source=x', a.host);
     expect(((await search.json()) as Json).page.listing.items.map((i: Json) => i.id)).toEqual([
       productId,

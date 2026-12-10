@@ -24,6 +24,13 @@ function ourPath(path: string) {
         if (q !== null) query.set("q", q);
         return `/search${query.size ? `?${query}` : ""}`;
     }
+    // A category's products ("/categories/x/products"); with a query, a search in that category.
+    const category = /^\/?categories\/([^/]+)\/products$/.exec(pathname);
+    if (category) {
+        const q = query.get("query");
+        if (q === null) return `/categories/${category[1]}`;
+        return `/search?${new URLSearchParams({ q, category: decodeURIComponent(category[1] ?? "") })}`;
+    }
     const mapped = { "/login": "/account", "/checkout/complete": "/orders/thanks" }[pathname];
     return mapped ? mapped + (search ? `?${search}` : "") : path;
 }

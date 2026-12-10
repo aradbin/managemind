@@ -6,9 +6,12 @@ import DropdownItem from "../dropdown/DropdownItem.astro";
 import MostSearched from "./MostSearched.astro";
 import { site } from "../../lib/data";
 import { trans, js, jsonEncode } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
 
-const searchQuery = "";
-const searchCategory = "";
+// request('query') and request('category'): the search page's own words.
+const params = pageCtx().url.searchParams;
+const searchQuery = params.get("q") ?? "";
+const searchCategory = params.get("category") ?? "";
 ---
 <div
     x-data={`HeaderSearch({

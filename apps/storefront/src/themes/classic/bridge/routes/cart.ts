@@ -1,15 +1,21 @@
 // FleetCart's cart routes (theme-replacement-plan §5), answered from our
 // /api/cart: lines are keyed by variant, and every answer is the whole cart.
+
+import type { Api } from '../../../../lib/client/api';
 import { type CartCalls, cartCalls } from '../../../../lib/client/cart';
 import type { Format } from '../../../../lib/client/format';
 import { fleetCart } from '../fleet';
 import type { Router } from '../router';
 import { reply } from '../router';
-import type { Api } from '../../../../lib/client/api';
+import { rememberCartCount } from '../session';
 
 export function cartRoutes(router: Router, api: Api, f: Format) {
   const cart: CartCalls = cartCalls(api);
-  const answer = async (call: Promise<Parameters<typeof fleetCart>[1]>) => fleetCart(f, await call);
+  const answer = async (call: Promise<Parameters<typeof fleetCart>[1]>) => {
+    const cart = await call;
+    rememberCartCount(cart.lines.length);
+    return fleetCart(f, cart);
+  };
 
   router.get('/cart/items', () => answer(cart.get()));
 
@@ -24,7 +30,10 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
   });
 
   router.put('/cart/items/:id', ({ params, data }) => {
-    const quantity = Math.max(1, Number((data as { quantity?: number } | null)?.quantity ?? 1) || 1);
+    const quantity = Math.max(
+      1,
+      Number((data as { quantity?: number } | null)?.quantity ?? 1) || 1,
+    );
     return answer(cart.setQuantity(params.id ?? '', quantity));
   });
 
@@ -34,11 +43,14 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
     const current = await cart.get();
     let last = current;
     for (const line of current.lines) last = await cart.remove(line.variantId);
+    rememberCartCount(last.lines.length);
     return fleetCart(f, last);
   });
 
   router.post('/cart/coupon', async ({ query, data }) => {
-    const code = String({ ...query, ...(data as Record<string, unknown> | null) }.coupon ?? '').trim();
+    const code = String(
+      { ...query, ...(data as Record<string, unknown> | null) }.coupon ?? '',
+    ).trim();
     return answer(cart.applyCode(code));
   });
 

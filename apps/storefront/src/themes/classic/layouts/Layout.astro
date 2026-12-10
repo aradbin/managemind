@@ -22,6 +22,7 @@ import { site } from "../lib/data";
 import { absoluteUrl, route } from "../lib/route";
 import { trans } from "../lib/trans";
 import { safeJson } from "../bridge/server/shop";
+import { memo } from "../../../lib/request-scope";
 
 interface Props {
     /** The Laravel route name of the page, for the parts of the layout that depend on it. */
@@ -46,6 +47,8 @@ const { route: routeName, description = null, langs = {}, data = {}, head, produ
 (Astro.locals as any).route = routeName;
 
 const fullTitle = head.title;
+// The language switch leads to this page in the other language (bridge/server/site.ts).
+memo("classic.languages", () => head.alternates);
 const metaDescription = head.description ?? description;
 const baseUrl = route("home");
 

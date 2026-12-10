@@ -632,6 +632,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search suggestions under the search field: matching categories and the first products (30 misses a minute per shopper) */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Categories and products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreSuggestions"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/sitemap/{part}": {
         parameters: {
             query?: never;
@@ -16618,6 +16665,16 @@ export interface components {
             items: {
                 [key: string]: unknown;
             }[];
+        };
+        StoreSuggestions: {
+            categories: {
+                [key: string]: unknown;
+            }[];
+            /** @description Product cards */
+            products: {
+                [key: string]: unknown;
+            }[];
+            remaining: number;
         };
         StoreSitemap: {
             /** @enum {string} */

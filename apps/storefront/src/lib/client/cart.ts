@@ -7,6 +7,7 @@ import { ShopError } from './api';
 import type { Format, Localized } from './format';
 
 export interface CartLine {
+  productId: string;
   variantId: string;
   title: Localized;
   slugs: Localized;

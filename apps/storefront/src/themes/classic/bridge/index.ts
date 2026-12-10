@@ -22,6 +22,7 @@ export interface ShopConfig {
   /** The language prefix for links ('' or '/en'). */
   prefix: string;
   msg: Messages;
+  shop?: { accounts?: boolean };
 }
 
 function readConfig(): ShopConfig {

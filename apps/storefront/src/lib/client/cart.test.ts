@@ -38,10 +38,12 @@ const f = createFormat({
 });
 
 const line: CartLine = {
+  productId: 'p1',
   variantId: 'v1',
   title: { en: 'Shirt', bn: 'শার্ট' },
   slugs: { en: 'shirt' },
   optionLabels: [{ en: 'Red' }, { en: 'M' }],
+  optionNames: [{ en: 'Colour' }, { en: 'Size' }],
   image: null,
   unitPrice: 50_000,
   compareAtPrice: null,

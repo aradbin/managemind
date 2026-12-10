@@ -14,6 +14,7 @@ import {
   productPage,
   resolveHost,
   searchPage,
+  searchSuggestions,
   shopFacts,
   sitemapPart,
   staticPage,
@@ -78,6 +79,14 @@ function tabSourceOf(raw: string): TabSource {
   if (type === 'category' || type === 'collection') return { type, id: id as string };
   return { type: type as 'newest' | 'best_selling' | 'on_sale' };
 }
+
+const StoreSuggestions = z
+  .object({
+    categories: z.array(z.record(z.string(), z.unknown())),
+    products: z.array(z.record(z.string(), z.unknown())).openapi({ description: 'Product cards' }),
+    remaining: z.int(),
+  })
+  .openapi('StoreSuggestions');
 
 const pageResponses = {
   200: {
@@ -167,6 +176,20 @@ export const STORE_PAGE_ROUTES = {
     },
     responses: {
       200: { content: { 'application/json': { schema: StoreTab } }, description: 'The products' },
+      304: { description: 'Not modified (If-None-Match)' },
+    },
+  }),
+  suggestions: r({
+    method: 'get',
+    path: '/v1/store/suggestions',
+    summary:
+      'Search suggestions under the search field: matching categories and the first products (30 misses a minute per shopper)',
+    request: { headers: Host, query: Listing },
+    responses: {
+      200: {
+        content: { 'application/json': { schema: StoreSuggestions } },
+        description: 'Categories and products',
+      },
       304: { description: 'Not modified (If-None-Match)' },
     },
   }),
@@ -378,6 +401,15 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
       return respond(c, { items: result?.data ?? [] }, 200, result?.tags ?? [], 'published');
     });
   }) as never);
+
+  app.openapi(R.suggestions, (async (c: Context<AppEnv>) =>
+    inHostStore(c, async (tx) => {
+      const params = searchParams(c);
+      if (params.get('q')) await limitSearch(c);
+      const lang = await storeLang(tx, localeOf(c));
+      const result = await searchSuggestions(tx, lang, params);
+      return respond(c, result.data, 200, result.tags, 'published');
+    })) as never);
 
   app.openapi(R.sitemap, (async (c: Context<AppEnv>) => {
     const part = c.req.param('part') as (typeof SITEMAP_PARTS)[number];

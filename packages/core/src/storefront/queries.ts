@@ -21,6 +21,7 @@ import {
   storeTag,
 } from '@managemind/shared/storefront/cache';
 import { type ListingQuery, parseListingQuery } from '@managemind/shared/storefront/listing';
+import { searchKey, searchKeyMatches } from '@managemind/shared/storefront/search-key';
 import type { SitemapPart } from '@managemind/shared/storefront/urls';
 import { eq, sql } from 'drizzle-orm';
 import { type ShopFacts, shopFacts, takesOnlinePayment } from '../catalog/legal';
@@ -311,6 +312,51 @@ export async function tabProducts(
   return {
     data: listing.items,
     tags: [storeTag(tx.tenantId), listsTag(tx.tenantId), ...cardTags(tx.tenantId, listing.items)],
+  };
+}
+
+export interface Suggestions {
+  /** Categories whose name matches, by spelling or by sound (searchKey). */
+  categories: StoreCategory[];
+  products: ProductCard[];
+  /** Matching products beyond those shown. */
+  remaining: number;
+}
+
+/** Products shown under the search field; the rest are behind "more results". */
+export const SUGGESTED_PRODUCTS = 5;
+
+/**
+ * Search suggestions (theme-replacement-plan D4, T1): the categories whose
+ * names match the query, and the first products the search page would
+ * list, within a category when one is chosen.
+ */
+export async function searchSuggestions(
+  tx: TenantTx,
+  lang: Lang,
+  params: URLSearchParams,
+): Promise<PageResult<Suggestions>> {
+  const query = parseListingQuery(params, 'search');
+  const tags = [storeTag(tx.tenantId), listsTag(tx.tenantId)];
+  if (!query.q) return { data: { categories: [], products: [], remaining: 0 }, tags };
+  const key = searchKey(query.q);
+  const categories = (await storeCategories(tx, lang))
+    .filter((c) => searchKeyMatches(searchKey(c.name), key))
+    .slice(0, 5);
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    { type: 'search', q: query.q },
+    { ...query, page: 1 },
+    { pageSize: SUGGESTED_PRODUCTS, facets: false },
+  );
+  return {
+    data: {
+      categories,
+      products: listing.items,
+      remaining: Math.max(0, listing.total - listing.items.length),
+    },
+    tags: [...tags, ...cardTags(tx.tenantId, listing.items)],
   };
 }
 

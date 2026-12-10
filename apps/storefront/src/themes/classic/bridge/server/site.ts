@@ -2,10 +2,11 @@
 // layout for the current request: name, logo, favicon, colour, languages,
 // the category and primary menus, and the footer (theme-replacement-plan §7).
 import type { StoreCategory } from '@managemind/core';
-import { fileFor } from '../../../../lib/page';
+import { number } from '../../../../lib/format';
 import { href } from '../../../../lib/links';
-import { memo, pageCtx } from '../../../../lib/request-scope';
 import type { PageContext } from '../../../../lib/page';
+import { fileFor } from '../../../../lib/page';
+import { memo, pageCtx } from '../../../../lib/request-scope';
 
 export interface MenuItem {
   name: string;
@@ -59,7 +60,7 @@ export interface Site {
     email: string | null;
     address: string | null;
     copyright: string;
-    payment: string | null;
+    payments: { image: string; name: string }[];
     phone: string | null;
   };
   freeShippingMinAmount: number | null;
@@ -68,12 +69,14 @@ export interface Site {
   privacyPageUrl: string | null;
   cookieBarEnabled: boolean;
   blogEnabled: boolean;
+  /** Shopper accounts are on: the account and sign-in links show. */
+  accounts: boolean;
   /** Stars and reviews: off until reviews are built (theme-replacement-plan D4). */
   reviewsEnabled: boolean;
   productPageBanner: { url: string; target: string; image: string } | null;
 }
 
-const LANGUAGE_NAMES = { bn: 'বাংলা', en: 'English' } as const;
+const LANGUAGE_NAMES = { bn: { name: 'বাংলা' }, en: { name: 'English' } } as const;
 const SOCIAL_TITLES: Record<string, string> = {
   facebook: 'Facebook',
   instagram: 'Instagram',
@@ -84,8 +87,7 @@ const SOCIAL_TITLES: Record<string, string> = {
   pinterest: 'Pinterest',
 };
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** A theme image's URL at about `width` pixels wide. */
 export function imageUrl(ctx: PageContext, mediaId: string | null | undefined, width = 1600) {
@@ -143,9 +145,21 @@ function build(ctx: PageContext): Site {
     : null;
   const banner = theme.pages.product.banner;
   const bannerImage = imageUrl(ctx, banner?.mediaId, 600);
-  const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Dhaka' }).format(
-    new Date(),
-  );
+  const year = number(
+    Number(
+      new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Dhaka' }).format(new Date()),
+    ),
+    ctx.d,
+  ).replace(/[,،]/g, '');
+  type BusinessKey = 'footer.businessName' | 'footer.tradeLicense' | 'footer.dbid' | 'footer.bin';
+  const business = (
+    [
+      ['footer.businessName', profile.businessName],
+      ['footer.tradeLicense', profile.tradeLicense],
+      ['footer.dbid', profile.dbid],
+      ['footer.bin', profile.bin],
+    ] as [BusinessKey, string | null | undefined][]
+  ).filter((e): e is [BusinessKey, string] => Boolean(e[1]));
 
   return {
     storeName: layout.store.name,
@@ -169,7 +183,15 @@ function build(ctx: PageContext): Site {
       const url = ctx.themeLink(item.link);
       const name = ctx.text(item.label);
       return url && name
-        ? [{ name, url, target: item.link.type === 'url' ? '_blank' : '_self', icon: null, sub: null }]
+        ? [
+            {
+              name,
+              url,
+              target: item.link.type === 'url' ? '_blank' : '_self',
+              icon: null,
+              sub: null,
+            },
+          ]
         : [];
     }),
     footer: {
@@ -181,16 +203,54 @@ function build(ctx: PageContext): Site {
         title: SOCIAL_TITLES[s.network] ?? s.network,
         icon: s.network,
       })),
+      // The template's two menu columns: Shop (top-level categories) and
+      // Help (tracking, the account, the store's pages, legal ones included).
       cols: [
         {
-          title: ctx.t('footer.pages'),
-          items: layout.pages.map((p) => ({ name: p.title, url: pageUrl(p.slug), target: '_self' })),
+          title: ctx.t('footer.shop'),
+          items: layout.categories
+            .filter((c) => c.parentId === null)
+            .slice(0, 8)
+            .map((c) => ({ name: c.name, url: categoryUrl(ctx, c), target: '_self' })),
+        },
+        {
+          title: ctx.t('footer.help'),
+          items: [
+            { name: ctx.t('track.title'), url: href(ctx.link, { kind: 'track' }), target: '_self' },
+            ...(layout.shop.accounts
+              ? [
+                  {
+                    name: ctx.t('nav.account'),
+                    url: href(ctx.link, { kind: 'account' }),
+                    target: '_self',
+                  },
+                ]
+              : []),
+            ...layout.pages.map((p) => ({ name: p.title, url: pageUrl(p.slug), target: '_self' })),
+          ],
         },
       ],
       email: profile.contactEmail ?? null,
       address,
-      copyright: escapeHtml(ctx.t('footer.rights', { year, store: layout.store.name })),
-      payment: null,
+      // The business details the payment gateways ask for, after the copyright.
+      copyright: [
+        escapeHtml(ctx.t('footer.rights', { year, store: layout.store.name })),
+        ...business.map(([key, value]) => `${escapeHtml(ctx.t(key))}: ${escapeHtml(value)}`),
+      ].join(' · '),
+      // The ways to pay, as the template's payment images.
+      payments: [
+        ...(layout.shop.pay.cod
+          ? [{ image: '/build/assets/payment-cod.svg', name: ctx.t('footer.cod') }]
+          : []),
+        ...(layout.shop.pay.online
+          ? [
+              { image: '/build/assets/payment-bkash.svg', name: ctx.t('footer.bkash') },
+              { image: '/build/assets/payment-nagad.svg', name: ctx.t('footer.nagad') },
+              { image: '/build/assets/payment-visa.svg', name: 'Visa' },
+              { image: '/build/assets/payment-mastercard.svg', name: 'Mastercard' },
+            ]
+          : []),
+      ],
       phone: profile.contactPhone ?? null,
     },
     freeShippingMinAmount: null,
@@ -198,8 +258,11 @@ function build(ctx: PageContext): Site {
     newsletterBgImage: null,
     privacyPageUrl: privacy ? pageUrl(privacy.slug) : null,
     // The consent banner shows only where there are tags to consent to.
-    cookieBarEnabled: Boolean(layout.storefront.tracking.metaPixelId || layout.storefront.tracking.ga4Id),
+    cookieBarEnabled: Boolean(
+      layout.storefront.tracking.metaPixelId || layout.storefront.tracking.ga4Id,
+    ),
     blogEnabled: false,
+    accounts: layout.shop.accounts,
     reviewsEnabled: false,
     productPageBanner:
       banner && bannerImage
@@ -214,3 +277,16 @@ function build(ctx: PageContext): Site {
 
 /** The current request's site data. */
 export const currentSite = (): Site => memo('classic.site', () => build(pageCtx()));
+
+/**
+ * The current page in another language (the page's hreflang alternates, as
+ * the Layout records them), else that language's home page.
+ */
+export function languageUrl(locale: string): string {
+  const ctx = pageCtx();
+  const alternates = memo<{ locale: string; url: string }[]>('classic.languages', () => []);
+  return (
+    alternates.find((a) => a.locale === locale)?.url ??
+    href({ ...ctx.link, locale: locale as typeof ctx.locale }, { kind: 'home' })
+  );
+}

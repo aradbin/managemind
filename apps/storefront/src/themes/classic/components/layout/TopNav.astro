@@ -4,6 +4,7 @@ import Icon from "../Icon.astro";
 import Dropdown from "../dropdown/Dropdown.astro";
 import DropdownItem from "../dropdown/DropdownItem.astro";
 import { site } from "../../lib/data";
+import { languageUrl } from "../../bridge/server/site";
 import { route } from "../../lib/route";
 import { trans } from "../../lib/trans";
 
@@ -51,8 +52,7 @@ const locales = Object.entries(site.locales) as [string, { name: string }][];
 
                                         if (selected !== '${locale}') {
                                             selected = '${locale}';
-                                            notify('This is a static demo: only English is available.');
-                                            $nextTick(() => selected = '${site.locale}');
+                                            window.location.href = ${JSON.stringify(languageUrl(locale))};
                                         }
                                     `}
                                 >
@@ -98,6 +98,7 @@ const locales = Object.entries(site.locales) as [string, { name: string }][];
                     </Fragment>
                 )}
 
+                {site.accounts && (
                 <li class="flex items-center ps-3">
                     {/* @auth / @else: src/mock/request.ts keeps the one for the visitor. */}
                     <a
@@ -119,6 +120,7 @@ const locales = Object.entries(site.locales) as [string, { name: string }][];
                         {trans("storefront::layouts.login_register")}
                     </a>
                 </li>
+                )}
             </ul>
         </div>
     </div>

@@ -148,8 +148,12 @@ const menus = footer.cols.filter((col) => col.items.length > 0);
         <div class="flex flex-col items-center gap-4 pt-5 pb-[calc(--spacing(20.5)+env(safe-area-inset-bottom)+var(--mobile-action-bar-height,0px))] md:flex-row md:justify-between md:gap-6 lg:pb-6">
             <div class="text-center text-sm leading-6 text-neutral-500 md:text-start [&_a]:font-medium [&_a]:text-neutral-900 [&_a:hover]:text-primary" set:html={footer.copyright} />
 
-            {footer.payment && (
-                <img class="max-h-6.5 max-w-full md:max-h-7.5" src={url(footer.payment)} alt="Accepted payment methods" loading="lazy" />
+            {footer.payments.length > 0 && (
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    {footer.payments.map((way) => (
+                        <img class="max-h-6.5 max-w-full md:max-h-7.5" src={url(way.image)} alt={way.name} title={way.name} loading="lazy" />
+                    ))}
+                </div>
             )}
         </div>
     </div>

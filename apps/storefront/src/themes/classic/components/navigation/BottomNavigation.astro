@@ -3,6 +3,7 @@
 import BottomNavItem from "./BottomNavItem.astro";
 import { route, isRoute } from "../../lib/route";
 import { trans } from "../../lib/trans";
+import { site } from "../../lib/data";
 
 const current: string = (Astro.locals as any).route ?? "";
 ---
@@ -39,11 +40,13 @@ const current: string = (Astro.locals as any).route ?? "";
             initial={0}
         />
 
-        <BottomNavItem
-            icon="user"
-            href={route("login")}
-            label={trans("storefront::layouts.account")}
-            active={isRoute(current, "login", "account.*")}
-        />
+        {site.accounts && (
+            <BottomNavItem
+                icon="user"
+                href={route("login")}
+                label={trans("storefront::layouts.account")}
+                active={isRoute(current, "login", "account.*")}
+            />
+        )}
     </ul>
 </nav>
