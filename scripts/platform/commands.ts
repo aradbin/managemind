@@ -42,7 +42,7 @@ export interface TenantSetup {
 
 /**
  * The onboarding options as one argument, so the Platform workflow keeps
- * within GitHub's input limit: `plan=starter,billing-day=5,preset=grocery,
+ * within GitHub's input limit: `plan=starter,billing-day=5,preset=general,
  * kind=client,trial-ends=2026-12-31`. Unknown keys and bad values are refused.
  */
 export function parseSetup(value: string | undefined): TenantSetup {

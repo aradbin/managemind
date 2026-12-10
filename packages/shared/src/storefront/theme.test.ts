@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast';
 import { defaultTheme, presetTheme } from './presets';
 import {
-  contrastIssues,
+  primaryContrast,
+  primaryReadable,
   THEME_PRESETS,
   type Theme,
   themeLinkTargets,
@@ -10,19 +11,18 @@ import {
   themeSchema,
 } from './theme';
 
+const id = (n: number) => `0192f0c3-1111-7222-8333-${String(n).padStart(12, '0')}`;
+
 describe('contrast', () => {
   it('matches the WCAG reference values', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
-    expect(contrastRatio('#ffffff', '#ffffff')).toBeCloseTo(1, 5);
-    // #767676 on white is the classic 4.54:1 grey.
     expect(contrastRatio('#767676', '#ffffff')).toBeCloseTo(4.54, 2);
   });
 
-  it('names the pairs below 4.5:1', () => {
-    const colors = { ...presetTheme('general').tokens.colors, primary: '#f0f0f0' };
-    const issues = contrastIssues(colors);
-    expect(issues.map((i) => i.use)).toEqual(['button labels', 'links']);
-    expect(issues[0]?.ratio).toBeLessThan(4.5);
+  it('checks white on the primary colour', () => {
+    expect(primaryContrast('#0068e1')).toBeGreaterThanOrEqual(4.5);
+    expect(primaryReadable('#0068e1')).toBe(true);
+    expect(primaryReadable('#66aaff')).toBe(false);
   });
 });
 
@@ -31,10 +31,6 @@ describe.each(THEME_PRESETS)('preset %s', (preset) => {
 
   it('parses as a theme, unchanged', () => {
     expect(themeSchema.parse(theme)).toEqual(theme);
-  });
-
-  it('passes the contrast check', () => {
-    expect(contrastIssues(theme.tokens.colors)).toEqual([]);
   });
 
   it('gives a fresh copy each time', () => {
@@ -47,131 +43,109 @@ describe.each(THEME_PRESETS)('preset %s', (preset) => {
 describe('themeSchema', () => {
   const theme = defaultTheme();
 
-  it('lowercases colours and refuses bad ones', () => {
-    const parsed = themeSchema.parse({
-      ...theme,
-      tokens: { ...theme.tokens, colors: { ...theme.tokens.colors, primary: '#1F4E8C' } },
-    });
-    expect(parsed.tokens.colors.primary).toBe('#1f4e8c');
-    const bad = {
-      ...theme,
-      tokens: { ...theme.tokens, colors: { ...theme.tokens.colors, text: 'red' } },
+  it('lowercases the colour and refuses a bad one', () => {
+    const parsed = themeSchema.parse({ ...theme, tokens: { ...theme.tokens, primary: '#0068E1' } });
+    expect(parsed.tokens.primary).toBe('#0068e1');
+    expect(
+      themeSchema.safeParse({ ...theme, tokens: { ...theme.tokens, primary: 'blue' } }).success,
+    ).toBe(false);
+  });
+
+  it('refuses version 1 and unknown sections', () => {
+    expect(themeSchema.safeParse({ ...theme, version: 1 }).success).toBe(false);
+    const hero = { type: 'hero', id: 'hero1', size: 'large', slides: [] };
+    expect(themeSchema.safeParse({ ...theme, sections: [hero] }).success).toBe(false);
+  });
+
+  it('wants as many banners as the style shows', () => {
+    const b = { mediaId: null, link: null, newTab: false };
+    const ok = {
+      type: 'banners',
+      id: 'ban1',
+      style: 'columns_2',
+      backgroundMediaId: null,
+      banners: [b, b],
     };
-    expect(themeSchema.safeParse(bad).success).toBe(false);
+    expect(themeSchema.safeParse({ ...theme, sections: [ok] }).success).toBe(true);
+    const short = { ...ok, banners: [b] };
+    expect(themeSchema.safeParse({ ...theme, sections: [short] }).success).toBe(false);
   });
 
-  it('refuses repeated section IDs, more than 12 sections and unknown keys', () => {
-    const [first] = theme.sections;
-    expect(themeSchema.safeParse({ ...theme, sections: [first, first] }).success).toBe(false);
-    const many = Array.from({ length: 13 }, (_, i) => ({ ...first, id: `sec${i}x` }));
-    expect(themeSchema.safeParse({ ...theme, sections: many }).success).toBe(false);
-    expect(themeSchema.safeParse({ ...theme, extra: 1 }).success).toBe(false);
-  });
-
-  it('takes the redesign’s optional fields and sections, and at most two hero tiles', () => {
-    const tile = { mediaId: null, heading: { en: 'New' }, text: {}, button: null };
-    const hero = {
-      type: 'hero',
-      id: 'hero9',
-      size: 'large',
-      slides: [
-        {
-          mediaId: null,
-          eyebrow: { en: 'This week' },
-          heading: {},
-          subheading: {},
-          button: null,
-          secondaryButton: null,
-        },
+  it('takes line-awesome icons only', () => {
+    const features = (icon: string) => ({
+      ...theme,
+      sections: [
+        { type: 'features', id: 'fea1', items: [{ icon, title: { en: 'A' }, subtitle: {} }] },
       ],
-      tiles: [tile, tile],
-    };
-    const extra = [
-      hero,
-      { type: 'help_strip', id: 'help1', heading: { en: 'Need help?' }, text: {} },
-      { type: 'recently_viewed', id: 'recent1', heading: { en: 'Recently viewed' } },
-    ];
-    expect(themeSchema.safeParse({ ...theme, sections: extra }).success).toBe(true);
-    const three = { ...hero, tiles: [tile, tile, tile] };
-    expect(themeSchema.safeParse({ ...theme, sections: [three] }).success).toBe(false);
+    });
+    expect(themeSchema.safeParse(features('las la-truck')).success).toBe(true);
+    expect(themeSchema.safeParse(features('<script>')).success).toBe(false);
   });
 
-  it('drops empty translations and refuses non-https links', () => {
-    const parsed = themeSchema.parse({
-      ...theme,
-      announcement: { text: { bn: '  ঈদ অফার  ', en: '' }, link: null },
-    });
-    expect(parsed.announcement?.text).toEqual({ bn: 'ঈদ অফার' });
-    const http = {
-      ...theme,
-      announcement: { text: {}, link: { type: 'url', url: 'http://x.com' } },
-    };
-    expect(themeSchema.safeParse(http).success).toBe(false);
+  it('refuses repeated section IDs and more than 16 sections', () => {
+    const s = theme.sections[1];
+    expect(themeSchema.safeParse({ ...theme, sections: [s, s] }).success).toBe(false);
+    const many = Array.from({ length: 17 }, (_, i) => ({ ...s, id: `sec${i}x` }));
+    expect(themeSchema.safeParse({ ...theme, sections: many }).success).toBe(false);
   });
 });
 
-describe('theme references', () => {
-  const ids = {
-    logo: '01900000-0000-7000-8000-000000000001',
-    slide: '01900000-0000-7000-8000-000000000002',
-    category: '01900000-0000-7000-8000-000000000003',
-    page: '01900000-0000-7000-8000-000000000004',
-    collection: '01900000-0000-7000-8000-000000000005',
-    tile: '01900000-0000-7000-8000-000000000006',
-    product: '01900000-0000-7000-8000-000000000007',
-    deals: '01900000-0000-7000-8000-000000000008',
-  };
+describe('what a theme refers to', () => {
   const theme: Theme = {
     ...defaultTheme(),
-    tokens: { ...defaultTheme().tokens, logoMediaId: ids.logo },
-    announcement: { text: { en: 'Sale' }, link: { type: 'page', id: ids.page } },
+    tokens: { ...defaultTheme().tokens, logoMediaId: id(1) },
+    menus: {
+      categories: [{ id: id(20), icon: 'las la-tv', panelMediaId: id(2) }],
+      primary: [{ label: { en: 'Sale' }, link: { type: 'collection', id: id(21) } }],
+    },
     sections: [
       {
-        type: 'hero',
-        id: 'hero1',
-        size: 'large',
+        type: 'slider',
+        id: 'sli1',
         slides: [
           {
-            mediaId: ids.slide,
-            heading: {},
-            subheading: {},
-            button: { label: { en: 'Shop' }, link: { type: 'category', id: ids.category } },
-            secondaryButton: {
-              label: { en: 'Deals' },
-              link: { type: 'collection', id: ids.deals },
-            },
+            mediaId: id(3),
+            caption1: {},
+            caption2: {},
+            link: { type: 'product', id: id(22) },
+            direction: 'left',
           },
         ],
-        tiles: [
-          {
-            mediaId: ids.tile,
-            heading: { en: 'New in' },
-            text: {},
-            button: { label: { en: 'Shop' }, link: { type: 'product', id: ids.product } },
-          },
-        ],
+        banners: [{ mediaId: id(4), link: { type: 'page', id: id(23) }, newTab: false }],
+        speed: 1000,
+        autoplay: true,
+        autoplaySpeed: 5000,
+        dots: true,
+        arrows: true,
+      },
+      {
+        type: 'featured_categories',
+        id: 'fca1',
+        title: {},
+        subtitle: {},
+        categories: [{ id: id(24), mediaId: id(5) }],
       },
       {
         type: 'product_grid',
-        id: 'grid1',
-        heading: {},
-        collectionId: ids.collection,
-        limit: 8,
-        layout: 'grid',
+        id: 'gri1',
+        tabs: [
+          { title: {}, source: { type: 'category', id: id(25) } },
+          { title: {}, source: { type: 'collection', id: id(26) } },
+          { title: {}, source: { type: 'newest' } },
+        ],
       },
     ],
   };
 
-  it('lists the media a theme uses', () => {
-    expect(themeMediaIds(theme).sort()).toEqual([ids.logo, ids.slide, ids.tile].sort());
+  it('lists its images once each', () => {
+    expect(themeMediaIds(theme).sort()).toEqual([id(1), id(2), id(3), id(4), id(5)].sort());
   });
 
-  it('lists the records a theme links to', () => {
-    expect(themeLinkTargets(theme)).toEqual({
-      category: [ids.category],
-      collection: [ids.deals, ids.collection],
-      product: [ids.product],
-      page: [ids.page],
-    });
+  it('lists the records it links to', () => {
+    const t = themeLinkTargets(theme);
+    expect(t.category.sort()).toEqual([id(20), id(24), id(25)].sort());
+    expect(t.collection.sort()).toEqual([id(21), id(26)].sort());
+    expect(t.product).toEqual([id(22)]);
+    expect(t.page).toEqual([id(23)]);
   });
 });

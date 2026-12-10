@@ -6177,35 +6177,19 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {number} */
-                        version: 1;
+                        version: 2;
                         /** @enum {string} */
                         name: "classic";
                         /** @enum {string} */
-                        preset: "fashion" | "grocery" | "general";
+                        preset: "general";
                         tokens: {
-                            colors: {
-                                primary: string;
-                                onPrimary: string;
-                                background: string;
-                                surface: string;
-                                text: string;
-                                accent: string;
-                                sale: string;
-                            };
+                            primary: string;
                             /** @enum {string} */
-                            font: "system" | "hind-siliguri";
-                            /** @enum {string} */
-                            radius: "none" | "small" | "large";
+                            font: "poppins" | "system";
                             /** Format: uuid */
                             logoMediaId: string | null;
                             /** Format: uuid */
                             faviconMediaId: string | null;
-                            card: {
-                                /** @enum {string} */
-                                imageRatio: "1:1" | "3:4";
-                                showCompareAt: boolean;
-                                showBrand: boolean;
-                            };
                         };
                         announcement: {
                             text: {
@@ -6243,198 +6227,15 @@ export interface paths {
                                 url: string;
                             } | null;
                         } | null;
-                        sections: ({
-                            /** @enum {string} */
-                            type: "hero";
-                            id: string;
-                            /** @enum {string} */
-                            size: "large" | "compact";
-                            slides: {
+                        menus: {
+                            categories: {
                                 /** Format: uuid */
-                                mediaId: string | null;
-                                eyebrow?: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                heading: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                subheading: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                button: {
-                                    label: {
-                                        bn?: string;
-                                        en?: string;
-                                    };
-                                    link: {
-                                        /** @enum {string} */
-                                        type: "category";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "collection";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "product";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "page";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "search";
-                                        q: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "url";
-                                        /** Format: uri */
-                                        url: string;
-                                    };
-                                } | null;
-                                secondaryButton?: {
-                                    label: {
-                                        bn?: string;
-                                        en?: string;
-                                    };
-                                    link: {
-                                        /** @enum {string} */
-                                        type: "category";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "collection";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "product";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "page";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "search";
-                                        q: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "url";
-                                        /** Format: uri */
-                                        url: string;
-                                    };
-                                } | null;
-                            }[];
-                            tiles?: {
+                                id: string;
+                                icon: string | null;
                                 /** Format: uuid */
-                                mediaId: string | null;
-                                heading: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                text: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                button: {
-                                    label: {
-                                        bn?: string;
-                                        en?: string;
-                                    };
-                                    link: {
-                                        /** @enum {string} */
-                                        type: "category";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "collection";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "product";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "page";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "search";
-                                        q: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "url";
-                                        /** Format: uri */
-                                        url: string;
-                                    };
-                                } | null;
+                                panelMediaId: string | null;
                             }[];
-                        } | {
-                            /** @enum {string} */
-                            type: "category_grid";
-                            id: string;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            categoryIds: string[];
-                        } | {
-                            /** @enum {string} */
-                            type: "collection_carousel";
-                            id: string;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            collectionIds: string[];
-                        } | {
-                            /** @enum {string} */
-                            type: "product_grid";
-                            id: string;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            subheading?: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            /** Format: uuid */
-                            collectionId: string | null;
-                            limit: number;
-                            /** @enum {string} */
-                            layout: "grid" | "carousel";
-                        } | {
-                            /** @enum {string} */
-                            type: "image_with_text";
-                            id: string;
-                            /** Format: uuid */
-                            mediaId: string | null;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            text: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            button: {
+                            primary: {
                                 label: {
                                     bn?: string;
                                     en?: string;
@@ -6469,63 +6270,302 @@ export interface paths {
                                     /** Format: uri */
                                     url: string;
                                 };
-                            } | null;
-                            /** @enum {string} */
-                            imagePosition: "start" | "end";
-                        } | {
-                            /** @enum {string} */
-                            type: "rich_text";
-                            id: string;
-                            heading: {
+                            }[];
+                        };
+                        footer: {
+                            tagline: {
                                 bn?: string;
                                 en?: string;
                             };
-                            body: {
-                                bn?: components["schemas"]["RichTextDoc"];
-                                en?: components["schemas"]["RichTextDoc"];
-                            };
+                            social: {
+                                /** @enum {string} */
+                                network: "facebook" | "instagram" | "youtube" | "tiktok" | "twitter" | "linkedin" | "pinterest";
+                                /** Format: uri */
+                                url: string;
+                            }[];
+                        };
+                        sections: ({
+                            /** @enum {string} */
+                            type: "slider";
+                            id: string;
+                            slides: {
+                                /** Format: uuid */
+                                mediaId: string | null;
+                                caption1: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                caption2: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                link: {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "product";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "page";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "search";
+                                    q: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "url";
+                                    /** Format: uri */
+                                    url: string;
+                                } | null;
+                                /** @enum {string} */
+                                direction: "left" | "right";
+                            }[];
+                            banners: {
+                                /** Format: uuid */
+                                mediaId: string | null;
+                                link: {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "product";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "page";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "search";
+                                    q: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "url";
+                                    /** Format: uri */
+                                    url: string;
+                                } | null;
+                                newTab: boolean;
+                            }[];
+                            speed: number;
+                            autoplay: boolean;
+                            autoplaySpeed: number;
+                            dots: boolean;
+                            arrows: boolean;
                         } | {
                             /** @enum {string} */
-                            type: "trust_badges";
+                            type: "features";
                             id: string;
                             items: {
-                                /** @enum {string} */
-                                icon: "cod" | "delivery" | "returns" | "secure" | "support";
+                                icon: string;
                                 title: {
                                     bn?: string;
                                     en?: string;
                                 };
-                                text: {
+                                subtitle: {
                                     bn?: string;
                                     en?: string;
                                 };
                             }[];
                         } | {
                             /** @enum {string} */
-                            type: "help_strip";
+                            type: "featured_categories";
                             id: string;
-                            heading: {
+                            title: {
                                 bn?: string;
                                 en?: string;
                             };
-                            text: {
+                            subtitle: {
                                 bn?: string;
                                 en?: string;
                             };
+                            categories: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                mediaId: string | null;
+                            }[];
                         } | {
                             /** @enum {string} */
-                            type: "recently_viewed";
+                            type: "banners";
                             id: string;
-                            heading: {
+                            /** @enum {string} */
+                            style: "full_width_3" | "columns_2" | "columns_3" | "columns_1";
+                            /** Format: uuid */
+                            backgroundMediaId: string | null;
+                            banners: {
+                                /** Format: uuid */
+                                mediaId: string | null;
+                                link: {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "product";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "page";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "search";
+                                    q: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "url";
+                                    /** Format: uri */
+                                    url: string;
+                                } | null;
+                                newTab: boolean;
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "product_tabs";
+                            id: string;
+                            /** @enum {string} */
+                            style: "above" | "right";
+                            title: {
                                 bn?: string;
                                 en?: string;
                             };
+                            tabs: {
+                                title: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                source: {
+                                    /** @enum {string} */
+                                    type: "newest";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "best_selling";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "on_sale";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "recently_viewed";
+                                };
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "product_grid";
+                            id: string;
+                            tabs: {
+                                title: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                source: {
+                                    /** @enum {string} */
+                                    type: "newest";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "best_selling";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "on_sale";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "recently_viewed";
+                                };
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "top_brands";
+                            id: string;
+                            brandIds: string[];
                         })[];
                         pages: {
                             product: {
                                 showRelated: boolean;
                                 /** @enum {string} */
                                 specifications: "table" | "list";
+                                banner: {
+                                    /** Format: uuid */
+                                    mediaId: string | null;
+                                    link: {
+                                        /** @enum {string} */
+                                        type: "category";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "collection";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "product";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "page";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "search";
+                                        q: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "url";
+                                        /** Format: uri */
+                                        url: string;
+                                    } | null;
+                                    newTab: boolean;
+                                } | null;
                             };
                         };
                     };
@@ -6565,7 +6605,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    name: "fashion" | "grocery" | "general";
+                    name: "general";
                 };
                 cookie?: never;
             };
@@ -14666,7 +14706,7 @@ export interface paths {
                         /** @enum {string} */
                         kind?: "client" | "demo" | "test";
                         /** @enum {string} */
-                        preset?: "fashion" | "grocery" | "general";
+                        preset?: "general";
                         subscription?: {
                             /** Format: uuid */
                             planId: string;
@@ -18401,35 +18441,19 @@ export interface components {
         };
         Theme: {
             /** @enum {number} */
-            version: 1;
+            version: 2;
             /** @enum {string} */
             name: "classic";
             /** @enum {string} */
-            preset: "fashion" | "grocery" | "general";
+            preset: "general";
             tokens: {
-                colors: {
-                    primary: string;
-                    onPrimary: string;
-                    background: string;
-                    surface: string;
-                    text: string;
-                    accent: string;
-                    sale: string;
-                };
+                primary: string;
                 /** @enum {string} */
-                font: "system" | "hind-siliguri";
-                /** @enum {string} */
-                radius: "none" | "small" | "large";
+                font: "poppins" | "system";
                 /** Format: uuid */
                 logoMediaId: string | null;
                 /** Format: uuid */
                 faviconMediaId: string | null;
-                card: {
-                    /** @enum {string} */
-                    imageRatio: "1:1" | "3:4";
-                    showCompareAt: boolean;
-                    showBrand: boolean;
-                };
             };
             announcement: {
                 text: {
@@ -18467,198 +18491,15 @@ export interface components {
                     url: string;
                 } | null;
             } | null;
-            sections: ({
-                /** @enum {string} */
-                type: "hero";
-                id: string;
-                /** @enum {string} */
-                size: "large" | "compact";
-                slides: {
+            menus: {
+                categories: {
                     /** Format: uuid */
-                    mediaId: string | null;
-                    eyebrow?: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    heading: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    subheading: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    button: {
-                        label: {
-                            bn?: string;
-                            en?: string;
-                        };
-                        link: {
-                            /** @enum {string} */
-                            type: "category";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "collection";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "product";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "page";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "search";
-                            q: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "url";
-                            /** Format: uri */
-                            url: string;
-                        };
-                    } | null;
-                    secondaryButton?: {
-                        label: {
-                            bn?: string;
-                            en?: string;
-                        };
-                        link: {
-                            /** @enum {string} */
-                            type: "category";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "collection";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "product";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "page";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "search";
-                            q: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "url";
-                            /** Format: uri */
-                            url: string;
-                        };
-                    } | null;
-                }[];
-                tiles?: {
+                    id: string;
+                    icon: string | null;
                     /** Format: uuid */
-                    mediaId: string | null;
-                    heading: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    text: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    button: {
-                        label: {
-                            bn?: string;
-                            en?: string;
-                        };
-                        link: {
-                            /** @enum {string} */
-                            type: "category";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "collection";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "product";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "page";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "search";
-                            q: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "url";
-                            /** Format: uri */
-                            url: string;
-                        };
-                    } | null;
+                    panelMediaId: string | null;
                 }[];
-            } | {
-                /** @enum {string} */
-                type: "category_grid";
-                id: string;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                categoryIds: string[];
-            } | {
-                /** @enum {string} */
-                type: "collection_carousel";
-                id: string;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                collectionIds: string[];
-            } | {
-                /** @enum {string} */
-                type: "product_grid";
-                id: string;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                subheading?: {
-                    bn?: string;
-                    en?: string;
-                };
-                /** Format: uuid */
-                collectionId: string | null;
-                limit: number;
-                /** @enum {string} */
-                layout: "grid" | "carousel";
-            } | {
-                /** @enum {string} */
-                type: "image_with_text";
-                id: string;
-                /** Format: uuid */
-                mediaId: string | null;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                text: {
-                    bn?: string;
-                    en?: string;
-                };
-                button: {
+                primary: {
                     label: {
                         bn?: string;
                         en?: string;
@@ -18693,63 +18534,302 @@ export interface components {
                         /** Format: uri */
                         url: string;
                     };
-                } | null;
-                /** @enum {string} */
-                imagePosition: "start" | "end";
-            } | {
-                /** @enum {string} */
-                type: "rich_text";
-                id: string;
-                heading: {
+                }[];
+            };
+            footer: {
+                tagline: {
                     bn?: string;
                     en?: string;
                 };
-                body: {
-                    bn?: components["schemas"]["RichTextDoc"];
-                    en?: components["schemas"]["RichTextDoc"];
-                };
+                social: {
+                    /** @enum {string} */
+                    network: "facebook" | "instagram" | "youtube" | "tiktok" | "twitter" | "linkedin" | "pinterest";
+                    /** Format: uri */
+                    url: string;
+                }[];
+            };
+            sections: ({
+                /** @enum {string} */
+                type: "slider";
+                id: string;
+                slides: {
+                    /** Format: uuid */
+                    mediaId: string | null;
+                    caption1: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    caption2: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    link: {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "product";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "page";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "search";
+                        q: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "url";
+                        /** Format: uri */
+                        url: string;
+                    } | null;
+                    /** @enum {string} */
+                    direction: "left" | "right";
+                }[];
+                banners: {
+                    /** Format: uuid */
+                    mediaId: string | null;
+                    link: {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "product";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "page";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "search";
+                        q: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "url";
+                        /** Format: uri */
+                        url: string;
+                    } | null;
+                    newTab: boolean;
+                }[];
+                speed: number;
+                autoplay: boolean;
+                autoplaySpeed: number;
+                dots: boolean;
+                arrows: boolean;
             } | {
                 /** @enum {string} */
-                type: "trust_badges";
+                type: "features";
                 id: string;
                 items: {
-                    /** @enum {string} */
-                    icon: "cod" | "delivery" | "returns" | "secure" | "support";
+                    icon: string;
                     title: {
                         bn?: string;
                         en?: string;
                     };
-                    text: {
+                    subtitle: {
                         bn?: string;
                         en?: string;
                     };
                 }[];
             } | {
                 /** @enum {string} */
-                type: "help_strip";
+                type: "featured_categories";
                 id: string;
-                heading: {
+                title: {
                     bn?: string;
                     en?: string;
                 };
-                text: {
+                subtitle: {
                     bn?: string;
                     en?: string;
                 };
+                categories: {
+                    /** Format: uuid */
+                    id: string;
+                    /** Format: uuid */
+                    mediaId: string | null;
+                }[];
             } | {
                 /** @enum {string} */
-                type: "recently_viewed";
+                type: "banners";
                 id: string;
-                heading: {
+                /** @enum {string} */
+                style: "full_width_3" | "columns_2" | "columns_3" | "columns_1";
+                /** Format: uuid */
+                backgroundMediaId: string | null;
+                banners: {
+                    /** Format: uuid */
+                    mediaId: string | null;
+                    link: {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "product";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "page";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "search";
+                        q: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "url";
+                        /** Format: uri */
+                        url: string;
+                    } | null;
+                    newTab: boolean;
+                }[];
+            } | {
+                /** @enum {string} */
+                type: "product_tabs";
+                id: string;
+                /** @enum {string} */
+                style: "above" | "right";
+                title: {
                     bn?: string;
                     en?: string;
                 };
+                tabs: {
+                    title: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    source: {
+                        /** @enum {string} */
+                        type: "newest";
+                    } | {
+                        /** @enum {string} */
+                        type: "best_selling";
+                    } | {
+                        /** @enum {string} */
+                        type: "on_sale";
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "recently_viewed";
+                    };
+                }[];
+            } | {
+                /** @enum {string} */
+                type: "product_grid";
+                id: string;
+                tabs: {
+                    title: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    source: {
+                        /** @enum {string} */
+                        type: "newest";
+                    } | {
+                        /** @enum {string} */
+                        type: "best_selling";
+                    } | {
+                        /** @enum {string} */
+                        type: "on_sale";
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "recently_viewed";
+                    };
+                }[];
+            } | {
+                /** @enum {string} */
+                type: "top_brands";
+                id: string;
+                brandIds: string[];
             })[];
             pages: {
                 product: {
                     showRelated: boolean;
                     /** @enum {string} */
                     specifications: "table" | "list";
+                    banner: {
+                        /** Format: uuid */
+                        mediaId: string | null;
+                        link: {
+                            /** @enum {string} */
+                            type: "category";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "collection";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "product";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "page";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "search";
+                            q: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "url";
+                            /** Format: uri */
+                            url: string;
+                        } | null;
+                        newTab: boolean;
+                    } | null;
                 };
             };
         };

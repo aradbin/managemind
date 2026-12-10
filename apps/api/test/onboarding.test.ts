@@ -69,7 +69,7 @@ describe('onboarding through the platform screen', () => {
       name: 'Tea & Co',
       defaultLocale: 'en',
       owner: { email: `${slug}@example.test`, name: 'Owner' },
-      preset: 'grocery',
+      preset: 'general',
       subscription: { planId: plan.id, billingDay: 12, trialEndsOn: '2026-12-31' },
     });
     expect(res.status).toBe(201);

@@ -19,6 +19,7 @@ import {
   pageCreate,
   pagePatch,
   signPreviewToken,
+  THEME_PRESETS,
   themeSchema,
 } from '@managemind/shared/storefront';
 import type { Context } from 'hono';
@@ -92,7 +93,7 @@ export const STOREFRONT_ROUTES = {
     method: 'post',
     path: '/theme/presets/{name}',
     summary: 'Replace the draft with a preset, keeping the logo and favicon (settings.write)',
-    request: { params: z.object({ name: z.enum(['fashion', 'grocery', 'general']) }) },
+    request: { params: z.object({ name: z.enum(THEME_PRESETS) }) },
     responses: json(ThemeState, 'The new draft'),
   }),
   publishTheme: r({

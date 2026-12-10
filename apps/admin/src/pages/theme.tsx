@@ -1,18 +1,16 @@
-// Online store > Theme (phase-3-plan §3.4, §7): presets, colours with the
-// contrast check, font, corners, logo, cards, the announcement bar, the
-// homepage's sections and product page settings, with the live preview
+// Online store > Theme (phase-3-plan §3.4, §7; theme-replacement-plan D6, D7):
+// the preset, the primary colour with its contrast check, the font, logo and
+// favicon, the announcement bar, menus, footer, the homepage's sections and
+// product page settings, with the live preview
 // beside the editor (a "Preview" tab on phones). The draft saves itself a
 // moment after each change; "Publish" shows it to shoppers.
 import {
-  COLOR_KEYS,
-  type ColorKey,
-  contrastIssues,
+  FONT_STACKS,
   FONTS,
-  IMAGE_RATIOS,
   MAX_SECTIONS,
   presetTheme,
-  RADII,
-  RADIUS_CSS,
+  primaryContrast,
+  primaryReadable,
   SECTION_TYPES,
   THEME_PRESETS,
   type Theme,
@@ -43,13 +41,13 @@ import { PhoneRecordHeader } from '../components/record-header';
 import { ImagePicker } from '../components/theme/image-picker';
 import { LinkPicker } from '../components/theme/link-picker';
 import { LocalizedField } from '../components/theme/localized-field';
+import { MenusFields, SocialFields } from '../components/theme/menus-editor';
 import { newSection, SectionEditor } from '../components/theme/section-editor';
 import { useToast } from '../components/toast';
 import { Button } from '../components/ui/button';
 import { RadioCard } from '../components/ui/choice';
 import { Input } from '../components/ui/input';
 import { Menu, menuContent, menuItem } from '../components/ui/menu';
-import { chipClass } from '../components/ui/segmented';
 import { SwitchRow } from '../components/ui/switch';
 import { useLocale } from '../i18n';
 import '../i18n/online-store';
@@ -64,21 +62,9 @@ const SAVE_DELAY_MS = 1200;
 
 /** The CSS variables the storefront takes from the tokens (its Layout.astro). */
 function cssVars(theme: Theme): Record<string, string> {
-  const c = theme.tokens.colors;
-  const system =
-    "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali', 'Noto Sans', sans-serif";
   return {
-    '--c-primary': c.primary,
-    '--c-on-primary': c.onPrimary,
-    '--c-background': c.background,
-    '--c-surface': c.surface,
-    '--c-text': c.text,
-    '--c-accent': c.accent,
-    '--c-sale': c.sale,
-    '--radius': RADIUS_CSS[theme.tokens.radius][0],
-    '--radius-lg': RADIUS_CSS[theme.tokens.radius][1],
-    '--font': theme.tokens.font === 'hind-siliguri' ? `'Hind Siliguri', ${system}` : system,
-    '--card-ratio': theme.tokens.card.imageRatio === '3:4' ? '3 / 4' : '1 / 1',
+    '--theme-primary': theme.tokens.primary,
+    '--base-font-family': FONT_STACKS[theme.tokens.font],
   };
 }
 
@@ -129,7 +115,7 @@ function Editor({
   const frame = useRef<HTMLIFrameElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reloadAfterSave = useRef(false);
-  const issues = contrastIssues(draft.tokens.colors);
+  const readable = primaryReadable(draft.tokens.primary);
 
   const preview = useQuery({
     queryKey: ['theme-preview-token'],
@@ -186,8 +172,8 @@ function Editor({
     if (kind === 'tokens') pushTokens(next);
     else reloadAfterSave.current = true;
     clearTimeout(timer.current);
-    // A draft below WCAG AA isn't saved; the messages say which colours to change.
-    if (contrastIssues(next.tokens.colors).length) return;
+    // A draft below WCAG AA isn't saved; the message says to pick a darker colour.
+    if (!primaryReadable(next.tokens.primary)) return;
     timer.current = setTimeout(() => save.mutate(next), SAVE_DELAY_MS);
   }
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -266,29 +252,22 @@ function Editor({
         <>
           <p className="text-[13px] text-muted-foreground">{t('theme.presetsHint')}</p>
           <div className="grid grid-cols-3 gap-2">
-            {THEME_PRESETS.map((p) => {
-              const colors = presetTheme(p).tokens.colors;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => setPreset(p)}
-                  className={cn(modeClass, 'flex-col items-start gap-2')}
-                >
-                  <span aria-hidden className="flex gap-1">
-                    {(['primary', 'surface', 'accent'] as const).map((c) => (
-                      <span
-                        key={c}
-                        className="size-3.5 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/.1)]"
-                        style={{ background: colors[c] }}
-                      />
-                    ))}
-                  </span>
-                  {t(`theme.preset.${p}`)}
-                </button>
-              );
-            })}
+            {THEME_PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                disabled={disabled}
+                onClick={() => setPreset(p)}
+                className={cn(modeClass, 'flex-col items-start gap-2')}
+              >
+                <span
+                  aria-hidden
+                  className="size-3.5 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/.1)]"
+                  style={{ background: presetTheme(p).tokens.primary }}
+                />
+                {t(`theme.preset.${p}`)}
+              </button>
+            ))}
           </div>
         </>,
       )}
@@ -296,65 +275,44 @@ function Editor({
         'colors',
         t('theme.colors'),
         <>
-          {COLOR_KEYS.map((key) => (
-            <ColorInput
-              key={key}
-              label={t(`theme.color.${key}`)}
-              value={tokens.colors[key]}
-              invalid={issues.some((i) => i.fg === key || i.bg === key)}
-              disabled={disabled}
-              onChange={(value) =>
-                setTokens({
-                  colors: { ...tokens.colors, [key]: value } as Record<ColorKey, string>,
-                })
-              }
-            />
-          ))}
-          {issues.map((issue) => (
+          <ColorInput
+            label={t('theme.color.primary')}
+            value={tokens.primary}
+            invalid={!readable}
+            disabled={disabled}
+            onChange={(primary) => setTokens({ primary })}
+          />
+          <p className="text-[13px] text-muted-foreground">{t('theme.colorsHint')}</p>
+          {!readable && (
             <div
-              key={`${issue.fg}-${issue.bg}`}
               role="alert"
               className="flex items-start gap-2.5 rounded-[10px] border border-[color-mix(in_oklch,var(--tone-warn)_35%,transparent)] bg-[color-mix(in_oklch,var(--tone-warn)_7%,transparent)] px-3.5 py-3 text-[13px]"
             >
               <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-[var(--tone-warn)]" />
-              <p>
-                {t('theme.contrast', {
-                  use: t(`theme.contrastUse.${issue.use}` as 'theme.contrastUse.links'),
-                  ratio: issue.ratio.toFixed(1),
-                })}
-              </p>
+              <p>{t('theme.contrast', { ratio: primaryContrast(tokens.primary).toFixed(1) })}</p>
             </div>
-          ))}
+          )}
         </>,
       )}
       {acc(
         'type',
-        t('theme.fontAndCorners'),
-        <>
-          <div role="radiogroup" aria-labelledby="theme-font" className="flex flex-col">
-            <p id="theme-font" className={fieldLabel}>
-              {t('theme.font')}
-            </p>
-            <div className="flex flex-col gap-1.5">
-              {FONTS.map((f) => (
-                <RadioCard
-                  key={f}
-                  name="theme-font"
-                  checked={tokens.font === f}
-                  onChange={() => !disabled && setTokens({ font: f })}
-                  label={t(`theme.font.${f}`)}
-                />
-              ))}
-            </div>
+        t('theme.font'),
+        <div role="radiogroup" aria-labelledby="theme-font" className="flex flex-col">
+          <p id="theme-font" className={fieldLabel}>
+            {t('theme.font')}
+          </p>
+          <div className="flex flex-col gap-1.5">
+            {FONTS.map((f) => (
+              <RadioCard
+                key={f}
+                name="theme-font"
+                checked={tokens.font === f}
+                onChange={() => !disabled && setTokens({ font: f })}
+                label={t(`theme.font.${f}`)}
+              />
+            ))}
           </div>
-          <Chips
-            label={t('theme.radius')}
-            value={tokens.radius}
-            disabled={disabled}
-            options={RADII.map((r) => ({ value: r, label: t(`theme.radius.${r}`) }))}
-            onChange={(radius) => setTokens({ radius })}
-          />
-        </>,
+        </div>,
       )}
       {acc(
         'logo',
@@ -525,31 +483,33 @@ function Editor({
         </>,
       )}
       {acc(
-        'cards',
-        t('theme.cards'),
+        'menus',
+        t('theme.menus'),
+        <MenusFields
+          menus={draft.menus}
+          defaultLang={defaultLang}
+          disabled={disabled}
+          onChange={(menus) => change({ ...draft, menus })}
+        />,
+      )}
+      {acc(
+        'footer',
+        t('theme.footer'),
         <>
-          <Chips
-            label={t('theme.card.ratio')}
-            value={tokens.card.imageRatio}
+          <LocalizedField
+            label="theme.footerTagline"
+            stacked
+            multiline
+            defaultLang={defaultLang}
+            maxLength={200}
             disabled={disabled}
-            options={IMAGE_RATIOS.map((r) => ({ value: r, label: t(`theme.card.ratio.${r}`) }))}
-            onChange={(imageRatio) => setTokens({ card: { ...tokens.card, imageRatio } })}
+            value={draft.footer.tagline}
+            onChange={(tagline) => change({ ...draft, footer: { ...draft.footer, tagline } })}
           />
-          <SwitchRow
-            label={t('theme.card.showCompareAt')}
-            checked={tokens.card.showCompareAt}
+          <SocialFields
+            social={draft.footer.social}
             disabled={disabled}
-            onCheckedChange={(showCompareAt) =>
-              setTokens({ card: { ...tokens.card, showCompareAt } }, 'content')
-            }
-          />
-          <SwitchRow
-            label={t('theme.card.showBrand')}
-            checked={tokens.card.showBrand}
-            disabled={disabled}
-            onCheckedChange={(showBrand) =>
-              setTokens({ card: { ...tokens.card, showBrand } }, 'content')
-            }
+            onChange={(social) => change({ ...draft, footer: { ...draft.footer, social } })}
           />
         </>,
       )}
@@ -587,6 +547,60 @@ function Editor({
               ))}
             </div>
           </div>
+          <SwitchRow
+            label={t('theme.productBanner')}
+            hint={t('theme.productBannerHint')}
+            checked={draft.pages.product.banner !== null}
+            disabled={disabled}
+            onCheckedChange={(on) =>
+              change({
+                ...draft,
+                pages: {
+                  product: {
+                    ...draft.pages.product,
+                    banner: on ? { mediaId: null, link: null, newTab: false } : null,
+                  },
+                },
+              })
+            }
+          />
+          {draft.pages.product.banner && (
+            <>
+              <ImagePicker
+                label={t('section.image')}
+                mediaId={draft.pages.product.banner.mediaId}
+                disabled={disabled}
+                onChange={(mediaId) =>
+                  draft.pages.product.banner &&
+                  change({
+                    ...draft,
+                    pages: {
+                      product: {
+                        ...draft.pages.product,
+                        banner: { ...draft.pages.product.banner, mediaId },
+                      },
+                    },
+                  })
+                }
+              />
+              <LinkPicker
+                value={draft.pages.product.banner.link}
+                disabled={disabled}
+                onChange={(link) =>
+                  draft.pages.product.banner &&
+                  change({
+                    ...draft,
+                    pages: {
+                      product: {
+                        ...draft.pages.product,
+                        banner: { ...draft.pages.product.banner, link },
+                      },
+                    },
+                  })
+                }
+              />
+            </>
+          )}
         </>,
       )}
     </>
@@ -625,7 +639,7 @@ function Editor({
         {canEdit && (
           <Button
             className="mr-1 h-8"
-            disabled={!unpublished || issues.length > 0 || publish.isPending}
+            disabled={!unpublished || !readable || publish.isPending}
             onClick={() => setPublishing(true)}
           >
             {t('theme.publish')}
@@ -686,7 +700,7 @@ function Editor({
         {canEdit && (
           <Button
             className="max-md:hidden"
-            disabled={!unpublished || issues.length > 0 || publish.isPending}
+            disabled={!unpublished || !readable || publish.isPending}
             onClick={() => setPublishing(true)}
           >
             {t('theme.publish')}
@@ -769,7 +783,16 @@ function Editor({
   );
 }
 
-type Panel = 'preset' | 'colors' | 'type' | 'logo' | 'ann' | 'sections' | 'cards' | 'product';
+type Panel =
+  | 'preset'
+  | 'colors'
+  | 'type'
+  | 'logo'
+  | 'ann'
+  | 'menus'
+  | 'footer'
+  | 'sections'
+  | 'product';
 
 /** A .mm-mode choice: a bordered box, as the presets draw it. */
 const modeClass =
@@ -808,46 +831,6 @@ function Accordion({
         </div>
       )}
     </section>
-  );
-}
-
-function Chips<V extends string>({
-  label,
-  value,
-  options,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  value: V;
-  options: { value: V; label: string }[];
-  onChange: (value: V) => void;
-  disabled: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col">
-      <span id={id} className={fieldLabel}>
-        {label}
-      </span>
-      <fieldset
-        aria-labelledby={id}
-        disabled={disabled}
-        className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
-      >
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={o.value === value}
-            onClick={() => onChange(o.value)}
-            className={chipClass}
-          >
-            {o.label}
-          </button>
-        ))}
-      </fieldset>
-    </div>
   );
 }
 

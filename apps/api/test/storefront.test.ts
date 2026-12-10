@@ -140,7 +140,7 @@ describe('store pages', () => {
   it('serves the homepage, listings, search and static pages', async () => {
     const home: Json = await (await get('/v1/store/pages/home?locale=en', a.host)).json();
     expect(home.layout.locale).toBe('en');
-    expect(Object.values(home.page.productGrids).flat()).toContainEqual(
+    expect(Object.values(home.page.tabs).flat()).toContainEqual(
       expect.objectContaining({ id: productId }),
     );
 
@@ -226,18 +226,18 @@ describe('admin theme and pages', () => {
     const theme: Json = await (await user.get('/api/admin/theme')).json();
     expect(theme.published).toBeNull();
     const pale = structuredClone(theme.draft);
-    pale.tokens.colors.text = '#eeeeee';
+    pale.tokens.primary = '#99ccff';
     const refused = await user.call('PUT', '/api/admin/theme/draft', pale);
     expect(refused.status).toBe(422);
     expect(((await refused.json()) as Json).errors[0]).toMatchObject({
-      path: 'tokens.colors.text',
+      path: 'tokens.primary',
       code: 'contrast',
     });
 
-    const preset: Json = await (await user.post('/api/admin/theme/presets/fashion')).json();
-    expect(preset.draft.preset).toBe('fashion');
+    const preset: Json = await (await user.post('/api/admin/theme/presets/general')).json();
+    expect(preset.draft.preset).toBe('general');
     const published: Json = await (await user.post('/api/admin/theme/publish')).json();
-    expect(published.published.preset).toBe('fashion');
+    expect(published.published.preset).toBe('general');
 
     const token: Json = await (await user.post('/api/admin/theme/preview-token')).json();
     expect(token.url).toMatch(

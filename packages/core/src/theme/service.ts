@@ -1,16 +1,17 @@
 // The store's theme (phase-3-plan §3.4, §6.2): a draft the editor saves, the
 // presets that replace it, and publishing, which copies the draft to the
 // live theme and purges the store's pages. Both live in the store's settings
-// JSON. Saving refuses colour pairs below WCAG AA and images from another
+// JSON. Saving refuses a primary colour below WCAG AA and images from another
 // store, and keeps store.theme_media in step so the image cleanup never
 // deletes an image a theme shows.
 import { schema } from '@managemind/db';
 import { AppError } from '@managemind/shared';
 import { tenantSettings } from '@managemind/shared/settings';
 import {
-  contrastIssues,
   defaultTheme,
   presetTheme,
+  primaryContrast,
+  primaryReadable,
   THEME_PRESETS,
   type Theme,
   type ThemePreset,
@@ -69,15 +70,18 @@ export function themeOf(
   return which === 'draft' ? s.draft : (s.published ?? defaultTheme());
 }
 
+/** White on the primary colour (buttons) and the primary colour on white (links) reach 4.5:1. */
 function checkContrast(theme: Theme): void {
-  const issues = contrastIssues(theme.tokens.colors);
-  if (!issues.length) return;
+  const { primary } = theme.tokens;
+  if (primaryReadable(primary)) return;
   throw new AppError('validation_failed', {
-    fields: issues.map((i) => ({
-      path: `tokens.colors.${i.fg === 'white' ? i.bg : i.fg}`,
-      code: 'contrast',
-      message: `${i.use}: contrast ${i.ratio}:1, needs at least 4.5:1`,
-    })),
+    fields: [
+      {
+        path: 'tokens.primary',
+        code: 'contrast',
+        message: `buttons and links: contrast ${primaryContrast(primary)}:1, needs at least 4.5:1`,
+      },
+    ],
   });
 }
 
