@@ -212,7 +212,13 @@ export function homeView(ctx: PageContext, home: HomeData): HomeView {
       case 'top_brands': {
         const brands = (home.brands?.[s.id] ?? []).flatMap((b) =>
           b.logo
-            ? [{ url: href(ctx.link, { kind: 'brand', slug: b.slug }), name: b.name, logo: fileFor(b.logo, 320) }]
+            ? [
+                {
+                  url: href(ctx.link, { kind: 'brand', slug: b.slug }),
+                  name: b.name,
+                  logo: fileFor(b.logo, 320),
+                },
+              ]
             : [],
         );
         if (brands.length) sections.push({ type: 'top_brands', id: s.id, brands });
