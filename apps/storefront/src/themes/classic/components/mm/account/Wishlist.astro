@@ -18,7 +18,7 @@ import { trans } from "../../../lib/trans";
             </template>
 
             <template x-if="!wishlistIsEmpty">
-                <Table class="[&_td]:py-2! [&>tr:first-of-type>td]:pt-4! [&>tr:last-of-type>td]:pb-4!">
+                <Table label={trans("storefront::account.pages.my_wishlist")} class="[&_td]:py-2! [&>tr:first-of-type>td]:pt-4! [&>tr:last-of-type>td]:pb-4!">
                     <Fragment slot="head">
                         <th>{trans("storefront::account.product")}</th>
                         <th>{trans("storefront::account.wishlist.price")}</th>

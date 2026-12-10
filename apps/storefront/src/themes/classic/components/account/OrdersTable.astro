@@ -13,7 +13,7 @@ const { t } = pageCtx();
 /** The Alpine expression of the rows. */
 const { list = "orders.data" } = Astro.props as { list?: string };
 ---
-<Table class="[&_td]:min-w-30 [&_td:first-child]:font-medium [&_td:nth-child(2)]:min-w-35">
+<Table label={trans("storefront::account.pages.my_orders")} class="[&_td]:min-w-30 [&_td:first-child]:font-medium [&_td:nth-child(2)]:min-w-35">
     <Fragment slot="head">
         <th>{trans("storefront::account.orders.order_id")}</th>
         <th>{trans("storefront::account.date")}</th>
