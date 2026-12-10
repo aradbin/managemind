@@ -1,0 +1,18 @@
+{
+    "out_of_stock": "স্টকে নেই",
+    "new": "নতুন",
+    "review": "রিভিউ",
+    "reviews": "রিভিউ",
+    "add_to_cart": "কার্টে যোগ করুন",
+    "view_options": "অপশন দেখুন",
+    "compare": "তুলনা",
+    "wishlist": "উইশলিস্ট",
+    "available": "বাকি:",
+    "sold": "বিক্রি:",
+    "ends_in": "শেষ হবে",
+    "only_left": "আর মাত্র :countটি",
+    "days": "দিন",
+    "hours": "ঘণ্টা",
+    "minutes": "মিনিট",
+    "seconds": "সেকেন্ড"
+}

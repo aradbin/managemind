@@ -1,0 +1,6 @@
+{
+    "only_supports_bdt": "শুধু টাকায় পেমেন্ট করা যায়",
+    "currency_not_supported": "এই মুদ্রায় পেমেন্ট করা যায় না",
+    "payment_gateway_error": "পেমেন্ট গেটওয়েতে সমস্যা!",
+    "payment_cancelled": "পেমেন্ট বাতিল হয়েছে!"
+}

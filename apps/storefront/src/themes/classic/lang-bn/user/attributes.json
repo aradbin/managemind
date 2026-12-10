@@ -1,0 +1,18 @@
+{
+    "auth": {
+        "remember_me": "আমাকে মনে রাখুন"
+    },
+    "users": {
+        "first_name": "নামের প্রথম অংশ",
+        "last_name": "নামের শেষ অংশ",
+        "email": "ইমেইল",
+        "phone": "ফোন",
+        "password": "পাসওয়ার্ড",
+        "password_confirmation": "পাসওয়ার্ড আবার লিখুন",
+        "new_password": "নতুন পাসওয়ার্ড",
+        "confirm_new_password": "নতুন পাসওয়ার্ড আবার লিখুন"
+    },
+    "roles": {
+        "name": "নাম"
+    }
+}

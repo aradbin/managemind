@@ -20,6 +20,7 @@
       "!apps/storefront/src/themes/classic/legacy-core",
       "!apps/storefront/src/themes/classic/lib",
       "!apps/storefront/src/themes/classic/lang",
+      "!apps/storefront/src/themes/classic/lang-bn",
       "!apps/storefront/src/themes/classic/public",
       "!apps/storefront/public/build"
     ]
