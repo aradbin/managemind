@@ -1,9 +1,0 @@
----
-// <x-storefront::sidebar-title>
-import { cx } from "../lib/cx";
-
-const { title = null, titleClass = "pb-3.5", class: className, ...attributes } = Astro.props;
----
-<div class={cx("flex justify-between border-b border-neutral-200", className)} {...attributes}>
-    <h3 class={cx("relative text-lg leading-6 font-medium text-neutral-900 after:absolute after:inset-s-0 after:-bottom-px after:w-12.5 after:border-b-2 after:border-primary after:content-['']", titleClass)}>{title}</h3>
-</div>

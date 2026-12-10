@@ -1,8 +1,0 @@
----
-// BlogPostController::index (?query= and ?page= are read by src/mock/blog.ts).
-import PostsIndex from "../../../components/blog/PostsIndex.astro";
-import { posts } from "../../../lib/blog";
-import { route } from "../../../lib/route";
-import { trans } from "../../../lib/trans";
----
-<PostsIndex route="blog.posts.index" path={route("blog.posts.index")} indexTitle={trans("storefront::blog.blog")} posts={posts} searchable />

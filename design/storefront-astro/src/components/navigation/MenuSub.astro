@@ -1,8 +1,0 @@
----
-// The @if ($menu->isFluid()) fluid @else dropdown @endif switch shared by both menus.
-import MenuFluid from "./MenuFluid.astro";
-import MenuDropdown from "./MenuDropdown.astro";
-
-const { menu, type } = Astro.props;
----
-{menu.sub?.type === "fluid" ? <MenuFluid menu={menu} type={type} /> : <MenuDropdown subMenus={menu.sub?.items ?? []} type={type} />}

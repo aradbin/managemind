@@ -9,7 +9,7 @@
 
 | Input | Value | Note |
 | --- | --- | --- |
-| `TEMPLATE_PATH` | `design/storefront-astro/` | Kept untouched as the reference until the visual check is done |
+| `TEMPLATE_PATH` | `design/storefront-astro/` | Kept untouched as the reference until the visual check was done, then removed (D12); it stays in git history, last at commit `da43b2e` |
 | `THEME_NAME` | `classic` | Stored themes' `name` needs no change |
 | `PRESET_NAME` | `general` | The only preset. `fashion` and `grocery` go |
 | `EXISTING_STORES` | `reset` | There are no production stores. The only store is the seeded demo store (`demo`, preset `general`), which gets the new preset. So no compatibility work is needed for saved themes, and the schema changes shape freely (D6) |
