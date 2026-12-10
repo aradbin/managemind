@@ -5,6 +5,7 @@ import ProductRating from "./ProductRating.astro";
 import { trans } from "../../lib/trans";
 
 const { data = "product" } = Astro.props;
+import { site } from "../../lib/data";
 ---
 <div x-data={`ProductCard(${data})`} class="group/card relative flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white p-2 transition-[border-color,box-shadow] duration-200 hover:border-neutral-300 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.18)] max-lg:hover:border-neutral-200 max-lg:hover:shadow-none max-[450px]:p-1.5">
     <div class="relative overflow-hidden rounded-xl bg-neutral-50">
@@ -47,6 +48,7 @@ const { data = "product" } = Astro.props;
 
         <div class="absolute inset-e-2 top-2 z-10 flex flex-col gap-1.5 max-lg:hidden">
             <button
+                hidden={!site.accounts || undefined}
                 type="button"
                 class="flex size-8 translate-x-2 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-700 opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all duration-200 group-hover/card:translate-x-0 group-hover/card:opacity-100 hover:bg-primary hover:text-white rtl:-translate-x-2"
                 :class="inWishlist && 'translate-x-0! text-primary! opacity-100! hover:text-white! [&_svg]:animate-bounce-in'"

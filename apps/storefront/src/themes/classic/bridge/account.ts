@@ -20,6 +20,9 @@ import { api, config, format } from './index';
 import { orderShown } from './order-view';
 import { rememberSignIn, signedIn } from './session';
 import { track } from './track';
+// The template's own wishlist page and the dashboard's wishlist panel.
+import '../legacy/js/pages/account/wishlist/main';
+import '../legacy/js/pages/account/dashboard/main';
 
 declare const Alpine: {
   data: (name: string, make: (...args: never[]) => unknown) => void;
@@ -134,7 +137,7 @@ function fieldErrors() {
   };
 }
 
-type Tab = 'dashboard' | 'orders' | 'order' | 'addresses' | 'profile';
+type Tab = 'dashboard' | 'orders' | 'order' | 'addresses' | 'profile' | 'wishlist';
 
 const accountPage = (tab: Tab) => {
   let index: ReturnType<typeof geoIndex> | null = null;
@@ -198,7 +201,8 @@ const accountPage = (tab: Tab) => {
       return Array.from(this.profile?.name || this.who)[0] ?? '';
     },
     get welcome() {
-      return t('account.welcome', { name: this.profile?.name.split(' ')[0] || '' }).trim();
+      const name = this.profile?.name.trim().split(' ')[0];
+      return name ? t('account.welcome', { name }) : t('account.welcomeBack');
     },
     get who() {
       return this.profile ? who(this.profile) : '';

@@ -141,6 +141,7 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
             </button>
 
             <button
+                hidden={!site.accounts || undefined}
                 type="button"
                 class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-neutral-200 text-neutral-700 transition-colors duration-150 hover:border-primary hover:text-primary"
                 :class="inWishlist && 'border-primary! text-primary! [&_svg]:animate-bounce-in'"

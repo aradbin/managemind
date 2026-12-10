@@ -65,6 +65,13 @@ export function accountCalls(api: Api) {
         `/account/orders/${orderId}/reorder`,
         { method: 'POST', body: {} },
       ),
+    wishlist: () => api<{ ids: string[] }>('/account/wishlist'),
+    wishlistProducts: (page: number) =>
+      api<{ items: unknown[]; total: number; page: number; pageCount: number }>(
+        `/account/wishlist/products?page=${page}`,
+      ),
+    save: (productId: string) => api(`/account/wishlist/${productId}`, { method: 'PUT', body: {} }),
+    unsave: (productId: string) => api(`/account/wishlist/${productId}`, { method: 'DELETE' }),
     addAddress: (body: AddressInput) => api<Address>('/account/addresses', { body }),
     updateAddress: (id: string, body: AddressInput) =>
       api<Address>(`/account/addresses/${id}`, { method: 'PATCH', body }),

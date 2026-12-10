@@ -12,6 +12,7 @@ import { phoneNumber } from '@managemind/shared/settings';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { parseInput } from '../catalog/common';
+import { type Lang, productCards } from '../catalog/published';
 import { orderSettings } from '../pricing/quote';
 import type { TenantTx } from '../tenant';
 import { type CustomerAddress, MAX_ADDRESSES } from './service';
@@ -240,4 +241,59 @@ export async function saveCheckoutDetails(
     phone: details.phone,
     ...details.address,
   });
+}
+
+// ---- Wishlist (theme-replacement-plan D4, T2) ----------------------------------------
+
+/** At most this many saved products per shopper. */
+export const MAX_WISHLIST = 200;
+/** Wishlist cards per page, as the template's account page asks. */
+export const WISHLIST_PAGE = 10;
+
+const w = schema.shopperWishlist;
+
+/** The saved products' IDs, newest first (the header's count and the cards' hearts). */
+export async function wishlistIds(tx: TenantTx, userId: string): Promise<string[]> {
+  const rows = await tx.db
+    .select({ id: w.productId })
+    .from(w)
+    .where(eq(w.userId, userId))
+    .orderBy(desc(w.createdAt));
+  return rows.map((r) => r.id);
+}
+
+/** Saves a product; saving it again changes nothing. Only active products. */
+export async function addToWishlist(tx: TenantTx, userId: string, productId: string) {
+  const id = z.uuid().safeParse(productId);
+  if (!id.success) throw new AppError('not_found');
+  const [product] = await tx.db
+    .select({ id: schema.products.id })
+    .from(schema.products)
+    .where(and(eq(schema.products.id, id.data), eq(schema.products.status, 'active')));
+  if (!product) throw new AppError('not_found');
+  const [{ n } = { n: 0 }] = await tx.db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(w)
+    .where(eq(w.userId, userId));
+  if (n >= MAX_WISHLIST) throw new AppError('limit_exceeded');
+  await tx.db.insert(w).values({ userId, productId: product.id }).onConflictDoNothing();
+}
+
+export async function removeFromWishlist(tx: TenantTx, userId: string, productId: string) {
+  const id = z.uuid().safeParse(productId);
+  if (!id.success) return;
+  await tx.db.delete(w).where(and(eq(w.userId, userId), eq(w.productId, id.data)));
+}
+
+/** One page of the saved products as cards, newest first; products no longer sold are left out. */
+export async function wishlistPage(tx: TenantTx, lang: Lang, userId: string, page: number) {
+  const ids = await wishlistIds(tx, userId);
+  const cards = await productCards(tx, lang, ids);
+  const at = Math.max(1, Math.floor(page) || 1);
+  return {
+    items: cards.slice((at - 1) * WISHLIST_PAGE, at * WISHLIST_PAGE),
+    total: cards.length,
+    page: at,
+    pageCount: Math.max(1, Math.ceil(cards.length / WISHLIST_PAGE)),
+  };
 }

@@ -55,13 +55,15 @@ const logo = site.logo ? url(site.logo) : null;
                         fallback={0}
                     />
 
-                    <HeaderIcon
-                        icon="heart"
-                        href={route("account.wishlist.index")}
-                        label={trans("storefront::product_card.wishlist")}
-                        count="$store.wishlist.count"
-                        fallback={0}
-                    />
+                    {site.accounts && (
+                        <HeaderIcon
+                            icon="heart"
+                            href={route("account.wishlist.index")}
+                            label={trans("storefront::product_card.wishlist")}
+                            count="$store.wishlist.count"
+                            fallback={0}
+                        />
+                    )}
 
                     {!isRoute(currentRoute, "home", "account.*") && <NotificationBell />}
 

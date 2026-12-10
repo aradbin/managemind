@@ -30,6 +30,7 @@ const { route: routeName, head, keys = [], data, breadcrumb = [{ label: trans("s
 const items = [
     { route: "account.dashboard.index", icon: "gauge", label: "dashboard" },
     { route: "account.orders.index", icon: "shopping-cart", label: "my_orders" },
+    { route: "account.wishlist.index", icon: "heart", label: "my_wishlist", count: "$store.wishlist.count" },
     { route: "account.addresses.index", icon: "book-user", label: "my_addresses" },
     { route: "account.profile.edit", icon: "circle-user", label: "my_profile" },
 ] as { route: string; icon: string; label: string; count?: string; hideZero?: boolean; alwaysVisible?: boolean }[];

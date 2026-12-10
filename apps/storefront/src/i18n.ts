@@ -518,6 +518,7 @@ export const en = {
   'account.cancel': 'Cancel',
   'account.items': { one: '{count} item', other: '{count} items' },
   'account.welcome': 'Welcome back, {name}',
+  'account.welcomeBack': 'Welcome back',
   'account.inProgress': '{count} in progress',
   'account.codeLabel': 'The 6-digit code',
   'account.guestOrders':
@@ -1030,6 +1031,7 @@ export const bn: Record<StoreMessageKey, Message> = {
   'account.cancel': 'বাতিল',
   'account.items': { one: '{count}টি পণ্য', other: '{count}টি পণ্য' },
   'account.welcome': 'আবার স্বাগতম, {name}',
+  'account.welcomeBack': 'আবার স্বাগতম',
   'account.inProgress': '{count}টি চলছে',
   'account.codeLabel': '৬ অঙ্কের কোড',
   'account.guestOrders': 'সাইন ইন না করে দেওয়া অর্ডার এখানে নেই: অর্ডার নম্বর দিয়ে সেগুলো ট্র্যাক করুন।',

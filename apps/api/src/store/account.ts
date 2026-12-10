@@ -6,9 +6,11 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   addShopperAddress,
+  addToWishlist,
   deleteShopperAddress,
   type OrderSettings,
   orderSettings,
+  removeFromWishlist,
   reorderToCart,
   shopperAddresses,
   shopperOrderId,
@@ -16,9 +18,12 @@ import {
   shopperOrderView,
   shopperProfile,
   signInCart,
+  storeLang,
   type TenantTx,
   updateShopperAddress,
   updateShopperProfile,
+  wishlistIds,
+  wishlistPage,
 } from '@managemind/core';
 import { shopperSignInCodeEmail } from '@managemind/providers/email';
 import { AppError } from '@managemind/shared';
@@ -261,6 +266,48 @@ export const ACCOUNT_ROUTES = {
       'The cart',
     ),
   }),
+  wishlist: r({
+    method: 'get',
+    path: '/account/wishlist',
+    summary: 'The IDs of the products the shopper saved, newest first',
+    request: { headers: Host },
+    responses: json(z.object({ ids: z.array(z.uuid()) }), 'The saved products’ IDs'),
+  }),
+  wishlistProducts: r({
+    method: 'get',
+    path: '/account/wishlist/products',
+    summary: 'One page of the saved products as cards (products no longer sold are left out)',
+    request: {
+      headers: Host,
+      query: z.object({
+        page: z.coerce.number().int().positive().max(1000).optional(),
+        locale: z.enum(['bn', 'en']).optional(),
+      }),
+    },
+    responses: json(
+      z.object({
+        items: z.array(z.record(z.string(), z.unknown())).openapi({ description: 'Product cards' }),
+        total: z.number().int(),
+        page: z.number().int(),
+        pageCount: z.number().int(),
+      }),
+      'The saved products',
+    ),
+  }),
+  saveToWishlist: r({
+    method: 'put',
+    path: '/account/wishlist/{productId}',
+    summary: 'Save a product to the wishlist (again: no change)',
+    request: { headers: Host, params: z.object({ productId: z.uuid() }) },
+    responses: { 204: { description: 'Saved' } },
+  }),
+  removeFromWishlist: r({
+    method: 'delete',
+    path: '/account/wishlist/{productId}',
+    summary: 'Take a product off the wishlist',
+    request: { headers: Host, params: z.object({ productId: z.uuid() }) },
+    responses: { 204: { description: 'Removed' } },
+  }),
   addAddress: r({
     method: 'post',
     path: '/account/addresses',
@@ -433,6 +480,36 @@ export function registerAccount(app: OpenAPIHono<AppEnv>): void {
   app.openapi(R.addAddress, (async (c: Context<AppEnv>) => {
     const input = await c.req.json();
     return c.json(await asShopper(c, (tx, userId) => addShopperAddress(tx, userId, input)), 201);
+  }) as never);
+  app.openapi(R.wishlist, (async (c: Context<AppEnv>) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ ids: await asShopper(c, (tx, userId) => wishlistIds(tx, userId)) }, 200);
+  }) as never);
+  app.openapi(R.wishlistProducts, (async (c: Context<AppEnv>) => {
+    c.header('Cache-Control', 'no-store');
+    const page = Number(c.req.query('page') ?? 1);
+    const locale = c.req.query('locale');
+    return c.json(
+      await asShopper(c, async (tx, userId) =>
+        wishlistPage(
+          tx,
+          await storeLang(tx, locale === 'bn' || locale === 'en' ? locale : null),
+          userId,
+          page,
+        ),
+      ),
+      200,
+    );
+  }) as never);
+  app.openapi(R.saveToWishlist, (async (c: Context<AppEnv>) => {
+    const id = c.req.param('productId') ?? '';
+    await asShopper(c, (tx, userId) => addToWishlist(tx, userId, id));
+    return c.body(null, 204);
+  }) as never);
+  app.openapi(R.removeFromWishlist, (async (c: Context<AppEnv>) => {
+    const id = c.req.param('productId') ?? '';
+    await asShopper(c, (tx, userId) => removeFromWishlist(tx, userId, id));
+    return c.body(null, 204);
   }) as never);
   app.openapi(R.updateAddress, (async (c: Context<AppEnv>) => {
     const input = await c.req.json();

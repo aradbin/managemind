@@ -64,6 +64,7 @@ const keys: StoreMessageKey[] = [
     "checkout.areaPick",
     "account.items",
     "account.welcome",
+    "account.welcomeBack",
     "account.inProgress",
     "account.reordered",
     "account.reorderSkipped",
@@ -146,6 +147,6 @@ const breadcrumb = tab === "dashboard"
 ---
 {tab === "sign-in" && <SignInPage head={head} keys={signInKeys} trackHref={href(ctx.link, { kind: "track" })} />}
 {tab === "order" && <OrderPage head={head} keys={[...keys, ...orderKeys]} number={number} breadcrumb={breadcrumb} />}
-{(tab === "dashboard" || tab === "orders" || tab === "addresses" || tab === "profile") && (
+{(tab === "dashboard" || tab === "orders" || tab === "addresses" || tab === "profile" || tab === "wishlist") && (
     <TabsPage tab={tab} route={routes[tab]} title={title} head={head} keys={keys} breadcrumb={breadcrumb} />
 )}

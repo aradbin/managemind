@@ -3,6 +3,7 @@
 import Icon from "../Icon.astro";
 import ProductRating from "../product/ProductRating.astro";
 import { trans } from "../../lib/trans";
+import { site } from "../../lib/data";
 ---
 <div class="grid grid-cols-1 gap-3 2xl:grid-cols-2">
     <template x-for="product in products.data" :key="uid()">
@@ -92,6 +93,7 @@ import { trans } from "../../lib/trans";
                     </template>
 
                     <button
+                        hidden={!site.accounts || undefined}
                         type="button"
                         class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors duration-150 hover:border-primary hover:bg-primary hover:text-white max-sm:size-9"
                         :class="inWishlist && 'border-primary/30! text-primary! hover:text-white! [&_svg]:animate-bounce-in'"
