@@ -7,9 +7,14 @@
 // stable URLs, an ETag (If-None-Match answers 304) and max-age=60.
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import {
+  brandPage,
+  brandsPage,
+  categoriesPage,
   categoryPage,
   collectionPage,
+  compareProducts,
   homePage,
+  MAX_COMPARE,
   type PageResult,
   productPage,
   resolveHost,
@@ -164,6 +169,34 @@ export const STORE_PAGE_ROUTES = {
     request: { headers: Host, query: Listing },
     responses: pageResponses,
   }),
+  categories: r({
+    method: 'get',
+    path: '/v1/store/pages/categories',
+    summary: 'Every category, with a picture per top-level category',
+    request: { headers: Host, query: LocaleQuery },
+    responses: pageResponses,
+  }),
+  brands: r({
+    method: 'get',
+    path: '/v1/store/pages/brands',
+    summary: 'Every brand with products, with its logo',
+    request: { headers: Host, query: LocaleQuery },
+    responses: pageResponses,
+  }),
+  brand: r({
+    method: 'get',
+    path: '/v1/store/pages/brands/{slug}',
+    summary: 'A brand with a page of products and facets, or a redirect for an old slug',
+    request: { headers: Host, params: Slug, query: Listing },
+    responses: pageResponses,
+  }),
+  contact: r({
+    method: 'get',
+    path: '/v1/store/pages/contact',
+    summary: 'The layout, for the contact page (its details are in the layout)',
+    request: { headers: Host, query: LocaleQuery },
+    responses: pageResponses,
+  }),
   page: r({
     method: 'get',
     path: '/v1/store/pages/pages/{slug}',
@@ -196,7 +229,7 @@ export const STORE_PAGE_ROUTES = {
       'A category, collection or search listing without the layout, for filters, sorts and pages changed in the browser',
     request: {
       headers: Host,
-      params: z.object({ kind: z.enum(['category', 'collection', 'search']) }),
+      params: z.object({ kind: z.enum(['category', 'collection', 'brand', 'search']) }),
       query: Listing.extend({ slug: z.string().min(1).max(400).optional() }),
     },
     responses: {
@@ -205,7 +238,30 @@ export const STORE_PAGE_ROUTES = {
         description: 'The listing',
       },
       304: { description: 'Not modified (If-None-Match)' },
-      404: { description: 'No such category or collection' },
+      404: { description: 'No such category, collection or brand' },
+    },
+  }),
+  compare: r({
+    method: 'get',
+    path: '/v1/store/compare',
+    summary: 'The products a shopper compares (kept in their browser): cards and specifications',
+    request: {
+      headers: Host,
+      query: LocaleQuery.extend({
+        ids: z
+          .string()
+          .max(4 * 37)
+          .openapi({
+            example: '0199d000-0000-7000-8000-000000000001,0199d000-0000-7000-8000-000000000002',
+          }),
+      }),
+    },
+    responses: {
+      200: {
+        content: { 'application/json': { schema: z.object({ items: z.array(z.unknown()) }) } },
+        description: 'The products that are still for sale, in the order asked',
+      },
+      304: { description: 'Not modified (If-None-Match)' },
     },
   }),
   suggestions: r({
@@ -362,6 +418,17 @@ async function render(
     case 'page':
       result = await staticPage(tx, lang, route.slug, c.var.config.PLATFORM_NAME);
       break;
+    case 'brand':
+      result = await brandPage(tx, lang, route.slug, parseListingQuery(params, 'brand'));
+      break;
+    case 'brands':
+      result = await brandsPage(tx, lang);
+      break;
+    case 'categories':
+      result = await categoriesPage(tx, lang);
+      break;
+    case 'contact':
+      break;
   }
   const tags = [...layout.tags, ...(result?.tags ?? [])];
   if (!result)
@@ -386,6 +453,7 @@ async function render(
   return respond(c, { layout: layout.data, page: null, redirect: null }, 404, tags, which);
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const searchParams = (c: Context<AppEnv>) => new URL(c.req.url).searchParams;
 const localeOf = (c: Context<AppEnv>): Locale | null => {
   const l = c.req.query('locale');
@@ -421,6 +489,13 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
     R.page,
     page((c) => ({ kind: 'page', slug: slugOf(c.req.param('slug') ?? '') })) as never,
   );
+  app.openapi(R.categories, page(() => ({ kind: 'categories' })) as never);
+  app.openapi(R.brands, page(() => ({ kind: 'brands' })) as never);
+  app.openapi(
+    R.brand,
+    page((c) => ({ kind: 'brand', slug: slugOf(c.req.param('slug') ?? '') })) as never,
+  );
+  app.openapi(R.contact, page(() => ({ kind: 'contact' })) as never);
 
   app.openapi(R.tab, (async (c: Context<AppEnv>) => {
     const source = tabSourceOf(c.req.query('source') ?? '');
@@ -433,7 +508,7 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
 
   app.openapi(R.listing, (async (c: Context<AppEnv>) =>
     inHostStore(c, async (tx) => {
-      const kind = c.req.param('kind') as 'category' | 'collection' | 'search';
+      const kind = c.req.param('kind') as 'category' | 'collection' | 'brand' | 'search';
       const params = searchParams(c);
       const lang = await storeLang(tx, localeOf(c));
       const slug = slugOf(params.get('slug') ?? '');
@@ -444,15 +519,29 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
         const { listing } = result.data;
         return respond(c, { listing, query }, 200, result.tags, 'published');
       }
+      const query = parseListingQuery(params, kind);
       const result =
         kind === 'category'
-          ? await categoryPage(tx, lang, slug, parseListingQuery(params, 'category'))
-          : await collectionPage(tx, lang, slug, parseListingQuery(params, 'collection'));
+          ? await categoryPage(tx, lang, slug, query)
+          : kind === 'brand'
+            ? await brandPage(tx, lang, slug, query)
+            : await collectionPage(tx, lang, slug, query);
       const data = result.data;
       if (!data || !('found' in data)) throw new AppError('not_found');
-      const { listing, query } = data.found;
-      return respond(c, { listing, query }, 200, result.tags, 'published');
+      return respond(c, { listing: data.found.listing, query }, 200, result.tags, 'published');
     })) as never);
+
+  app.openapi(R.compare, (async (c: Context<AppEnv>) => {
+    const ids = (c.req.query('ids') ?? '')
+      .split(',')
+      .filter((id) => UUID.test(id))
+      .slice(0, MAX_COMPARE);
+    return inHostStore(c, async (tx) => {
+      const lang = await storeLang(tx, localeOf(c));
+      const result = await compareProducts(tx, lang, ids);
+      return respond(c, { items: result.data }, 200, result.tags, 'published');
+    });
+  }) as never);
 
   app.openapi(R.suggestions, (async (c: Context<AppEnv>) =>
     inHostStore(c, async (tx) => {

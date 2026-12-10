@@ -257,13 +257,15 @@ describe('shopper accounts', () => {
     // Saving again changes nothing; an unknown product is refused.
     expect((await b.call('PUT', `/v1/store/account/wishlist/${s.product}`)).res.status).toBe(204);
     expect(
-      (await b.call('PUT', '/v1/store/account/wishlist/0199d000-0000-7000-8000-000000000000'))
-        .res.status,
+      (await b.call('PUT', '/v1/store/account/wishlist/0199d000-0000-7000-8000-000000000000')).res
+        .status,
     ).toBe(404);
     expect(await (await b.call('GET', '/v1/store/account/wishlist')).json()).toEqual({
       ids: [s.product],
     });
-    const page = await (await b.call('GET', '/v1/store/account/wishlist/products?locale=en')).json();
+    const page = await (
+      await b.call('GET', '/v1/store/account/wishlist/products?locale=en')
+    ).json();
     expect(page).toMatchObject({ total: 1, page: 1, pageCount: 1 });
     expect(page.items[0]).toMatchObject({ id: s.product, title: 'Saree' });
     // Another shopper's list is their own.

@@ -2,7 +2,7 @@
 // specifications and used as filters, searched and filtered by type. One side
 // panel edits the names and units in both languages, the type and key (fixed
 // after creation), where it shows in the store, and the choice values.
-import { CATALOG_LIMITS, FILTERABLE_TYPES } from '@managemind/shared/catalog';
+import { BRAND_ATTRIBUTE_KEY, CATALOG_LIMITS, FILTERABLE_TYPES } from '@managemind/shared/catalog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDown,
@@ -38,6 +38,7 @@ import {
 import { Notice } from '../components/notice';
 import { PageHeader } from '../components/page-header';
 import { usePermission } from '../components/permission-gate';
+import { ImagePicker } from '../components/theme/image-picker';
 import { useToast } from '../components/toast';
 import { Button } from '../components/ui/button';
 import { control, Input } from '../components/ui/input';
@@ -318,6 +319,8 @@ interface ValueDraft {
   key: string;
   id?: string;
   label: Partial<Record<Lang, string>>;
+  /** A brand's logo (the brand attribute only). */
+  mediaId?: string | null;
 }
 let seq = 0;
 
@@ -354,6 +357,7 @@ function AttributeSheet({
         key: `v${++seq}`,
         id: v.id,
         label: { ...v.label } as ValueDraft['label'],
+        mediaId: (v as { mediaId?: string | null }).mediaId ?? null,
       })) ?? [],
   );
   const [newValue, setNewValue] = useState('');
@@ -362,6 +366,8 @@ function AttributeSheet({
   const visibleId = useId();
   const filterId = useId();
   const hasValues = type === 'choice' || type === 'multi_choice';
+  // The brand's values get a logo each, for the store's brands page.
+  const brand = attribute?.key === BRAND_ATTRIBUTE_KEY;
   const ready =
     names[defaultLang].trim() !== '' && (Boolean(attribute) || /^[a-z][a-z0-9_]{0,39}$/.test(key));
   const missingOther = values.filter((v) => !v.label[otherLang(defaultLang)]?.trim()).length;
@@ -408,6 +414,7 @@ function AttributeSheet({
             body: values.map((v) => ({
               ...(v.id ? { id: v.id } : {}),
               label: Object.fromEntries(Object.entries(v.label).filter(([, x]) => x?.trim())),
+              ...(brand ? { mediaId: v.mediaId ?? null } : {}),
             })) as never,
           }),
         );
@@ -542,48 +549,61 @@ function AttributeSheet({
               </legend>
               <ul className="flex flex-col gap-2">
                 {values.map((v, i) => (
-                  <li key={v.key} className="flex items-center gap-1">
-                    <Input
-                      lang={lang}
-                      aria-label={`${t('attributes.value')} ${i + 1} (${LANGUAGE_NAMES[lang]})`}
-                      placeholder={v.label[otherLang(lang)] ?? ''}
-                      value={v.label[lang] ?? ''}
-                      onChange={(e) =>
-                        setValues(
-                          values.map((x) =>
-                            x.key === v.key
-                              ? { ...x, label: { ...x.label, [lang]: e.target.value } }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={i === 0}
-                      aria-label={t('attributes.valueUp', { n: i + 1 })}
-                      onClick={() => moveValue(i, -1)}
-                    >
-                      <ArrowUp aria-hidden />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={i === values.length - 1}
-                      aria-label={t('attributes.valueDown', { n: i + 1 })}
-                      onClick={() => moveValue(i, 1)}
-                    >
-                      <ArrowDown aria-hidden />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('attributes.valueRemove', { n: i + 1 })}
-                      onClick={() => setValues(values.filter((x) => x.key !== v.key))}
-                    >
-                      <X aria-hidden />
-                    </Button>
+                  <li key={v.key} className="flex flex-col gap-2">
+                    <div className="flex items-center gap-1">
+                      <Input
+                        lang={lang}
+                        aria-label={`${t('attributes.value')} ${i + 1} (${LANGUAGE_NAMES[lang]})`}
+                        placeholder={v.label[otherLang(lang)] ?? ''}
+                        value={v.label[lang] ?? ''}
+                        onChange={(e) =>
+                          setValues(
+                            values.map((x) =>
+                              x.key === v.key
+                                ? { ...x, label: { ...x.label, [lang]: e.target.value } }
+                                : x,
+                            ),
+                          )
+                        }
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={i === 0}
+                        aria-label={t('attributes.valueUp', { n: i + 1 })}
+                        onClick={() => moveValue(i, -1)}
+                      >
+                        <ArrowUp aria-hidden />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={i === values.length - 1}
+                        aria-label={t('attributes.valueDown', { n: i + 1 })}
+                        onClick={() => moveValue(i, 1)}
+                      >
+                        <ArrowDown aria-hidden />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t('attributes.valueRemove', { n: i + 1 })}
+                        onClick={() => setValues(values.filter((x) => x.key !== v.key))}
+                      >
+                        <X aria-hidden />
+                      </Button>
+                    </div>
+                    {brand && (
+                      <ImagePicker
+                        label={t('attributes.brandLogo', {
+                          name: v.label[lang] || v.label[otherLang(lang)] || String(i + 1),
+                        })}
+                        mediaId={v.mediaId ?? null}
+                        onChange={(mediaId) =>
+                          setValues(values.map((x) => (x.key === v.key ? { ...x, mediaId } : x)))
+                        }
+                      />
+                    )}
                   </li>
                 ))}
               </ul>

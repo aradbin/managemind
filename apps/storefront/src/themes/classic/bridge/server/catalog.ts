@@ -31,8 +31,8 @@ export function categoryTree(ctx: PageContext): TreeNode[] {
 
 /** What FleetCart.data.mm carries for the bridge's /products route. */
 export interface ListingSeed {
-  kind: 'category' | 'collection' | 'search';
-  /** The category or collection page's own slug. */
+  kind: 'category' | 'collection' | 'brand' | 'search';
+  /** The category, collection or brand page's own slug. */
   slug: string | null;
   /** The parameters the page was rendered with, and its answer. */
   query: ListingQuery;

@@ -94,6 +94,31 @@ describe('parseStorePath', () => {
   });
 });
 
+describe('the template’s pages (theme-replacement-plan D5)', () => {
+  it('reads the categories, brands, contact and compare pages and brand listings', () => {
+    expect(parseStorePath('/categories')).toMatchObject({ route: { kind: 'categories' } });
+    expect(parseStorePath('/en/brands')).toMatchObject({ locale: 'en', route: { kind: 'brands' } });
+    expect(parseStorePath('/brands/Aarong')).toMatchObject({
+      route: { kind: 'brand', slug: 'aarong' },
+    });
+    expect(parseStorePath('/contact')).toMatchObject({ route: { kind: 'contact' } });
+    expect(parseStorePath('/bn/compare')).toMatchObject({
+      locale: 'bn',
+      route: { kind: 'compare' },
+    });
+    expect(parseStorePath('/contact/us')).toEqual({ type: 'not_found' });
+  });
+
+  it('writes their paths', () => {
+    expect(storePath({ kind: 'categories' }, 'en', 'bn')).toBe('/en/categories');
+    expect(storePath({ kind: 'brand', slug: 'আড়ং' }, 'bn', 'bn')).toBe(
+      `/brands/${encodeURIComponent('আড়ং')}`,
+    );
+    expect(storePath({ kind: 'contact' }, 'bn', 'bn')).toBe('/contact');
+    expect(storePath({ kind: 'compare' }, 'en', 'bn')).toBe('/en/compare');
+  });
+});
+
 describe('storePath', () => {
   it('puts the default language at the root and the other under a prefix', () => {
     expect(storePath({ kind: 'product', slug: SAREE }, 'bn', 'bn')).toBe(`/products/${SAREE_PATH}`);

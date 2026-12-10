@@ -1,8 +1,9 @@
 ---
-// Category, collection and search pages (phase-3-plan §3.5, §3.7) as the
-// template's products page (products/index.blade.php). Filtered pages are
+// Category, collection, brand and search pages (phase-3-plan §3.5, §3.7;
+// theme-replacement-plan D5) as the template's products page
+// (products/index.blade.php). Filtered pages are
 // noindex, with the unfiltered page as canonical; search is never indexed.
-import type { Listing as ListingData, ProductCard, StoreCategory } from "@managemind/core";
+import type { Listing as ListingData, ProductCard, StoreBrand, StoreCategory } from "@managemind/core";
 import type { RichTextDoc } from "@managemind/shared/rich-text";
 import { isFiltered, LISTING_LIMITS, type ListingQuery } from "@managemind/shared/storefront/listing";
 import type { StoreRoute } from "@managemind/shared/storefront/urls";
@@ -20,6 +21,7 @@ interface Props {
     description?: RichTextDoc | null;
     slugs?: Partial<Record<"bn" | "en", string>> | null;
     category?: StoreCategory | null;
+    brand?: StoreBrand | null;
     listing: ListingData | null;
     query: ListingQuery;
     suggestion?: string | null;
@@ -27,7 +29,7 @@ interface Props {
     noindex: boolean;
 }
 
-const { ctx, route, title, slugs = null, category = null, listing, query, latest = [], noindex } = Astro.props;
+const { ctx, route, title, slugs = null, category = null, brand = null, listing, query, latest = [], noindex } = Astro.props;
 const { t, layout } = ctx;
 const search = route.kind === "search";
 const filtered = isFiltered(query);
@@ -44,6 +46,7 @@ for (let c = category; c?.parentId; ) {
 const crumbs = [
     { name: t("nav.home"), url: absolute(ctx.link, href(ctx.link, { kind: "home" })) },
     ...parents.map((c) => ({ name: c.name, url: absolute(ctx.link, href(ctx.link, { kind: "category", slug: c.slug })) })),
+    ...(brand ? [{ name: t("brands.title"), url: absolute(ctx.link, href(ctx.link, { kind: "brands" })) }] : []),
     { name: title, url: absolute(ctx.link, path) },
 ];
 const firstImage = listing?.items[0]?.image?.files.at(-1);
@@ -59,13 +62,14 @@ const head = pageHead(ctx, {
 if (!search && !filtered && query.page > 1 && head.canonical) head.canonical += `?page=${query.page}`;
 if (!search && filtered) head.canonical = absolute(ctx.link, path);
 
-const kind = route.kind === "category" || route.kind === "collection" ? route.kind : "search";
+const kind = route.kind === "category" || route.kind === "collection" || route.kind === "brand" ? route.kind : "search";
 const seed = listingSeed(ctx, kind, "slug" in route ? route.slug : null, listing, query, query.perPage ?? LISTING_LIMITS.pageSize);
 ---
 <ProductIndexPage
-    route={search ? "products.index" : "categories.products.index"}
+    route={search ? "products.index" : brand ? "brands.products.index" : "categories.products.index"}
     head={head}
     category={category ? { name: category.name, slug: category.slug, banner: [] } : null}
+    brand={brand ? { name: brand.name, slug: brand.slug, banner: "" } : null}
     seed={seed}
     categories={categoryTree(ctx)}
     latestProducts={latestCards(ctx, latest)}

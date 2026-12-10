@@ -1,0 +1,177 @@
+---
+// contact/create.blade.php (theme-replacement-plan D4, T11): the store's
+// phone, email and address from its profile, its social links from the
+// theme, and the template's message form, sent by bridge/contact.ts to
+// /api/contact (emailed to the store, Turnstile where the store has it).
+// The form shows only when the store has a contact email to send to.
+import type { StoreMessageKey } from "../../../i18n";
+import { absolute, href } from "../../../lib/links";
+import type { PageContext } from "../../../lib/page";
+import { breadcrumbLd } from "../../../lib/seo";
+import { pageHead } from "../bridge/server/head";
+import Layout from "../layouts/Layout.astro";
+import Icon from "../components/Icon.astro";
+import ContactLink from "../components/layout/ContactLink.astro";
+import Field from "../components/form/Field.astro";
+import Input from "../components/form/Input.astro";
+import Textarea from "../components/form/Textarea.astro";
+import { site } from "../lib/data";
+import { trans } from "../lib/trans";
+
+interface Props {
+    ctx: PageContext;
+    noindex: boolean;
+}
+
+const { ctx, noindex } = Astro.props;
+const title = trans("storefront::contact.contact");
+const head = pageHead(ctx, {
+    title,
+    route: () => ({ kind: "contact" }),
+    noindex,
+    jsonLd: [
+        breadcrumbLd([
+            { name: ctx.t("nav.home"), url: absolute(ctx.link, href(ctx.link, { kind: "home" })) },
+            { name: title, url: absolute(ctx.link, href(ctx.link, { kind: "contact" })) },
+        ]),
+    ],
+});
+const keys: StoreMessageKey[] = ["checkout.required", "checkout.badEmail", "cart.error", "contact.tooMany"];
+const langs = { "contact::messages.your_message_has_been_sent": trans("contact::messages.your_message_has_been_sent") };
+
+const { phone, email, address, social } = site.footer;
+---
+<Layout route="contact.create" head={head} keys={keys} langs={langs}>
+    <section class="mt-12.5 max-md:mt-8">
+        <div class="container">
+            <div class="mx-auto grid max-w-250 items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+                <div class="lg:sticky lg:top-24 lg:py-6">
+                    <span class="text-sm font-medium text-primary">{trans("storefront::contact.contact")}</span>
+
+                    <h1 class="mt-2 text-3xl leading-10 font-semibold tracking-tight text-neutral-900 md:text-4xl md:leading-12">{trans("storefront::contact.get_in_touch")}</h1>
+
+                    <p class="mt-4 text-sm leading-6 text-neutral-500 md:text-[15px] md:leading-7">{trans("storefront::contact.get_in_touch_subtitle")}</p>
+
+                    <div class="mt-7 flex flex-col gap-5 lg:mt-9 lg:gap-7">
+                        {phone && (
+                            <div class="flex items-start gap-4">
+                                <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                    <Icon name="phone" class="size-5" />
+                                </span>
+
+                                <div class="min-w-0 pt-0.5">
+                                    <h3 class="text-xs leading-4 font-medium tracking-wide text-neutral-400 uppercase">{trans("storefront::contact.call_us")}</h3>
+
+                                    <ContactLink type="phone" value={phone} class="mt-1.5 flex text-base leading-6 font-medium whitespace-nowrap text-neutral-900 transition-colors duration-150 hover:text-primary [direction:ltr]" />
+                                </div>
+                            </div>
+                        )}
+
+                        {email && (
+                            <div class="flex items-start gap-4">
+                                <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                    <Icon name="mail" class="size-5" />
+                                </span>
+
+                                <div class="min-w-0 pt-0.5">
+                                    <h3 class="text-xs leading-4 font-medium tracking-wide text-neutral-400 uppercase">{trans("storefront::contact.email_us")}</h3>
+
+                                    <ContactLink type="email" value={email} class="mt-1.5 flex min-w-0 text-base leading-6 font-medium text-neutral-900 transition-colors duration-150 hover:text-primary [direction:ltr]" />
+                                </div>
+                            </div>
+                        )}
+
+                        {address && (
+                            <div class="flex items-start gap-4">
+                                <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                    <Icon name="map-pin" class="size-5" />
+                                </span>
+
+                                <div class="min-w-0 pt-0.5">
+                                    <h3 class="text-xs leading-4 font-medium tracking-wide text-neutral-400 uppercase">{trans("storefront::contact.visit_us")}</h3>
+
+                                    <pre class="m-0 mt-1.5 font-sans text-base leading-6 font-medium whitespace-pre-wrap text-neutral-900">{address}</pre>
+
+                                    <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address).replaceAll("%20", "+")}`} target="_blank" rel="noopener" class="mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-primary transition-colors duration-150 hover:text-primary-hover">
+                                        {trans("storefront::contact.get_directions")}
+
+                                        <Icon name="arrow-up-right" class="size-3.5 rtl:-scale-x-100" />
+                                    </a>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {social.length > 0 && (
+                        <ul class="mt-7 flex flex-wrap gap-2 lg:mt-9">
+                            {social.map((link: any) => (
+                                <li class="inline-flex">
+                                    <a
+                                        href={link.url}
+                                        title={link.title}
+                                        aria-label={link.title}
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="flex size-10 items-center justify-center rounded-full border border-neutral-200 text-lg text-neutral-600 transition-colors duration-150 hover:border-primary hover:bg-primary hover:text-white"
+                                    >
+                                        {link.icon === "twitter" ? (
+                                            <svg class="size-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" width="30px" height="30px">
+                                                <path d="M26.37,26l-8.795-12.822l0.015,0.012L25.52,4h-2.65l-6.46,7.48L11.28,4H4.33l8.211,11.971L12.54,15.97L3.88,26h2.65 l7.182-8.322L19.42,26H26.37z M10.23,6l12.34,18h-2.1L8.12,6H10.23z"/>
+                                            </svg>
+                                        ) : (
+                                            <i class={`lab la-${link.icon}`}></i>
+                                        )}
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+
+                {email && (
+                <div class="rounded-3xl bg-neutral-50 p-6 sm:p-8 lg:p-10 max-sm:-mx-1 max-sm:rounded-2xl">
+                    <h2 class="text-xl leading-7 font-semibold text-neutral-900">{trans("storefront::contact.leave_a_message")}</h2>
+
+                    <p class="mt-1 text-sm leading-6 text-neutral-500">{trans("storefront::contact.leave_a_message_subtitle")}</p>
+
+                    <form x-data="Contact" class="mt-7" @submit.prevent="sendMessage($el)" @input="errors.clear($event.target.name)" novalidate>
+                        <!-- @honeypot: spam bots fill the hidden field. -->
+                        <div id="my_name_wrap" style="display: none" aria-hidden="true">
+                            <input id="my_name" name="my_name" type="text" value="" autocomplete="nope" tabindex="-1">
+                            <input name="valid_from" type="text" value="" autocomplete="off" tabindex="-1">
+                        </div>
+
+                        <Field label={trans("contact::attributes.email")} for="email" error="email" required>
+                            <Input type="email" name="email" autocomplete="email" id="email" x-model="form.email" />
+                        </Field>
+
+                        <Field label={trans("contact::attributes.subject")} for="subject" error="subject" required>
+                            <Input type="text" name="subject" id="subject" x-model="form.subject" />
+                        </Field>
+
+                        <Field label={trans("contact::attributes.message")} for="message" error="message" required>
+                            <Textarea rows="6" name="message" id="message" class="h-40 resize-none" x-model="form.message"></Textarea>
+                        </Field>
+
+                        <div x-ref="turnstile" class="mb-5 empty:hidden"></div>
+
+                        <button
+                            type="submit"
+                            class="relative mt-1 flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-7 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-primary-hover"
+                            :class="sendingMessage && 'btn-loading'"
+                        >
+                            {trans("storefront::contact.send_message")}
+                        </button>
+                    </form>
+                </div>
+                )}
+            </div>
+        </div>
+    </section>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../bridge/contact";
+        </script>
+    </Fragment>
+</Layout>

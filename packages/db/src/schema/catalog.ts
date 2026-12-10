@@ -37,7 +37,7 @@ export const COLLECTION_SORTS = [
   'price_desc',
   'title_asc',
 ] as const;
-export const SLUG_ENTITY_TYPES = ['product', 'category', 'collection', 'page'] as const;
+export const SLUG_ENTITY_TYPES = ['product', 'category', 'collection', 'page', 'brand'] as const;
 export const ATTRIBUTE_TYPES = ['choice', 'multi_choice', 'number', 'text', 'boolean'] as const;
 
 const id = () => uuid().primaryKey().default(sql`uuidv7()`);
@@ -597,10 +597,18 @@ export const attributeValues = store.table(
     id: id(),
     attributeId: uuid().notNull(),
     position: integer().notNull().default(0),
+    /** The brand's logo on the brands page (theme-replacement-plan D4); brand values only. */
+    mediaId: uuid(),
   },
   (t) => [
     tenantPolicy(t),
     tenantIdUnique('attribute_values', t),
+    ref(
+      'attribute_values_media_fk',
+      [t.tenantId, t.mediaId],
+      [media.tenantId, media.id],
+      'restrict',
+    ),
     // The target of references that keep a value inside its attribute.
     unique('attribute_values_attribute_id_unique').on(t.tenantId, t.attributeId, t.id),
     ref(
@@ -622,6 +630,8 @@ export const attributeValueTranslations = store.table(
     locale: locale(),
     label: text().notNull(),
     labelKey: text().notNull(),
+    /** The brand page's slug (/brands/{slug}); brand values only, null for other attributes. */
+    slug: text(),
   },
   (t) => [
     tenantPolicy(t),
@@ -637,6 +647,13 @@ export const attributeValueTranslations = store.table(
       t.locale,
       t.labelKey,
     ),
+    unique('attribute_value_translations_slug_unique').on(
+      t.tenantId,
+      t.attributeId,
+      t.locale,
+      t.slug,
+    ),
+    slugCheck('attribute_value_translations_slug_format', t.slug),
     localeCheck('attribute_value_translations', t.locale),
     length('attribute_value_translations_label_length', t.label, 1, 100),
   ],

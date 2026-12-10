@@ -369,6 +369,7 @@ export const catalogEn = {
   'attributes.valueUp': 'Move value {n} up',
   'attributes.valueDown': 'Move value {n} down',
   'attributes.valueRemove': 'Remove value {n}',
+  'attributes.brandLogo': 'Logo for {name}',
   'attributes.products': 'Products',
   'attributes.saved': 'Attribute saved.',
   'attributes.deleteTitle': 'Delete this attribute?',

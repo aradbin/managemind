@@ -364,6 +364,7 @@ export const catalogBn: Record<keyof typeof catalogEn, string> = {
   'attributes.valueUp': 'মান {n} উপরে নিন',
   'attributes.valueDown': 'মান {n} নিচে নিন',
   'attributes.valueRemove': 'মান {n} সরান',
+  'attributes.brandLogo': '{name}-এর লোগো',
   'attributes.products': 'পণ্য',
   'attributes.saved': 'বৈশিষ্ট্য সংরক্ষিত হয়েছে।',
   'attributes.deleteTitle': 'এই বৈশিষ্ট্য মুছবেন?',

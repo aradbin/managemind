@@ -8,6 +8,7 @@ import type {
   ListingPageData,
   ProductCard,
   ProductPageData,
+  StoreBrand,
   StoreCategory,
   StoreCollection,
   StoreLayout,
@@ -18,6 +19,7 @@ import type { ListingQuery } from '@managemind/shared/storefront/listing';
 export type { HomeData, Listing, ProductPageData, StoreLayout, StorePage };
 export type CategoryPage = ListingPageData<StoreCategory>;
 export type CollectionPage = ListingPageData<StoreCollection>;
+export type BrandPage = ListingPageData<StoreBrand>;
 export type SearchPage = {
   listing: Listing | null;
   query: ListingQuery;

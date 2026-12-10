@@ -39,15 +39,21 @@ import {
   type ListingScope,
   listPublishedProducts,
   type ProductCard,
+  productCards,
+  publishedBrandBySlug,
   publishedCategoryBySlug,
   publishedCollectionBySlug,
+  publishedProduct,
   publishedProductBySlug,
   relatedProducts,
+  type StoreBrand,
   type StoreCategory,
   type StoreCollection,
   type StoreImage,
   type StoreProduct,
+  type StoreSpecification,
   slugsById,
+  storeBrands,
   storeCategories,
   toImage,
 } from '../catalog/published';
@@ -484,6 +490,85 @@ export async function collectionPage(
   };
 }
 
+export async function brandPage(
+  tx: TenantTx,
+  lang: Lang,
+  slug: string,
+  query: ListingQuery,
+): Promise<PageResult<Found<ListingPageData<StoreBrand>>>> {
+  const hit = await publishedBrandBySlug(tx, lang, slug);
+  if (!hit || 'redirect' in hit)
+    return { data: hit, tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)] };
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    { type: 'brand', valueId: hit.found.id },
+    query,
+  );
+  const latest = await latestCards(tx, lang);
+  return {
+    data: { found: { entity: hit.found, listing, query, latest } },
+    tags: [...listingTags(tx.tenantId, listing), ...cardTags(tx.tenantId, latest)],
+  };
+}
+
+/** The most products a shopper compares at once (theme-replacement-plan D4, T3). */
+export const MAX_COMPARE = 4;
+
+export interface CompareItem {
+  card: ProductCard;
+  specifications: StoreSpecification[];
+}
+
+/**
+ * The products a shopper compares, kept in their browser: each active one's
+ * card and specifications, in the order asked. Unknown or inactive ones are
+ * left out, so the browser can forget them.
+ */
+export async function compareProducts(
+  tx: TenantTx,
+  lang: Lang,
+  ids: readonly string[],
+): Promise<PageResult<CompareItem[]>> {
+  const wanted = [...new Set(ids)].slice(0, MAX_COMPARE);
+  const cards = await productCards(tx, lang, wanted);
+  const items: CompareItem[] = [];
+  for (const card of cards) {
+    const product = await publishedProduct(tx, lang, card.id);
+    if (product) items.push({ card, specifications: product.specifications });
+  }
+  return { data: items, tags: [storeTag(tx.tenantId), ...cardTags(tx.tenantId, cards)] };
+}
+
+/** Every brand with active products, for the brands page (theme-replacement-plan D5). */
+export async function brandsPage(
+  tx: TenantTx,
+  lang: Lang,
+): Promise<PageResult<Found<StoreBrand[]>>> {
+  return {
+    data: { found: await storeBrands(tx, lang) },
+    tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)],
+  };
+}
+
+/** A picture per category for the categories page: from its products, like the homepage's. */
+export async function categoriesPage(
+  tx: TenantTx,
+  lang: Lang,
+): Promise<PageResult<Found<Record<string, StoreImage | null>>>> {
+  const top = (await storeCategories(tx, lang)).filter((c) => c.parentId === null);
+  return {
+    data: {
+      found: await categoryImages(
+        tx,
+        lang,
+        top.map((c) => c.id),
+      ),
+    },
+    tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)],
+  };
+}
+
 /** Search results; an empty query lists nothing (the page shows the search box). */
 export async function searchPage(
   tx: TenantTx,
@@ -548,6 +633,17 @@ export async function sitemapPart(
     collections: sql`select json_object_agg(t.locale, t.slug) as slugs, max(c.updated_at) as "updatedAt"
       from store.collections c join store.collection_translations t on t.collection_id = c.id
      where c.published group by c.id order by max(c.updated_at) desc`,
+    brands: sql`select json_object_agg(t.locale, t.slug) as slugs,
+        (select max(p.updated_at) from store.product_attributes pa
+           join store.products p on p.id = pa.product_id and p.status = 'active'
+          where pa.value_id = v.id) as "updatedAt"
+      from store.attribute_values v
+      join store.attributes a on a.id = v.attribute_id and a.key = 'brand' and a.visible
+      join store.attribute_value_translations t on t.value_id = v.id and t.slug is not null
+     where exists (select 1 from store.product_attributes pa
+                     join store.products p on p.id = pa.product_id and p.status = 'active'
+                    where pa.value_id = v.id)
+     group by v.id order by v.position`,
     pages: sql`select json_object_agg(t.locale, t.slug) as slugs, max(pg.updated_at) as "updatedAt"
       from store.pages pg join store.page_translations t on t.page_id = pg.id
      where pg.published group by pg.id order by max(pg.updated_at) desc`,

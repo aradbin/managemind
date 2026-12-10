@@ -3,6 +3,7 @@
 import { accountCalls } from '../../../lib/client/account';
 import { api, config, format, router } from './index';
 import { cartRoutes } from './routes/cart';
+import { compareRoutes } from './routes/compare';
 import { homeRoutes } from './routes/home';
 import { listingRoutes } from './routes/listing';
 import { searchRoutes } from './routes/search';
@@ -16,6 +17,7 @@ declare const FleetCart: { loggedIn: boolean };
 setupSession(config);
 setupTracking(router);
 cartRoutes(router, api, format);
+compareRoutes(router, api, format, config.store);
 homeRoutes(router, api, format, config.store, config.locale);
 searchRoutes(router, api, format, config.prefix);
 listingRoutes(router, api, format);

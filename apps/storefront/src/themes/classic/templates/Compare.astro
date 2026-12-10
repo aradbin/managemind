@@ -1,0 +1,218 @@
+---
+// compare/index.blade.php (theme-replacement-plan D4, T3): the products the
+// shopper picked, kept in their browser (lib/client/compare.ts) and fetched
+// with their specifications by bridge/routes/compare.ts. The page is a shell:
+// it shows the table's skeleton, then the products or the empty state.
+// Unlike the template, no rating row (reviews come later, D4) and no
+// related products strip (no related products for a set of products).
+import type { StoreMessageKey } from "../../../i18n";
+import type { PageContext } from "../../../lib/page";
+import { pageHead } from "../bridge/server/head";
+import Layout from "../layouts/Layout.astro";
+import Icon from "../components/Icon.astro";
+import Badge from "../components/Badge.astro";
+import Table from "../components/compare/Table.astro";
+import Cell from "../components/compare/Cell.astro";
+import Action from "../components/compare/Action.astro";
+import Empty from "../components/compare/Empty.astro";
+import { trans } from "../lib/trans";
+
+interface Props {
+    ctx: PageContext;
+}
+
+const { ctx } = Astro.props;
+const head = pageHead(ctx, { title: trans("storefront::compare.compare"), noindex: true });
+const keys: StoreMessageKey[] = ["product.yes", "product.no"];
+const two = [1, 2];
+---
+<Layout route="compare.index" head={head} keys={keys}>
+    <div x-data="Compare">
+        <section class="mt-12.5 max-md:mt-8">
+            <div class="container" data-compare>
+                    <Table class="compare-skeleton">
+                        <tr>
+                            <Cell label product>{trans("storefront::compare.product_overview")}</Cell>
+
+                            {two.map(() => (
+                                <Cell product>
+                                    <div class="skeleton mx-auto mb-5 h-50 w-65 rounded-default"></div>
+
+                                    <div class="skeleton mx-auto h-6 w-3/4 rounded-md"></div>
+                                </Cell>
+                            ))}
+                        </tr>
+
+                        <tr>
+                            <Cell label>{trans("storefront::compare.description")}</Cell>
+
+                            {two.map(() => (
+                                <Cell>
+                                    <div class="skeleton mt-1.25 h-5 w-full rounded-[5px]"></div>
+                                    <div class="skeleton mt-1.25 h-5 w-full rounded-[5px]"></div>
+                                </Cell>
+                            ))}
+                        </tr>
+
+                        {["price", "availability"].map((row) => (
+                            <tr>
+                                <Cell label>{trans(`storefront::compare.${row}`)}</Cell>
+
+                                {two.map(() => (
+                                    <Cell>
+                                        <div class="skeleton mx-auto h-5 w-37.5 rounded-[5px]"></div>
+                                    </Cell>
+                                ))}
+                            </tr>
+                        ))}
+
+                        <tr>
+                            <Cell label>{trans("storefront::compare.actions")}</Cell>
+
+                            {two.map(() => (
+                                <Cell>
+                                    <div class="flex justify-center">
+                                        <div class="skeleton me-4 size-12 rounded-full"></div>
+                                        <div class="skeleton size-12 rounded-full"></div>
+                                    </div>
+                                </Cell>
+                            ))}
+                        </tr>
+                    </Table>
+
+                    <template x-if="hasAnyProduct">
+                        <Table>
+                            <tr>
+                                <Cell label product>{trans("storefront::compare.product_overview")}</Cell>
+
+                                <template x-for="(product, index) in $store.compare.products" :key="index">
+                                    <Cell product x-data="ProductCard(product)">
+                                        <a :href="productUrl" class="mx-auto mb-5 flex h-50 w-65 items-center justify-center rounded-default">
+                                            <template x-if="hasBaseImage">
+                                                <img :src="baseImage" :alt="product.name" class="max-h-full max-w-full">
+                                            </template>
+
+                                            <template x-if="!hasBaseImage">
+                                                <Icon name="image" class="size-20 text-neutral-300" />
+                                            </template>
+                                        </a>
+
+                                        <a
+                                            :href="productUrl"
+                                            class="inline-block text-base font-medium text-neutral-900 underline decoration-transparent transition-all duration-150 hover:decoration-neutral-900"
+                                            x-text="product.name"
+                                        ></a>
+
+                                        <button
+                                            type="button"
+                                            class="absolute inset-e-0 top-0 cursor-pointer px-3.75 py-2.5 transition-all duration-150 hover:text-primary"
+                                            title={trans("storefront::cart.remove")}
+                                            aria-label={trans("storefront::cart.remove")}
+                                            @click="removeItem"
+                                        >
+                                            <Icon name="x" class="size-4" />
+                                        </button>
+                                    </Cell>
+                                </template>
+                            </tr>
+
+                            <tr>
+                                <Cell label>{trans("storefront::compare.description")}</Cell>
+
+                                <template x-for="(product, index) in $store.compare.products" :key="index">
+                                    <Cell x-text="product.short_description || '-'" />
+                                </template>
+                            </tr>
+
+                            <tr>
+                                <Cell label>{trans("storefront::compare.price")}</Cell>
+
+                                <template x-for="(product, index) in $store.compare.products" :key="index">
+                                    <Cell x-data="ProductCard(product)">
+                                        <div class="inline-flex items-baseline text-[15px] leading-none font-medium text-primary [&_.previous-price]:text-xs [&_.previous-price]:font-normal [&_.previous-price]:text-neutral-500 [&_.previous-price]:line-through [&_.special-price]:me-2 [&_.special-price]:text-red-500" x-html="productPrice"></div>
+                                    </Cell>
+                                </template>
+                            </tr>
+
+                            <tr>
+                                <Cell label>{trans("storefront::compare.availability")}</Cell>
+
+                                <template x-for="(product, index) in $store.compare.products" :key="index">
+                                    <Cell x-data="ProductCard(product)">
+                                        <template x-if="isInStock">
+                                            <Badge type="success">{trans("storefront::compare.in_stock")}</Badge>
+                                        </template>
+
+                                        <template x-if="!isInStock">
+                                            <Badge type="warning">{trans("storefront::compare.out_of_stock")}</Badge>
+                                        </template>
+                                    </Cell>
+                                </template>
+                            </tr>
+
+                            <template x-for="(attribute, index) in $store.compare.attributes" :key="index">
+                                <tr>
+                                    <Cell label x-text="attribute.name" />
+
+                                    <template x-for="(product, index) in $store.compare.products" :key="index">
+                                        <Cell x-text="hasAttribute(product, attribute) ? attributeValues(product, attribute) : '-'" />
+                                    </template>
+                                </tr>
+                            </template>
+
+                            <tr>
+                                <Cell label>{trans("storefront::compare.actions")}</Cell>
+
+                                <template x-for="(product, index) in $store.compare.products" :key="index">
+                                    <Cell x-data="ProductCard(product)">
+                                        <Action
+                                            class="me-3"
+                                            title={trans("storefront::compare.add_to_wishlist")}
+                                            aria-label={trans("storefront::compare.add_to_wishlist")}
+                                            @click="syncWishlist"
+                                            :class="inWishlist && 'border-primary! text-primary! [&_svg]:animate-bounce-in'"
+                                        >
+                                            <Icon name="heart" class="size-5" :fill="inWishlist ? 'currentColor' : 'none'" />
+                                        </Action>
+
+                                        <template x-if="!hasAnyOption">
+                                            <Action
+                                                title={trans("storefront::compare.add_to_cart")}
+                                                aria-label={trans("storefront::compare.add_to_cart")}
+                                                :class="addingToCart && 'btn-loading bg-primary! after:size-3.5! [&_svg]:opacity-0!'"
+                                                :disabled="isOutOfStock"
+                                                @click="addToCart"
+                                            >
+                                                <Icon name="shopping-cart-plus" class="size-5" />
+                                            </Action>
+                                        </template>
+
+                                        <template x-if="hasAnyOption">
+                                            <Action
+                                                tag="a"
+                                                :href="productUrl"
+                                                title={trans("storefront::compare.view_options")}
+                                                aria-label={trans("storefront::compare.view_options")}
+                                            >
+                                                <Icon name="eye" class="size-5" />
+                                            </Action>
+                                        </template>
+                                    </Cell>
+                                </template>
+                            </tr>
+                        </Table>
+                    </template>
+
+                    <template x-if="$store.compare.fetchedCompareProducts && !hasAnyProduct">
+                        <Empty />
+                    </template>
+            </div>
+        </section>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../legacy/js/pages/compare/main";
+        </script>
+    </Fragment>
+</Layout>

@@ -5,23 +5,22 @@ import { listingQueryString, parseListingQuery } from '@managemind/shared/storef
 import {
   isShell,
   LISTING_KINDS,
+  type ShellKind,
   type StoreRoute,
   storePath,
 } from '@managemind/shared/storefront/urls';
 
-const ENDPOINT: Record<
-  Exclude<
-    StoreRoute['kind'],
-    'cart' | 'checkout' | 'thanks' | 'track' | 'account' | 'confirm' | 'metaCheckout'
-  >,
-  string
-> = {
+const ENDPOINT: Record<Exclude<StoreRoute['kind'], ShellKind>, string> = {
   home: 'home',
   product: 'products',
   category: 'categories',
   collection: 'collections',
+  brand: 'brands',
   page: 'pages',
   search: 'search',
+  categories: 'categories',
+  brands: 'brands',
+  contact: 'contact',
 };
 
 /** The API path for a route; `null` route means the layout alone (not found). */

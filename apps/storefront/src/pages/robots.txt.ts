@@ -40,6 +40,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
         `Disallow: ${p}/orders/`,
         `Disallow: ${p}/track`,
         `Disallow: ${p}/account`,
+        `Disallow: ${p}/compare`,
       ]),
       '',
       `Sitemap: ${origin}/sitemap.xml`,

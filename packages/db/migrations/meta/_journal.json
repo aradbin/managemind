@@ -393,6 +393,13 @@
       "when": 1796892781765,
       "tag": "0055_shopper_wishlist",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796893556051,
+      "tag": "0056_brand_pages",
+      "breakpoints": true
     }
   ]
 }

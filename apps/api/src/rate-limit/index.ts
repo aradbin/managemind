@@ -55,6 +55,10 @@ export const RULES = {
   'checkout:phone': { windows: [] },
   /** Orders placed per store and IP. */
   'checkout:ip': { windows: [] },
+  /** Contact-form messages from one IP (theme-replacement-plan D4). */
+  'contact:ip': { windows: [{ limit: 5, seconds: HOUR }] },
+  /** Contact-form messages to one store, so a flood can't fill its inbox. */
+  'contact:tenant': { windows: [{ limit: 50, seconds: DAY }] },
   /** Order tracking from one IP (phase-4-plan §6.1). */
   'track:ip': { windows: [{ limit: 30, seconds: HOUR }] },
   /** Tracking one order number: 5 wrong phones lock it for an hour, so numbers can't be walked. */

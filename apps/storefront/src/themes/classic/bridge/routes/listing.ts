@@ -13,6 +13,7 @@ declare const FleetCart: { data?: { mm?: ListingSeed } };
 interface Params {
   query?: string | null;
   category?: string | null;
+  brand?: string | null;
   attribute?: Record<string, string[]>;
   fromPrice?: number | null;
   toPrice?: number | null;
@@ -46,6 +47,9 @@ export function listingRoutes(router: Router, api: Api, f: Fmt) {
     } else if (p.category) {
       kind = 'category';
       params.set('slug', p.category);
+    } else if (p.brand) {
+      kind = 'brand';
+      params.set('slug', p.brand);
     } else if (seed?.kind === 'collection' && seed.slug) {
       kind = 'collection';
       params.set('slug', seed.slug);

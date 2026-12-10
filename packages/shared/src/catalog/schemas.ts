@@ -389,6 +389,8 @@ export const attributeValues = z
     z.object({
       id: z.uuid().optional(),
       label: perLocale(cleanString(L.nameLength)),
+      /** The brand's logo (theme-replacement-plan D4); brand values only. Left out: unchanged. */
+      mediaId: z.uuid().nullable().optional(),
     }),
   )
   .max(L.valuesPerAttribute)
