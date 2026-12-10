@@ -29,7 +29,7 @@ const many = slider.slides.length > 1;
                                         <a href={url(slide.url)} class="relative block h-full min-w-0 flex-none basis-full overflow-hidden">
                                             <div
                                                 class="absolute top-0 inset-s-0 size-full bg-neutral-100 bg-cover bg-center motion-safe:translate-x-[calc(var(--slide-progress)*50%)] motion-safe:rtl:translate-x-[calc(var(--slide-progress)*-50%)]"
-                                                style={`background-image: url(${url(slide.image)})`}
+                                                style={slide.image ? `background-image: url(${url(slide.image)})` : undefined}
                                             >
                                             </div>
 

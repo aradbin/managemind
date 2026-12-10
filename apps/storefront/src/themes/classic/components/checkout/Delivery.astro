@@ -112,11 +112,11 @@ const areaErrors = { ":class": "errors.has('area_id') && 'border-red-500!'" };
                     <span>{t("checkout.askDelivery")}</span>
 
                     <template x-if="whatsappHref()">
-                        <a :href="whatsappHref()" target="_blank" rel="noopener" class="font-medium text-primary underline-offset-2 hover:underline">{t("checkout.whatsapp")}</a>
+                        <a :href="whatsappHref()" target="_blank" rel="noopener" class="font-medium text-primary underline underline-offset-2">{t("checkout.whatsapp")}</a>
                     </template>
 
                     <template x-if="callHref()">
-                        <a :href="callHref()" class="font-medium text-primary underline-offset-2 hover:underline" x-text="callLabel()"></a>
+                        <a :href="callHref()" class="font-medium text-primary underline underline-offset-2" x-text="callLabel()"></a>
                     </template>
                 </p>
             </template>

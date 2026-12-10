@@ -63,6 +63,13 @@ const fleetCart = {
         <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
         <title>{head.title}</title>
 
+        {/* With no cart (its count cookie, set by the cart API), straight to the cart page, before the
+            stylesheet and scripts load. The page is cached for everyone, so this cannot be done on the server.
+            bridge/checkout.ts still sends a stale count there once the API answers. */}
+        {routeName === "checkout.create" && (
+            <script is:inline set:html={`if(!/(?:^|; )mm_cart_n=[1-9]/.test(document.cookie))location.replace(${safeJson(route("cart.index"))});`} />
+        )}
+
         <MmHead head={head} />
 
         <style is:inline set:html={`

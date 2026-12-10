@@ -70,7 +70,7 @@ const show = facts.zones.length > 0 || facts.cod || facts.returns.shopperRequest
                     <span class="mt-0.5 block text-xs leading-4.5 text-neutral-500">
                         {t("product.returnsText", { count: facts.returns.windowDays })}
                         {returnsPage && (
-                            <a href={href(ctx.link, { kind: "page", slug: returnsPage.slug })} class="text-primary underline-offset-2 hover:underline">{t("product.returnPolicy")}</a>
+                            <a href={href(ctx.link, { kind: "page", slug: returnsPage.slug })} class="text-primary underline underline-offset-2">{t("product.returnPolicy")}</a>
                         )}
                     </span>
                 </div>

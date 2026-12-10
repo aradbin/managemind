@@ -97,44 +97,43 @@ const keys: StoreMessageKey[] = [
 
         <section class="mt-12.5 mb-12.5 max-lg:mt-7.5">
             <div class="container">
-                <template x-if="!order">
-                    <div class="mx-auto w-full max-w-100">
-                        <h1 class="text-3xl leading-10 font-semibold tracking-tight text-neutral-900">{t("track.title")}</h1>
+                {/* Shown (not x-if) so the form is in the page's HTML and the footer does not jump when Alpine starts. */}
+                <div class="mx-auto w-full max-w-100" x-show="!order">
+                    <h1 class="text-3xl leading-10 font-semibold tracking-tight text-neutral-900">{t("track.title")}</h1>
 
-                        <p class="mt-2 text-sm leading-6 text-neutral-500">{t("track.intro")}</p>
+                    <p class="mt-2 text-sm leading-6 text-neutral-500">{t("track.intro")}</p>
 
-                        <template x-if="notice">
-                            <p class="mt-6 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="notice"></p>
-                        </template>
+                    <template x-if="notice">
+                        <p class="mt-6 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="notice"></p>
+                    </template>
 
-                        <form class="mt-8" novalidate @submit.prevent="find">
-                            <Field label={t("track.number")} for="track-number" required>
-                                <Input id="track-number" maxlength="30" autocomplete="off" x-model="number" />
-                                <template x-if="errors.number">
-                                    <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.number"></span>
-                                </template>
-                            </Field>
+                    <form class="mt-8" novalidate @submit.prevent="find">
+                        <Field label={t("track.number")} for="track-number" required>
+                            <Input id="track-number" maxlength="30" autocomplete="off" x-model="number" />
+                            <template x-if="errors.number">
+                                <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.number"></span>
+                            </template>
+                        </Field>
 
-                            <Field label={t("track.phone")} for="track-phone" required>
-                                <Input id="track-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" x-model="phone" />
-                                <template x-if="errors.phone">
-                                    <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.phone"></span>
-                                </template>
-                            </Field>
+                        <Field label={t("track.phone")} for="track-phone" required>
+                            <Input id="track-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" x-model="phone" />
+                            <template x-if="errors.phone">
+                                <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.phone"></span>
+                            </template>
+                        </Field>
 
-                            <button
-                                type="submit"
-                                class="relative flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
-                                :class="{ 'btn-loading': searching }"
-                                :disabled="searching"
-                            >
-                                {t("track.submit")}
-                            </button>
+                        <button
+                            type="submit"
+                            class="relative flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+                            :class="{ 'btn-loading': searching }"
+                            :disabled="searching"
+                        >
+                            {t("track.submit")}
+                        </button>
 
-                            <p class="mt-4 text-center text-[13px] leading-5 text-neutral-500">{t("track.whereNumber")}</p>
-                        </form>
-                    </div>
-                </template>
+                        <p class="mt-4 text-center text-[13px] leading-5 text-neutral-500">{t("track.whereNumber")}</p>
+                    </form>
+                </div>
 
                 <template x-if="order">
                     <div>
