@@ -134,7 +134,13 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
 }
 
 /** Our JavaScript on a store page, compressed, stays under 50 KB (phase-3-plan §8). */
-const SCRIPT_BUDGET = 50 * 1024;
+/**
+ * One JavaScript budget for every page (theme-replacement-plan D1): what a
+ * cold visit downloads before anything is tapped, gzipped. The theme is the
+ * template's code as delivered, Alpine and its libraries included;
+ * Lighthouse's limits on the preview (LCP, CLS, TBT) stay the deciding test.
+ */
+const SCRIPT_BUDGET = 80 * 1024;
 
 /**
  * Astro inlines the theme's scripts into each page, so the budget is measured
@@ -184,6 +190,12 @@ export async function pickArea(
   await expect(page.locator(`#${prefix}-area-field [data-area-chosen]`)).toBeVisible();
 }
 
+/**
+ * The page's scripts and every module they import statically, each file
+ * counted once, gzipped. Imports that wait for a tap (`import()`) are not
+ * counted. Meta's and Google's tags load only after consent, and Turnstile
+ * only on the pages that need it; they are not ours to count.
+ */
 export async function expectScriptBudget(page: Page, what: string): Promise<void> {
   const scripts = await page.evaluate(() =>
     [...document.querySelectorAll('script')]
@@ -191,13 +203,31 @@ export async function expectScriptBudget(page: Page, what: string): Promise<void
       .filter((s) => !s.src.startsWith('https://challenges.cloudflare.com/'))
       .map((s) => ({ src: s.src, text: s.textContent ?? '' })),
   );
+  const seen = new Set<string>();
+  const queue: { url: string; body?: string }[] = scripts.map((s) =>
+    s.src ? { url: s.src } : { url: page.url(), body: s.text },
+  );
   let bytes = 0;
-  for (const s of scripts) {
-    const body = s.src ? await (await page.request.get(s.src)).body() : Buffer.from(s.text);
-    bytes += gzipSync(body, { level: 9 }).length;
+  while (queue.length) {
+    const next = queue.shift();
+    if (!next) break;
+    let body = next.body;
+    if (body === undefined) {
+      if (seen.has(next.url)) continue;
+      seen.add(next.url);
+      body = (await (await page.request.get(next.url)).body()).toString('utf8');
+    }
+    bytes += gzipSync(Buffer.from(body), { level: 9 }).length;
+    for (const m of body.matchAll(STATIC_IMPORT)) {
+      const url = new URL(m[1] as string, next.url).href;
+      if (new URL(url).origin === new URL(page.url()).origin && !seen.has(url)) queue.push({ url });
+    }
   }
   expect(bytes, `JavaScript on ${what} (gzip bytes)`).toBeLessThan(SCRIPT_BUDGET);
 }
+
+/** `import x from "./a.js"`, `import "./b.js"`, `export * from "./c.js"`; not `import("./d.js")`. */
+const STATIC_IMPORT = /\b(?:import|export)\s*(?:[^'"();]*?\bfrom\s*)?["']([^"']+\.m?js)["']/g;
 
 /** A solid-colour PNG, for the image upload (the admin resizes it like a phone photo). */
 export function pngImage(width: number, height: number, rgb: [number, number, number]): Buffer {

@@ -9,15 +9,31 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alpinejs/collapse": "catalog:",
     "@astrojs/cloudflare": "catalog:",
     "@managemind/shared": "workspace:*",
     "@sentry/cloudflare": "catalog:",
-    "astro": "catalog:"
+    "alpinejs": "catalog:",
+    "astro": "catalog:",
+    "blueimp-md5": "catalog:",
+    "drift-zoom": "catalog:",
+    "embla-carousel": "catalog:",
+    "embla-carousel-autoplay": "catalog:",
+    "glightbox": "catalog:",
+    "line-awesome": "catalog:",
+    "lodash-es": "catalog:",
+    "nouislider": "catalog:",
+    "toastify-js": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@managemind/core": "workspace:*",
+    "@tailwindcss/typography": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/blueimp-md5": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
