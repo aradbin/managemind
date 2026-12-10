@@ -2,16 +2,39 @@
 // /api/cart: lines are keyed by variant, and every answer is the whole cart.
 
 import type { Api } from '../../../../lib/client/api';
-import { type CartCalls, cartCalls, lineName, lineProblem } from '../../../../lib/client/cart';
+import { type Cart, type CartCalls, cartCalls, lineName, lineProblem } from '../../../../lib/client/cart';
 import type { Format } from '../../../../lib/client/format';
 import { fleetCart } from '../fleet';
 import type { Router } from '../router';
 import { reply } from '../router';
-import { rememberCartCount } from '../session';
+import { cartCount, rememberCartCount } from '../session';
 import { tracker } from '../tracking';
 
 declare const FleetCart: {
   data?: { mmProduct?: { card?: { id: string }; variantId?: string | null } };
+};
+
+const EMPTY_CART: Cart = {
+  itemCount: 0,
+  areaId: null,
+  ready: false,
+  maxQuantityPerLine: 0,
+  lines: [],
+  zone: null,
+  deliveryFrom: null,
+  totals: {
+    subtotal: 0,
+    discountTotal: 0,
+    deliveryFee: 0,
+    deliveryDiscount: 0,
+    vatTotal: 0,
+    vatIncluded: true,
+    rounding: 0,
+    total: 0,
+  },
+  promotions: [],
+  code: null,
+  freeDelivery: null,
 };
 
 export function cartRoutes(router: Router, api: Api, f: Format) {
@@ -27,7 +50,14 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
     return out;
   };
 
-  router.get('/cart/items', () => answer(cart.get()));
+  // Every page's side cart asks for the cart on load. A shopper with no
+  // lines kept (none added, or the last order placed) gets the empty cart
+  // without a request, except on the cart and checkout pages themselves.
+  router.get('/cart/items', () =>
+    cartCount() || /\/(cart|checkout)\/?$/.test(location.pathname)
+      ? answer(cart.get())
+      : fleetCart(f, EMPTY_CART),
+  );
 
   router.post('/cart/items', async ({ query, data }) => {
     const input = { ...query, ...(data as Record<string, unknown> | null) };

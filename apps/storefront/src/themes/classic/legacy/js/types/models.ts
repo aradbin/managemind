@@ -12,6 +12,8 @@ export interface FleetCartFile {
     filename?: string;
     path?: string;
     length?: number;
+    /** Our media files at each width (the bridge's fleetFile). */
+    srcset?: string;
 }
 
 export interface Paginated<T> {

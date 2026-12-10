@@ -36,7 +36,7 @@ export function rememberCartCount(count: number) {
   }
 }
 
-function cartCount(): number {
+export function cartCount(): number {
   try {
     return Number(localStorage.getItem(CART_COUNT)) || 0;
   } catch {

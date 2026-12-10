@@ -79,6 +79,11 @@ export default function (product: ProductCardData): any {
             return this.item.base_image.path || this.product.base_image.path;
         },
 
+        /** Our media files at each width, for the card's srcset. */
+        get baseImageSrcset() {
+            return this.item.base_image.srcset || this.product.base_image.srcset || null;
+        },
+
         get isInStock() {
             return this.item.is_in_stock;
         },

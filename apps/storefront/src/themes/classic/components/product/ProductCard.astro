@@ -13,6 +13,8 @@ import { site } from "../../lib/data";
             <template x-if="hasBaseImage">
                 <img
                     :src="baseImage"
+                    :srcset="baseImageSrcset"
+                    sizes="(min-width: 1280px) 280px, (min-width: 768px) 30vw, 50vw"
                     :alt="productName"
                     loading="lazy"
                     class="absolute inset-0 m-auto max-h-full max-w-full mix-blend-multiply transition-transform duration-300 group-hover/card:scale-105 max-lg:group-hover/card:scale-100"
