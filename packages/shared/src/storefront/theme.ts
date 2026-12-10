@@ -126,8 +126,8 @@ export type TabSource = z.infer<typeof tabSource>;
 const productTab = z.object({ title: localized(40), source: tabSource }).strict();
 export type ProductTab = z.infer<typeof productTab>;
 export const MAX_TABS = 4;
-/** Products per tab: the template's grids hold up to this many. */
-export const TAB_PRODUCTS = 12;
+/** Products per tab: two rows of seven, the template's product grid at desktop width. */
+export const TAB_PRODUCTS = 14;
 
 /** Banners per style: three full width over a background, two, three or one. */
 export const BANNER_STYLES = {
