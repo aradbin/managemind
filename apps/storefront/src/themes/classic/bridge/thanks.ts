@@ -33,7 +33,8 @@ function shown(o: OrderView) {
       options: l.optionLabels.map((x) => format.pick(x)).filter(Boolean),
       image: fleetFile(l.image, 160),
       quantity: format.digits(String(l.quantity)),
-      total: format.money(l.total),
+      // Before the order's discounts, so the lines add up to the subtotal row.
+      total: format.money(l.unitPrice * l.quantity),
     })),
     rows: [
       { label: t('cart.subtotal'), value: format.money(o.totals.subtotal), discount: false },

@@ -113,12 +113,33 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
   // Dialogs, panels and menus fade, zoom and slide in (shadcn/ui, ADR 0033).
   // Axe reads colours as painted, so a half-faded dialog would fail contrast:
   // let the opening animations end first. A loading placeholder's endless
-  // pulse never ends, so it doesn't count.
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
-  );
+  // pulse never ends, so it doesn't count. Axe also reads frames, such as the
+  // theme editor's preview, so their animations and transitions count too.
+  for (const frame of page.frames()) {
+    const child = frame !== page.mainFrame();
+    // A frame's own requests (the preview's product tabs) end first: their
+    // answers start the fades.
+    if (child) await frame.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+    await frame
+      .waitForFunction(
+        () =>
+          document
+            .getAnimations()
+            .every(
+              (a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity,
+            ),
+        undefined,
+        // Another site's frame (Turnstile's) may never answer: it gets a while, not forever.
+        child ? { timeout: 5_000 } : {},
+      )
+      .catch((error: Error) => {
+        // A frame that navigated away meanwhile has nothing left to wait for.
+        if (/detached|navigat/i.test(error.message)) return;
+        // A frame removed meanwhile (a finished Turnstile check) has gone too.
+        if (child && (error.name === 'TimeoutError' || frame.isDetached())) return;
+        throw error;
+      });
+  }
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -126,7 +147,7 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map(
       (v) =>
-        `${v.id} (${v.impact}): ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)}`).join(' | ')}`,
+        `${v.id} (${v.impact}): ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)} (${n.failureSummary?.split('\n')[1]?.trim()})`).join(' | ')}`,
     );
   expect(found, `accessibility on ${screen}`).toEqual([]);
   const csp = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
@@ -180,9 +201,16 @@ export async function pickArea(
   field = 'area',
 ): Promise<void> {
   await page.locator(`#${field}`).fill(area.name);
-  await page.locator(`#${field}-list [role="option"][data-area="${area.id}"]`).click();
+  const option = page.locator(`#${field}-list [role="option"][data-area="${area.id}"]`);
+  // The option's name is in the page's language, whatever was typed.
+  await expect(option).toBeVisible();
+  const name = ((await option.locator('span').first().textContent()) ?? '').trim();
+  expect(name, 'the option names its area').not.toBe('');
+  await option.click();
   // The field then shows the area picked, with its district.
-  await expect(page.locator(`#${field}`)).toHaveValue(new RegExp(`^${area.name}`));
+  await expect(page.locator(`#${field}`)).toHaveValue(
+    new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+  );
 }
 
 /**

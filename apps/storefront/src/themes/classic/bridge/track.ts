@@ -162,13 +162,15 @@ export const track = () => {
           .filter(Boolean)
           .join(' · ');
       const excluded = options.lines.filter((l) => l.excluded).map(name);
+      const returnable = returnableLines(options);
       this.returnForm = {
         options,
-        lines: returnableLines(options).map((l) => ({
+        lines: returnable.map((l) => ({
           id: l.orderLineId,
           name: name(l),
           max: l.returnable,
-          quantity: 0,
+          // One item, one unit: already chosen.
+          quantity: returnable.length === 1 && l.returnable === 1 ? 1 : 0,
         })),
         excluded: excluded.length ? t('return.notReturnable', { items: excluded.join(', ') }) : '',
         until: options.until

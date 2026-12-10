@@ -202,6 +202,7 @@ The template's CSS uses one theme colour (`--theme-primary`), Tailwind's neutral
 They are fixed in one place, the colour variables, not the markup:
 - `--color-neutral-400` takes `neutral-500`'s value (4.74 on white);
 - `--color-red-500` takes the lightest red that passes both on white and on `red-50`, between `red-600` and `red-700`.
+- `--color-green-500` (found by the E2E's axe check on the order status badge: 2.11 on `green-50`) takes `green-700`'s value: 4.72 on `green-50`, 4.95 on white; `green-600` reaches only 3.1.
 
 Both are listed as approved departures, and the pixel diff shows them.
 

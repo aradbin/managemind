@@ -34,10 +34,13 @@
      * text and its sale/danger red are darkened just enough to reach WCAG AA
      * (4.5:1): neutral-400 takes neutral-500's value (4.73:1 on white), and
      * red-500 a quarter of the way from red-600 to red-700 (5.13:1 under white
-     * text, 4.70:1 on red-50).
+     * text, 4.70:1 on red-50). The success green, green-500 (the template's
+     * badges and "in stock"), takes green-700's value: 4.72:1 on green-50,
+     * 4.95:1 on white (green-600 reaches only 3.1:1).
      */
     --color-neutral-400: oklch(55.6% 0 0);
     --color-red-500: oklch(55.9% 0.237 27.37);
+    --color-green-500: oklch(52.7% 0.154 150.069);
 }
 
 @utility container {

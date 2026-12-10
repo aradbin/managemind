@@ -188,9 +188,11 @@ test('returns and refunds', async ({
     await shopper.getByLabel(s('track.number')).fill(orderNumber);
     await shopper.getByLabel(s('track.phone')).fill(phone);
     await shopper.getByRole('button', { name: s('track.submit') }).click();
-    await expect(shopper.locator('.order-head')).toContainText(orderNumber);
+    await expect(shopper.getByText(orderNumber).first()).toBeVisible();
+    // The order's return panel (the template's panel heading), then its form.
+    await expect(shopper.getByRole('heading', { name: s('return.title'), level: 4 })).toBeVisible();
     await shopper.getByRole('button', { name: s('return.request') }).click();
-    await expect(shopper.getByRole('heading', { name: s('return.title'), level: 2 })).toBeVisible();
+    await expect(shopper.getByLabel(s('return.reason'))).toBeVisible();
     // One item, one unit: already chosen.
     await expect(shopper.getByLabel(new RegExp(title))).toHaveValue('1');
     await shopper.getByLabel(s('return.reason')).selectOption('damaged');
