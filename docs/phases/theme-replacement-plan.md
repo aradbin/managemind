@@ -361,7 +361,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
 - **Speculation Rules:** prerender same-store links at `moderate` eagerness, for cacheable pages only: home, products, categories, collections, brands, static pages. Never for `/api/*`, cart, checkout, account, track, confirm, `/__preview` or `/orders/*`. Q10 covers the cost.
 - **While a page is prerendering** (`document.prerendering`): no analytics, pixel, attribution or consent side effects. They fire on `prerenderingchange`.
-- **View transitions:** Q9.
+- **View transitions:** none (D9).
 - **Browsers without support** work exactly as before. No `<ClientRouter />`.
 
 ## 11. Checks and documents
@@ -453,11 +453,12 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
 - **D8. The CSS is one cached file** (owner, Dec 9; Q8). `inlineStylesheets` goes from `'always'` to `'auto'`: the template's `app.css` (41–47 KB gzipped) becomes a file under `/_astro/`, cached permanently, and only tiny page-specific CSS stays inline. A shopper downloads it once instead of with every page, and pages in the edge cache and in prerendering are about 41 KB lighter. The cost is one more request before the first page paints, about one round trip on a cold visit. If Lighthouse on the preview shows it pushing a page past 2.5 s LCP, the owner is asked before switching back. phase-3-plan §8's "CSS goes into each page" is updated by the ADR.
 
+- **D9. No view transitions** (owner, Dec 10; Q9, option 1). The template has no page transitions, and adding them would be motion it doesn't have. A plain fade (`@view-transition { navigation: auto; }`, CSS only) can be proposed later as a separate change.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q8 are answered above as D1–D8.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q9 are answered above as D1–D9.
 
-9. **View transitions** add motion the template doesn't have, against "not improving". *Recommendation: leave them out.*
 10. **Speculation Rules** prerender pages on hover. Most are page-cache hits, but some cost Worker requests and API queries on the free plan. *Recommendation: yes, at `moderate`, on cacheable pages only.*
 11. **The visual check's fixture:** FleetCart's demo products and images loaded into a local database and R2, used locally only. Its screenshots in the report would show FleetCart's demo images. *Recommendation: yes; delete the fixture's images afterwards.*
 12. **Leftovers:** remove `design/storefront-redesign/` (the old boards), and remove `design/storefront-astro/` after the visual check? *Recommendation: remove both, as git history keeps them.*
