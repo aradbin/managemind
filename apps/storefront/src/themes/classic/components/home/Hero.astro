@@ -90,15 +90,19 @@ const many = slider.slides.length > 1;
                 </div>
 
                 <div class="flex h-full w-[30%] flex-col gap-6 px-3 max-[1800px]:w-[33%] max-[1600px]:w-[35%] max-[1255px]:w-[33.1%] max-[1199px]:hidden">
-                    {sliderBanners.map((banner) => (
-                        <a
-                            href={url(banner.url)}
-                            class="banner h-[calc(50%-12px)] bg-neutral-100"
-                            target={banner.target}
-                        >
-                            {banner.image && <img src={url(banner.image)} alt="Banner" class="h-full object-cover">}
-                        </a>
-                    ))}
+                    {sliderBanners.map((banner) => {
+                        // Ours: a banner that goes nowhere is no link.
+                        const Tag = banner.url === "#" ? "div" : "a";
+                        return (
+                            <Tag
+                                href={banner.url === "#" ? undefined : url(banner.url)}
+                                class="banner h-[calc(50%-12px)] bg-neutral-100"
+                                target={banner.url === "#" ? undefined : banner.target}
+                            >
+                                {banner.image && <img src={url(banner.image)} alt="Banner" class="h-full object-cover">}
+                            </Tag>
+                        );
+                    })}
                 </div>
             </div>
         </div>

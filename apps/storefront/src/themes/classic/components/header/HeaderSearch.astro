@@ -115,8 +115,13 @@ const searchCategory = params.get("category") ?? "";
 
                 <div
                     class="flex size-9 cursor-pointer items-center justify-center rounded-lg text-neutral-800 transition-colors duration-150 active:bg-neutral-900/5 lg:hidden [-webkit-tap-highlight-color:transparent]"
+                    role="button"
+                    tabindex="0"
+                    aria-label={trans("storefront::layouts.search")}
                     :class="showMiniSearch && 'invisible'"
                     @click="showMiniSearch = true"
+                    @keydown.enter.prevent="showMiniSearch = true"
+                    @keydown.space.prevent="showMiniSearch = true"
                 >
                     <Icon name="search" class="size-5.5" />
                 </div>

@@ -1,11 +1,19 @@
-// The storefront flows on the preview (phase-3-plan §9): a shopper browses
-// the demo store's home, a category with filters and sorting, a product with
-// the variant picker, search in English and in Bangla (a spelling variant), a
-// static page, the language switch with hreflang, and a missing page. Axe on
-// every page, at a phone and a desktop viewport. The demo catalog is seeded
-// by the preview's database step (scripts/demo/catalog.ts); previews pick a
-// store with ?store=, which a cookie then remembers. Each page type's own
-// JavaScript is held to the 50 KB budget.
+// The storefront flows on the preview (phase-3-plan §9), on the template
+// theme (theme-replacement-plan): a shopper browses the demo store's home, a
+// category with filters and sorting, a product with the variant picker,
+// search in English and in Bangla (a spelling variant), a static page, the
+// language switch with hreflang, and a missing page. Axe on every page, at a
+// phone and a desktop viewport. The demo catalog is seeded by the preview's
+// database step (scripts/demo/catalog.ts); previews pick a store with
+// ?store=, which a cookie then remembers. Every page is held to the one
+// JavaScript budget (D1).
+//
+// Where the template does a thing its own way, the flow checks that way
+// (§7.1 "Our UX patterns that go"): the template's filter sidebar instead of
+// the sheet and its chips, its side cart instead of the mini-cart, "Add to
+// Cart" on a card with options opening the product page instead of quick
+// add, its header instead of the slim pinned bar, recently viewed as a home
+// tab. The listing's filters and sort live in the page, not its address.
 import { expect, type Page, test } from '@playwright/test';
 import {
   answerConsent,
@@ -26,25 +34,73 @@ async function openStore(page: Page, store: string, path = '/') {
   await answerConsent(page);
 }
 
-/** A listing's "N products" line, as a number. */
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 1024;
+
+/** A listing's "Showing 1-20 of N results", as N; 0 when nothing was found. */
 async function productCount(page: Page): Promise<number> {
-  const text = await page.locator('main p.count').first().innerText();
-  return Number(/\d+/.exec(text)?.[0] ?? Number.NaN);
+  const showing = page.locator('[x-data="ProductIndex"] [x-text="showingResults"]');
+  const empty = page.getByRole('heading', { name: 'No products found!' });
+  await expect(showing.or(empty).first()).toBeVisible();
+  if (await empty.isVisible()) return 0;
+  return Number(/of (\d+)/.exec(await showing.innerText())?.[1] ?? Number.NaN);
 }
 
-/** Opens the filters where they fold away (the phone's sheet). */
-async function openFilters(page: Page, label: string) {
-  const details = page.locator('details.filters');
-  if (!(await details.evaluate((d: HTMLDetailsElement) => d.open))) {
-    await details.locator('summary', { hasText: label }).click();
+/** The template's filter sidebar: a panel on phones, opened by its button. */
+async function openFilters(page: Page) {
+  if (isPhone(page)) await page.getByRole('button', { name: 'Filters' }).click();
+}
+
+/** Each card's price as a shopper pays it: the sale price where there is one. */
+async function cardPrices(page: Page): Promise<number[]> {
+  const texts = await page
+    .locator('[data-listing-grid] > [x-data^="ProductCard"]')
+    .evaluateAll((cards) =>
+      cards.map(
+        (card) =>
+          (
+            card.querySelector('[x-text="formatCurrency(specialPrice)"]') ??
+            card.querySelector('[x-text="formatCurrency(regularPrice)"]')
+          )?.textContent ?? '',
+      ),
+    );
+  return texts.map((p) => Number(p.replace(/[^\d]/g, '')));
+}
+
+/** The header's search: typed and sent (the phone's field has no button). */
+/** The header's search field; on phones the template opens it from an icon. */
+async function openSearch(page: Page, field: string, button: string) {
+  const banner = page.getByRole('banner');
+  if (isPhone(page)) {
+    await banner
+      .getByRole('button', { name: button, exact: true })
+      .locator('visible=true')
+      .first()
+      .click();
   }
+  return banner.getByPlaceholder(field).locator('visible=true').first();
 }
 
-/** Applies ticked filters: on desktops they apply as they change, the phone's sheet has a button. */
-async function applyFilters(page: Page, label: string) {
-  const show = page.locator('details.filters').getByRole('button', { name: label });
-  if (await show.isVisible()) await show.click();
+async function searchFor(page: Page, field: string, button: string, text: string) {
+  const search = await openSearch(page, field, button);
+  await search.fill(text);
+  const send = page.getByRole('banner').getByRole('button', { name: button });
+  if (await send.isVisible()) await send.click();
+  else await search.press('Enter');
 }
+
+/** The product page's own Add to Cart: the buy bar's on phones. */
+const addToCart = (page: Page) =>
+  page.locator('button[type=submit]', { hasText: 'Add to Cart' }).locator('visible=true');
+
+/** A card in the listing grid. */
+const card = (page: Page, name: string) =>
+  page.locator('[data-listing-grid] > [x-data^="ProductCard"]', {
+    has: page.getByRole('link', { name, exact: true }),
+  });
+
+/** A card's Add to Cart in the listing grid. */
+const cardAdd = (page: Page, name: string) =>
+  card(page, name).getByRole('button', { name: 'Add to Cart' });
 
 test('browsing the English demo store', async ({ page }) => {
   await test.step('the home page', async () => {
@@ -61,38 +117,38 @@ test('browsing the English demo store', async ({ page }) => {
 
   await test.step('a category, filtered to what is in stock and sorted by price', async () => {
     await page.goto(`${STOREFRONT}/categories/sarees`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Sarees' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sarees' })).toBeAttached();
     // The counts come from the store's stock, which a preview branched from
-    // production doesn't share with the seed: the filter must give what its
-    // own count said, and leave nothing sold out.
-    expect(await productCount(page)).toBeGreaterThanOrEqual(2);
-    await openFilters(page, 'Filters');
+    // production doesn't share with the seed: the filter must leave nothing
+    // sold out, and no more than there was.
+    const all = await productCount(page);
+    expect(all).toBeGreaterThanOrEqual(2);
+    await openFilters(page);
     const inStock = page.getByLabel('In stock only');
-    const expected = Number(
-      (await page.locator('label.check', { has: inStock }).locator('.n').innerText()).trim(),
-    );
+    const asked = page.waitForResponse((r) => /\/api\/listings\/category\?.*stock=1/.test(r.url()));
     await inStock.check();
-    await applyFilters(page, 'Show products');
-    await expect(page).toHaveURL(/stock=1/);
-    await expect(page.locator('main p.count').first()).toHaveText(
-      expected === 1 ? '1 product' : `${expected} products`,
-    );
-    // What is applied shows as a chip that removes it.
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Applied filters' })
-        .getByRole('link', { name: 'Remove In stock' }),
-    ).toBeVisible();
-    await expect(page.locator('[data-listing-grid] .badge.out')).toHaveCount(0);
+    await asked;
+    await expect(inStock).toBeChecked();
+    if (isPhone(page)) await page.keyboard.press('Escape');
+    // The count and the cards settle together once the answer is drawn.
+    await expect
+      .poll(async () => (await cardPrices(page)).length === (await productCount(page)))
+      .toBe(true);
+    const left = await productCount(page);
+    expect(left).toBeGreaterThanOrEqual(1);
+    expect(left).toBeLessThanOrEqual(all);
+    await expect(page.locator('[data-listing-grid]').getByText('Out of Stock')).toHaveCount(0);
 
-    // With JavaScript the sort applies on change; its button is for no-JS visitors.
-    await expect(page.locator('form.sorter').getByRole('button', { name: 'Apply' })).toBeHidden();
-    await page.getByLabel('Sort by').selectOption('price_asc');
-    await expect(page).toHaveURL(/sort=price_asc/);
+    // The sort applies on change, still in stock only.
+    const sorted = page.waitForResponse((r) =>
+      /\/api\/listings\/category\?.*sort=price_asc.*stock=1/.test(r.url()),
+    );
+    await page.getByText('Featured', { exact: true }).locator('visible=true').click();
+    await page.getByText('Price: Low to High', { exact: true }).locator('visible=true').click();
+    await sorted;
     // Cheapest first, whatever the store's prices are now.
-    const prices = (
-      await page.locator('[data-listing-grid] .price > span:first-child').allInnerTexts()
-    ).map((p) => Number(p.replace(/[^\d]/g, '')));
+    await expect.poll(async () => (await cardPrices(page)).length).toBe(left);
+    const prices = await cardPrices(page);
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
     await expectAccessible(page, 'category with filters');
     await expectScriptBudget(page, 'a category');
@@ -109,23 +165,21 @@ test('browsing the English demo store', async ({ page }) => {
     await size.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await size.check({ force: true });
     await expect(page.locator('[data-sku]')).toHaveText('FAS-WHITE-COTTON-PANJABI-3');
-    await expect(page.locator('[data-stock]')).toHaveText('In stock, ready to ship');
-    await expect(page.getByText('Size: L')).toBeVisible();
+    await expect(page.locator('[data-stock]')).toHaveText('In stock');
+    await expect(page.getByRole('group', { name: 'Size: L' })).toBeVisible();
     await expect(page.locator('script[type="application/ld+json"]').first()).toBeAttached();
     await expectAccessible(page, 'product page');
     await expectScriptBudget(page, 'a product page');
-    await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+    await addToCart(page).click();
     await expectAddedToCart(page);
     await expectAccessible(page, 'product page after Add to cart');
-    // The desktop's mini-cart is a modal panel.
+    // The side cart closes with Escape.
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('complementary', { name: 'My Cart' })).toBeHidden();
   });
 
   await test.step('search in English', async () => {
-    // The header's own search (the slim bar pinned on scroll has another).
-    const search = page.getByRole('banner').getByRole('search');
-    await search.getByLabel('Search products').fill('saree');
-    await search.getByRole('button', { name: 'Search' }).click();
+    await searchFor(page, 'What are you looking for?', 'Search', 'saree');
     await expect(page).toHaveURL(/\/search\?q=saree/);
     await expect(page.getByRole('link', { name: 'Red Jamdani saree', exact: true })).toBeVisible();
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
@@ -140,8 +194,19 @@ test('browsing the English demo store', async ({ page }) => {
 
   await test.step('the language switch keeps the page', async () => {
     await page.goto(`${STOREFRONT}/products/red-jamdani-saree`);
-    // The top bar, the phone header and the footer each have it.
-    await page.getByRole('link', { name: 'বাংলা' }).first().click();
+    if (isPhone(page)) {
+      // The side menu's More tab, where the top bar is hidden.
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await page
+        .getByRole('complementary', { name: 'Menu' })
+        .getByText('More', { exact: true })
+        .click();
+      await page.getByRole('link', { name: /^বাংলা/ }).click();
+    } else {
+      // The top bar's language menu.
+      await page.getByText('English', { exact: true }).locator('visible=true').click();
+      await page.getByText('বাংলা', { exact: true }).locator('visible=true').click();
+    }
     await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
     await expect(page).toHaveURL(/\/bn\/products\//);
     await expect(page.getByRole('heading', { level: 1, name: 'লাল জামদানি শাড়ি' })).toBeVisible();
@@ -155,100 +220,125 @@ test('browsing the English demo store', async ({ page }) => {
   await test.step('a missing product is a 404 with the store around it', async () => {
     const res = await page.goto(`${STOREFRONT}/products/no-such-product`);
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Oops! Page Not Found.' }),
+    ).toBeVisible();
+    // The header, or on phones the bottom bar, still leads to the cart.
+    await expect(
+      page
+        .getByRole('link', { name: /^(\d+ )?Cart$/ })
+        .locator('visible=true')
+        .first(),
+    ).toBeVisible();
     await expectAccessible(page, 'not found');
   });
 });
 
 test('adding from a card, and recently viewed products', async ({ page }) => {
-  await test.step('Add to cart on a card adds it there', async () => {
+  await test.step('Add to Cart on a card adds it there', async () => {
     await openStore(page, 'demo', '/categories/sarees');
-    const add = page.getByRole('button', { name: /^Add .+ to cart$/ }).first();
+    const add = cardAdd(page, 'Blue cotton saree');
     await add.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await add.click();
-    await expect(page.getByRole('status').filter({ hasText: 'Added · View cart' })).toBeVisible();
-    await expect(page.locator('[data-cart-count]:visible').first()).not.toHaveText('');
+    await expectAddedToCart(page);
+    await expect(
+      page.getByRole('complementary', { name: 'My Cart' }).getByRole('link', {
+        name: 'Blue cotton saree',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 
-  await test.step('Choose options picks a size without leaving the list', async () => {
+  await test.step('a card with options opens its product page to choose', async () => {
     await page.goto(`${STOREFRONT}/categories/panjabis`);
-    const choose = page.getByRole('link', { name: 'Choose options for White cotton panjabi' });
-    await choose.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await choose.click();
-    const dialog = page.getByRole('dialog', { name: 'White cotton panjabi' });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'L', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'L', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expectAccessible(page, 'quick-add picker');
-    await dialog.getByRole('button', { name: 'Add to cart' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole('link', { name: 'Added · View cart' }).first()).toBeVisible();
+    // The template's card has no Add to Cart for a product with options:
+    // the whole card leads to the product page.
+    await expect(card(page, 'White cotton panjabi')).toBeVisible();
+    await expect(cardAdd(page, 'White cotton panjabi')).toHaveCount(0);
+    const name = card(page, 'White cotton panjabi').getByRole('link', {
+      name: 'White cotton panjabi',
+      exact: true,
+    });
+    await name.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await name.click();
+    await expect(page).toHaveURL(/\/products\/white-cotton-panjabi/);
+    const size = page.getByRole('radio', { name: 'L', exact: true });
+    await size.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await size.check({ force: true });
+    await expect(page.getByRole('group', { name: 'Size: L' })).toBeVisible();
+    await addToCart(page).click();
+    await expectAddedToCart(page);
+    await expectAccessible(page, 'product page after choosing options');
+    await page.keyboard.press('Escape');
   });
 
-  await test.step('a product page lists the products viewed before it', async () => {
+  await test.step('the home page lists the products viewed', async () => {
     await page.goto(`${STOREFRONT}/products/red-jamdani-saree`);
     await page.goto(`${STOREFRONT}/products/white-cotton-panjabi`);
-    const recent = page.getByRole('region', { name: 'Recently viewed' });
+    await page.goto(`${STOREFRONT}/`);
+    // The home page's "Hot Best Sellers" section has the tab.
+    const panel = page.locator('section[data-section]', {
+      has: page.getByText('Recently Viewed', { exact: true }),
+    });
+    const tab = panel.getByText('Recently Viewed', { exact: true }).locator('visible=true');
+    await tab.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await tab.click();
+    await expect(panel.getByRole('link', { name: 'Red Jamdani saree', exact: true })).toBeVisible();
     await expect(
-      recent.getByRole('link', { name: 'Red Jamdani saree', exact: true }),
+      panel.getByRole('link', { name: 'White cotton panjabi', exact: true }),
     ).toBeVisible();
-    // Not the product on screen.
-    await expect(
-      recent.getByRole('link', { name: 'White cotton panjabi', exact: true }),
-    ).toHaveCount(0);
-    await expectAccessible(page, 'product page with recently viewed');
-    await recent.getByRole('button', { name: 'Clear history' }).click();
-    await expect(recent).toBeHidden();
-    await page.reload();
-    await expect(page.getByRole('region', { name: 'Recently viewed' })).toBeHidden();
+    await expectAccessible(page, 'home with recently viewed');
   });
 });
 
 test('the cart and checkout', async ({ page }) => {
-  await openStore(page, 'demo', '/categories/sarees');
-  const add = page.getByRole('button', { name: /^Add .+ to cart$/ }).first();
-  await add.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await add.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added · View cart' })).toBeVisible();
+  await openStore(page, 'demo', '/products/blue-cotton-saree');
+  await addToCart(page).click();
+  await expectAddedToCart(page);
 
   await test.step('the cart', async () => {
     await page.goto(`${STOREFRONT}/cart`);
-    await expect(page.getByRole('heading', { level: 2, name: 'Order summary' })).toBeVisible();
-    await expect(page.getByText('1 item', { exact: true })).toBeVisible();
+    // On phones the template's summary gives way to a checkout bar.
+    if (!isPhone(page)) {
+      await expect(page.getByRole('heading', { level: 2, name: 'Cart Summary' })).toBeVisible();
+    }
+    await expect(page.getByText('1 item', { exact: true }).first()).toBeVisible();
+    await expect(
+      page
+        .getByRole('link', { name: /^Checkout/ })
+        .locator('visible=true')
+        .first(),
+    ).toBeVisible();
     await expectAccessible(page, 'cart');
   });
 
-  await test.step('checkout: problems listed, then the area found by typing', async () => {
+  await test.step('checkout: problems shown, then the area found by typing', async () => {
     await page.goto(`${STOREFRONT}/checkout`);
-    await expect(page.getByText('Secure checkout')).toBeVisible();
-    // The pay bar's button on phones, the summary's on desktops: the same one.
-    await page.getByRole('button', { name: 'Place order' }).click();
-    const problems = page.getByRole('alert').filter({ hasText: 'Please check these:' });
-    await expect(problems.getByRole('link', { name: /^Mobile number:/ })).toBeVisible();
-    await expect(page.locator('#c-phone')).toBeFocused();
+    // The template shows its "Secure checkout" line from tablets up.
+    if (!isPhone(page)) await expect(page.getByText('Secure checkout')).toBeVisible();
+    await page.getByRole('button', { name: 'Place Order' }).click();
+    // Each field says what is wrong, and the first one takes the focus.
+    await expect(page.locator('[data-checkout-error]').first()).toHaveText('Please fill this in.');
+    await expect(page.locator('#customer-phone')).toBeFocused();
     await expectAccessible(page, 'checkout with problems');
     await pickArea(page, { name: 'Dhanm', id: 513 });
-    await expect(page.locator('[data-area-chosen]')).toContainText('Dhanmondi');
+    await expect(page.locator('#area')).toHaveValue(/Dhanmondi/);
+    await expect(page.locator('[data-delivery-note]')).toContainText('৳');
   });
 });
 
-// The states the store or the server can put checkout in
-// (design/storefront-redesign: Checkout's scenarios). The demo store stays
-// open and serves everywhere for the other tests, so the API's answers are
-// stood in for here; the answers themselves are tested in the API's suite.
+// The states the store or the server can put checkout in. The demo store
+// stays open and serves everywhere for the other tests, so the API's answers
+// are stood in for here; the answers themselves are tested in the API's suite.
 test('checkout when the store or the server says no', async ({ page }) => {
-  await openStore(page, 'demo', '/categories/sarees');
-  const add = page.getByRole('button', { name: /^Add .+ to cart$/ }).first();
-  await add.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await add.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added · View cart' })).toBeVisible();
+  await openStore(page, 'demo', '/products/blue-cotton-saree');
+  await addToCart(page).click();
+  await expectAddedToCart(page);
   await page.goto(`${STOREFRONT}/checkout`);
-  await page.locator('#c-phone').fill('01711000123');
-  await page.locator('#c-name').fill('Test Shopper');
-  await page.locator('#c-line').fill('House 1, Road 2');
+  await page.locator('#customer-phone').fill('01711000123');
+  await page.locator('#name').fill('Test Shopper');
+  await page.locator('#line').fill('House 1, Road 2');
   const orders = '**/api/checkout/orders*';
 
   await test.step('an area the store does not serve, as soon as it is picked', async () => {
@@ -257,15 +347,16 @@ test('checkout when the store or the server says no', async ({ page }) => {
       await route.fulfill({ response: res, json: { ...(await res.json()), zone: null } });
     });
     await pickArea(page, { name: 'Dhanm', id: 513 });
-    await expect(page.locator('#c-area-e')).toHaveText('The store doesn’t deliver to this area.');
+    await expect(page.locator('[data-checkout-error]')).toHaveText(
+      'The store doesn’t deliver to this area.',
+    );
     await expect(page.locator('[data-delivery-note]')).toContainText(
-      'Ask the store whether they can deliver here',
+      'The store doesn’t deliver to this area.',
     );
     await page.unroute('**/api/cart/area*');
-    await page.getByRole('button', { name: 'Change' }).click();
     await pickArea(page, { name: 'Dhanm', id: 513 });
-    await expect(page.locator('[data-delivery-note]')).toContainText('Delivery in about');
-    await expect(page.locator('#c-area-e')).toBeEmpty();
+    await expect(page.locator('[data-delivery-note]')).toContainText('days');
+    await expect(page.locator('[data-checkout-error]')).toHaveCount(0);
   });
 
   await test.step('prices changed: the new total, the line marked', async () => {
@@ -276,8 +367,8 @@ test('checkout when the store or the server says no', async ({ page }) => {
       cart.lines[0].unitPrice += 5000;
       await route.fulfill({ response: res, json: cart });
     });
-    await page.getByRole('button', { name: 'Place order' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Prices changed' })).toBeFocused();
+    await page.getByRole('button', { name: 'Place Order' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Prices changed' })).toBeVisible();
     await expect(page.getByText(/^Was ৳[\d,]+, now ৳[\d,]+$/)).toBeVisible();
     await page.unroute('**/api/cart?*');
     await page.unroute(orders);
@@ -289,7 +380,7 @@ test('checkout when the store or the server says no', async ({ page }) => {
     await page.route('**/api/checkout/otp/verify*', (r) =>
       r.fulfill({ json: { otpToken: 'token' } }),
     );
-    await page.getByRole('button', { name: 'Place order' }).click();
+    await page.getByRole('button', { name: 'Place Order' }).click();
     const dialog = page.getByRole('dialog', { name: 'Confirm your mobile number' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('01711-000123')).toBeVisible();
@@ -311,40 +402,38 @@ test('checkout when the store or the server says no', async ({ page }) => {
     await expect(
       page.getByRole('heading', { name: 'The store is not taking orders right now.' }),
     ).toBeVisible();
-    await expect(page.locator('[data-checkout]')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Place Order' })).toBeHidden();
     await expect(page.getByRole('link', { name: 'Back to cart' }).last()).toBeVisible();
     await expectAccessible(page, 'checkout paused');
     await page.unroute(orders);
   });
 });
 
-test('the slim bar pinned on scroll, and search suggestions', async ({ page }) => {
+test('the header stays on scroll, and search suggestions', async ({ page }) => {
   await openStore(page, 'demo', '/categories/sarees');
-  const pinned = page.locator('[data-pinned]');
-  await expect(pinned).toBeHidden();
+  const header = page.getByRole('banner');
   await page.mouse.wheel(0, 1200);
-  await expect(pinned).toBeVisible();
-  // Its menu button goes back up and opens All categories.
-  await pinned.getByRole('button', { name: 'All categories' }).click();
-  await expect(page.locator('#site-menu')).toHaveAttribute('open', '');
-  await page.keyboard.press('Escape');
-
-  const search = page.getByRole('banner').getByRole('search');
-  await search.getByLabel('Search products').fill('sar');
-  const list = page.getByRole('listbox', { name: 'Suggestions' });
-  await expect(list.getByRole('option', { name: 'Sarees' })).toBeVisible();
-  await expect(list.getByRole('option', { name: 'See all results for “sar”' })).toBeVisible();
+  // The template's header sticks to the top (on phones the cart is on the bottom bar).
+  await expect(
+    page
+      .getByRole('link', { name: /^(\d+ )?Cart$/ })
+      .locator('visible=true')
+      .first(),
+  ).toBeInViewport();
+  const field = await openSearch(page, 'What are you looking for?', 'Search');
+  await expect(field).toBeInViewport();
+  await field.fill('sar');
+  // Categories first, then products, each a link.
+  await expect(header.getByRole('link', { name: 'Sarees', exact: true }).first()).toBeVisible();
+  await expect(header.getByRole('link', { name: /^Red Jamdani saree/ }).first()).toBeVisible();
   await expectAccessible(page, 'search suggestions');
 });
 
 test('searching the demo store in Bangla with another spelling', async ({ page }) => {
   await openStore(page, 'demo', '/bn');
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
-  // The header's own search (the slim bar pinned on scroll has another).
-  const search = page.getByRole('banner').getByRole('search');
   // The product is "সিলেটি চা পাতা"; shoppers often type ী for ি.
-  await search.getByLabel('পণ্য খুঁজুন').fill('সিলেটী চা');
-  await search.getByRole('button', { name: 'খুঁজুন' }).click();
+  await searchFor(page, 'কী খুঁজছেন?', 'খুঁজুন', 'সিলেটী চা');
   await expect(page.getByRole('link', { name: 'সিলেটি চা পাতা', exact: true })).toBeVisible();
   await expectAccessible(page, 'Bangla search results');
 
@@ -361,7 +450,9 @@ test('searching the demo store in Bangla with another spelling', async ({ page }
   await page.getByRole('link', { name: 'ইনস্ট্যান্ট কফি', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('ইনস্ট্যান্ট কফি');
   // The header suggests a category from Banglish too.
-  const field = page.getByRole('banner').getByRole('combobox');
+  const field = await openSearch(page, 'কী খুঁজছেন?', 'খুঁজুন');
   await field.fill('chal');
-  await expect(page.getByRole('option', { name: 'চাল ও ডাল' })).toBeVisible();
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'চাল ও ডাল', exact: true }).first(),
+  ).toBeVisible();
 });

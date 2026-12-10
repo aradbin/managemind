@@ -162,7 +162,7 @@ const error = (field: string) => (
                                     aria-autocomplete="list"
                                     aria-controls="address-area-list"
                                     :aria-expanded="area.open"
-                                    :aria-activedescendant="area.active >= 0 ? `address-area-${area.active}` : null"
+                                    :aria-activedescendant="area.open && area.active >= 0 ? `address-area-${area.active}` : null"
                                     x-model="area.query"
                                     @input="searchArea"
                                     @keydown.down.prevent="moveArea(1)"
@@ -181,6 +181,7 @@ const error = (field: string) => (
                                             <li
                                                 :id="`address-area-${index}`"
                                                 role="option"
+                                                :data-area="place.area[0]"
                                                 :aria-selected="index === area.active"
                                                 class="cursor-pointer rounded-xl px-3 py-2 text-sm leading-5 transition-colors duration-150"
                                                 :class="index === area.active && 'bg-neutral-100/70'"

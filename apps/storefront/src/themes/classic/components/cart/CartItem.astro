@@ -10,6 +10,8 @@ const { compact = false, class: className } = Astro.props;
 <li x-data="CartItem(cartItem)" class={cx(["flex", { "gap-3.5 py-4": !compact, "gap-3 py-3": compact }], className)}>
     <a
         :href="productUrl"
+        tabindex="-1"
+        aria-hidden="true"
         class={cx("flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-white", {
             "size-23 rounded-xl": !compact,
             "size-18 rounded-lg p-1": compact,

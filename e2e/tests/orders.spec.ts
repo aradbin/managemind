@@ -502,7 +502,7 @@ test('orders, promotions and accounts', async ({
     const form = shopper.locator('form[data-address]');
     await form.getByLabel(s('account.name'), { exact: true }).fill('E2E Shopper');
     await form.getByLabel(s('account.phone'), { exact: true }).fill('01711000123');
-    await pickArea(shopper, { name: 'Dhanm', id: 513 }, 'ad');
+    await pickArea(shopper, { name: 'Dhanm', id: 513 }, 'address-area');
     await form.getByLabel(s('checkout.line'), { exact: true }).fill('House 1, Road 2');
     await expectAccessible(shopper, 'account address form');
     await form.getByRole('button', { name: s('account.save') }).click();

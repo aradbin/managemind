@@ -131,7 +131,7 @@ const schemaMarkup = {
         class="page-template"
         data-theme-color={site.themeColor}
     >
-        <div x-data="App" class="wrapper">
+        <div x-data="App" class="wrapper" @keydown.escape.window="hideOverlay()">
             <TopNote />
             <TopNav />
             <Header />

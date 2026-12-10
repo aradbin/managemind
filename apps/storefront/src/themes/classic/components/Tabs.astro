@@ -1,5 +1,6 @@
 ---
 // <x-storefront::tabs>
+// Ours: role, tabindex and keys, so the tabs work from a keyboard.
 import TabsNav from "./TabsNav.astro";
 import { cx } from "../lib/cx";
 
@@ -9,14 +10,32 @@ const names: string[] = tabs.map((tab: any) => (typeof tab === "string" ? tab : 
 {bar ? (
     <TabsNav>
         {names.map((tab, key) => (
-            <li class="tab-item" :class={`classes(${key})`} @click={`changeTab(${key})`}>{tab}</li>
+            <li
+                class="tab-item"
+                role="tab"
+                tabindex="0"
+                :class={`classes(${key})`}
+                :aria-selected={`activeTab === tab(${key})`}
+                @click={`changeTab(${key})`}
+                @keydown.enter.prevent={`changeTab(${key})`}
+                @keydown.space.prevent={`changeTab(${key})`}
+            >{tab}</li>
         ))}
     </TabsNav>
 ) : (
     <div class={cx("max-md:flex max-md:max-w-full max-md:overflow-x-auto max-md:pb-2.5 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden", className)}>
-        <ul class="flex gap-2 max-md:min-w-full max-md:shrink-0 max-md:justify-center max-md:gap-1.5">
+        <ul role="tablist" class="flex gap-2 max-md:min-w-full max-md:shrink-0 max-md:justify-center max-md:gap-1.5">
             {names.map((tab, key) => (
-                <li class="tab-item" :class={`classes(${key})`} @click={`changeTab(${key})`}>{tab}</li>
+                <li
+                class="tab-item"
+                role="tab"
+                tabindex="0"
+                :class={`classes(${key})`}
+                :aria-selected={`activeTab === tab(${key})`}
+                @click={`changeTab(${key})`}
+                @keydown.enter.prevent={`changeTab(${key})`}
+                @keydown.space.prevent={`changeTab(${key})`}
+            >{tab}</li>
             ))}
         </ul>
     </div>

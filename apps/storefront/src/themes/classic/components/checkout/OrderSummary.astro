@@ -48,7 +48,7 @@ import { trans } from "../../lib/trans";
                     <ul class="flex flex-col gap-4">
                         <template x-for="cartItem in cart.items" :key="cartItem.id">
                             <li x-data="CartItem(cartItem)" class="flex items-center gap-4">
-                                <a :href="productUrl" class="relative flex size-16 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white">
+                                <a :href="productUrl" tabindex="-1" aria-hidden="true" class="relative flex size-16 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white">
                                     <template x-if="hasBaseImage">
                                         <img :src="baseImage" :alt="productName" class="size-full rounded-xl object-contain" />
                                     </template>

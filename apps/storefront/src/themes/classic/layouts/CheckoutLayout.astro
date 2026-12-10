@@ -90,7 +90,7 @@ const fleetCart = {
     </head>
 
     <body class="page-template bg-white" data-theme-color={site.themeColor}>
-        <div x-data="App" class="wrapper flex min-h-dvh flex-col">
+        <div x-data="App" class="wrapper flex min-h-dvh flex-col" @keydown.escape.window="hideOverlay()">
             <slot name="header" />
 
             <slot />

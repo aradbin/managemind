@@ -36,6 +36,7 @@ const flags = [
                 <Input
                     type="number"
                     id="price-from"
+                    aria-label={t("listing.priceFrom")}
                     class="disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
                     min="0"
                     step="any"
@@ -49,6 +50,7 @@ const flags = [
                 <Input
                     type="number"
                     id="price-to"
+                    aria-label={t("listing.priceTo")}
                     class="disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
                     min="0"
                     step="any"
@@ -58,7 +60,13 @@ const flags = [
                 />
             </div>
 
-            <div x-ref="priceRange" class="price-range" @change="fetchProducts"></div>
+            <div
+                x-ref="priceRange"
+                class="price-range"
+                data-label-from={t("listing.priceFrom")}
+                data-label-to={t("listing.priceTo")}
+                @change="fetchProducts"
+            ></div>
         </form>
     </div>
 

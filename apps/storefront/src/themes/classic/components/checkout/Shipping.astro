@@ -22,7 +22,7 @@ const { t } = pageCtx();
     </div>
 
     <template x-if="hasShippingMethod">
-        <div class="overflow-hidden rounded-xl border border-neutral-300">
+        <div class="overflow-hidden rounded-xl border border-neutral-300" data-delivery-note>
             <template x-for="(shippingMethod, key) in cart.availableShippingMethods" :key="key">
                 <div class="border-b border-neutral-200 last:border-b-0">
                     <label class="flex cursor-pointer items-center gap-3 px-4 py-4">
@@ -56,7 +56,7 @@ const { t } = pageCtx();
     </template>
 
     <template x-if="cartFetched && !hasShippingMethod">
-        <div class="rounded-xl border border-neutral-300 px-4 py-4 text-sm" :class="unserved ? 'text-red-500' : 'text-neutral-500'">
+        <div class="rounded-xl border border-neutral-300 px-4 py-4 text-sm" :class="unserved ? 'text-red-500' : 'text-neutral-500'" data-delivery-note>
             <span x-show="unserved">{t("checkout.noDelivery")}</span>
             <span x-show="!unserved">{t("checkout.chooseArea")}</span>
         </div>

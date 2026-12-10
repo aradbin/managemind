@@ -17,8 +17,13 @@ const skeletons = Array.from({ length: 8 });
                 {tabs.map((tab, key) => (
                     <li
                         class="tab-item"
+                        role="tab"
+                        tabindex="0"
                         :class={`classes(${key})`}
+                        :aria-selected={`activeTab === tab(${key})`}
                         @click={`changeTab(${key})`}
+                        @keydown.enter.prevent={`changeTab(${key})`}
+                        @keydown.space.prevent={`changeTab(${key})`}
                     >
                         {tab}
                     </li>

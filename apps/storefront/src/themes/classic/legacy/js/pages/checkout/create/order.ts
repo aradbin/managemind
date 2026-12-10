@@ -53,9 +53,11 @@ export default (): CheckoutPart => ({
         this.errors.record(errors);
 
         this.$nextTick(() => {
-            document
-                .querySelector("[data-checkout-error]")
-                ?.parentElement?.scrollIntoView({ behavior: "smooth", block: "center" });
+            const field = document.querySelector("[data-checkout-error]")?.parentElement;
+
+            field?.scrollIntoView({ behavior: "smooth", block: "center" });
+            // Ours: the first wrong field takes the focus too, for keyboards and screen readers.
+            field?.querySelector<HTMLElement>("input, select, textarea")?.focus({ preventScroll: true });
         });
     },
 

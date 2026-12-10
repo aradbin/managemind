@@ -26,6 +26,11 @@ export default (): ProductIndexMixin => ({
                 to: (value: number) => Math.round(value),
                 from: (value: string) => Number(value),
             },
+            // Ours: the handles are named for screen readers.
+            handleAttributes: [
+                { "aria-label": this.$refs.priceRange.dataset.labelFrom ?? "" },
+                { "aria-label": this.$refs.priceRange.dataset.labelTo ?? "" },
+            ],
         });
 
         this.$refs.priceRange.noUiSlider.disable();

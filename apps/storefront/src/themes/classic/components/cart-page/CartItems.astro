@@ -66,7 +66,7 @@ const grid = "grid grid-cols-[minmax(0,1fr)_8.5rem_6.5rem_2.25rem] items-center 
             <template x-for="cartItem in $store.cart.items" :key="cartItem.id">
                 <li x-data="CartItem(cartItem)" class={`${grid} px-5 py-5 xl:px-6`}>
                     <div class="flex min-w-0 items-center gap-3 xl:gap-4">
-                        <a :href="productUrl" class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-white xl:size-20">
+                        <a :href="productUrl" tabindex="-1" aria-hidden="true" class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-white xl:size-20">
 <template x-if="hasBaseImage">
                                 <img :src="baseImage" class="size-full object-contain" :alt="productName" loading="lazy" />
                             </template>

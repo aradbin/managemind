@@ -21,7 +21,7 @@ import {
   storeTag,
 } from '@managemind/shared/storefront/cache';
 import { type ListingQuery, parseListingQuery } from '@managemind/shared/storefront/listing';
-import { searchKey, searchKeyMatches } from '@managemind/shared/storefront/search-key';
+import { searchKey, searchKeyMatches, searchText } from '@managemind/shared/storefront/search-key';
 import type { SitemapPart } from '@managemind/shared/storefront/urls';
 import { eq, sql } from 'drizzle-orm';
 import { type ShopFacts, shopFacts, takesOnlinePayment } from '../catalog/legal';
@@ -346,8 +346,14 @@ export async function searchSuggestions(
   const tags = [storeTag(tx.tenantId), listsTag(tx.tenantId)];
   if (!query.q) return { data: { categories: [], products: [], remaining: 0 }, tags };
   const key = searchKey(query.q);
+  const typed = searchText(query.q).split(/\s+/).filter(Boolean);
+  // By spelling (every typed word starts a word of the name) or by sound.
+  const spelled = (name: string) => {
+    const words = searchText(name).split(/\s+/);
+    return typed.every((t) => words.some((w) => w.startsWith(t)));
+  };
   const categories = (await storeCategories(tx, lang))
-    .filter((c) => searchKeyMatches(searchKey(c.name), key))
+    .filter((c) => spelled(c.name) || searchKeyMatches(searchKey(c.name), key))
     .slice(0, 5);
   const listing = await listPublishedProducts(
     tx,

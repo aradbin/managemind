@@ -66,7 +66,7 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
             >
                 <span class="size-1.5 rounded-full bg-green-500"></span>
 
-                <span x-text={`doesManageStock ? trans('storefront::product.left_in_stock', { count: item.qty }) : ${js(trans("storefront::product.in_stock"))}`}>{item.does_manage_stock ? trans("storefront::product.left_in_stock", { count: item.qty }) : trans("storefront::product.in_stock")}</span>
+                <span data-stock x-text={`doesManageStock ? trans('storefront::product.left_in_stock', { count: item.qty }) : ${js(trans("storefront::product.in_stock"))}`}>{item.does_manage_stock ? trans("storefront::product.left_in_stock", { count: item.qty }) : trans("storefront::product.in_stock")}</span>
             </span>
 
             <span
@@ -86,7 +86,7 @@ const fewTaxonomies = product.categories.length <= 1 && product.tags.length === 
             >
                 <span>{trans("storefront::product.sku")}</span>
 
-                <span class="truncate font-medium text-neutral-800" x-text="item.sku">{item.sku}</span>
+                <span class="truncate font-medium text-neutral-800" data-sku x-text="item.sku">{item.sku}</span>
             </span>
         </div>
 

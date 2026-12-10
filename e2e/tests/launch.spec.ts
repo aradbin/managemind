@@ -80,7 +80,7 @@ test('onboarding, billing and closing a store', async ({ browser, viewport }, in
       ownerName: 'Launch Owner',
       kind: 'test',
       plan: 'স্টার্টার',
-      preset: 'grocery',
+      preset: 'general',
     });
     await expectAccessible(admin, 'store page');
     // The owner is told where the admin is.

@@ -133,7 +133,6 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
   expect(csp, `Content Security Policy on ${screen}`).toEqual([]);
 }
 
-/** Our JavaScript on a store page, compressed, stays under 50 KB (phase-3-plan §8). */
 /**
  * One JavaScript budget for every page (theme-replacement-plan D1): what a
  * cold visit downloads before anything is tapped, gzipped. The theme is the
@@ -143,25 +142,16 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
 const SCRIPT_BUDGET = 80 * 1024;
 
 /**
- * Astro inlines the theme's scripts into each page, so the budget is measured
- * on the rendered page: inline scripts plus any script files, gzipped. Meta's
- * and Google's tags load only after consent, and Turnstile only on the pages
- * that need it; they are not ours to count.
- */
-/**
- * After Add to cart on a product page: the mini-cart panel opens on desktops,
- * and a note shows above the buy bar on phones.
+ * After Add to cart: the template's side cart opens with the cart, at every
+ * width, and the header's count shows (theme-replacement-plan §7.1: the side
+ * cart replaced the desktop mini-cart and the phone's note).
  */
 export async function expectAddedToCart(page: Page): Promise<void> {
-  await expect(
-    page.locator('[data-mini-cart][open], [data-added-toast]:not([hidden])'),
-  ).toBeVisible();
+  const cart = page.getByRole('complementary', { name: /^(My Cart|আমার কার্ট)$/ });
+  await expect(cart).toBeVisible();
+  await expect(cart.getByRole('link', { name: /^(Checkout|চেকআউট)$/ })).toBeVisible();
 }
 
-/**
- * Checkout's Area field: types the area's name and picks it by ID from the
- * list, which also tells two areas of the same name apart.
- */
 /**
  * Answers the cookie banner when the store shows one (a store with tracking
  * tags; on phones it covers the pinned checkout and Place order bars). The
@@ -175,19 +165,24 @@ export async function answerConsent(page: Page): Promise<void> {
     .then(() => true)
     .catch(() => false);
   if (!shown) return;
-  await consent.getByRole('button', { name: /^(Reject|প্রত্যাখ্যান করুন)$/ }).click();
+  await consent.getByRole('button', { name: /^(Decline|না)$/ }).click();
   await expect(consent).toBeHidden();
 }
 
+/**
+ * Checkout's Area field: types the area's name and picks it by ID from the
+ * list, which also tells two areas of the same name apart.
+ */
 export async function pickArea(
   page: Page,
   area: { name: string; id: number | string },
-  /** The field's id prefix: `c` on checkout, `ad` in the account's address form. */
-  prefix = 'c',
+  /** The field's id: `area` on checkout, `address-area` in the account's address form. */
+  field = 'area',
 ): Promise<void> {
-  await page.locator(`#${prefix}-area-q`).fill(area.name);
-  await page.locator(`#${prefix}-area-list [role="option"][data-area="${area.id}"]`).click();
-  await expect(page.locator(`#${prefix}-area-field [data-area-chosen]`)).toBeVisible();
+  await page.locator(`#${field}`).fill(area.name);
+  await page.locator(`#${field}-list [role="option"][data-area="${area.id}"]`).click();
+  // The field then shows the area picked, with its district.
+  await expect(page.locator(`#${field}`)).toHaveValue(new RegExp(`^${area.name}`));
 }
 
 /**
@@ -271,7 +266,7 @@ export interface NewStore {
   kind?: 'client' | 'demo' | 'test';
   /** Part of the plan's name as the list shows it; no plan when left out. */
   plan?: string;
-  preset?: 'general' | 'fashion' | 'grocery';
+  preset?: 'general';
 }
 
 /** Platform → New store, step by step on a phone, all at once on a desktop (phase-5b-plan §3.2). */
