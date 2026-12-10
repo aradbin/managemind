@@ -1,0 +1,111 @@
+---
+// Ours, designed by the agent (theme-replacement-plan §2.2): the page behind
+// the SMS link to confirm or cancel a cash on delivery order. The template has
+// none; it is its order complete page (checkout layout, the narrow column,
+// the order summary card with its totals and the two buttons). Confirm and
+// Cancel are buttons, so a link preview fetching the page changes nothing.
+// bridge/confirm.ts.
+import type { StoreMessageKey } from "../../../i18n";
+import type { PageContext } from "../../../lib/page";
+import { pageHead } from "../bridge/server/head";
+import CheckoutLayout from "../layouts/CheckoutLayout.astro";
+import CompleteHeader from "../components/checkout/CompleteHeader.astro";
+
+interface Props {
+    ctx: PageContext;
+}
+
+const { ctx } = Astro.props;
+const { t } = ctx;
+const head = pageHead(ctx, { title: t("confirm.title"), noindex: true });
+const keys: StoreMessageKey[] = [
+    "confirm.order",
+    "confirm.total",
+    "confirm.cod",
+    "confirm.area",
+    "confirm.noConfirm",
+    "confirm.confirmed",
+    "confirm.noted",
+    "confirm.cancelled",
+    "confirm.gone",
+    "confirm.locked",
+];
+const button = "relative flex h-10 cursor-pointer items-center justify-center rounded-full px-6 text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-65";
+---
+<CheckoutLayout route="confirm" head={head} keys={keys}>
+    <CompleteHeader slot="header" />
+
+    <main x-data="ConfirmOrder" class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-10 sm:px-6">
+        <div class="text-center">
+            <h1 class="text-2xl font-medium text-neutral-900">{t("confirm.title")}</h1>
+
+            <p x-show="!done" class="mt-2 text-sm text-neutral-500">{t("confirm.intro")}</p>
+        </div>
+
+        <template x-if="notice">
+            <div role="alert" class="rounded-xl border border-neutral-300 px-4 py-4 text-sm text-red-500" x-text="notice"></div>
+        </template>
+
+        <template x-if="loading">
+            <div class="skeleton h-40 rounded-xl"></div>
+        </template>
+
+        <template x-if="done">
+            <div role="status" class="rounded-xl border border-neutral-200 p-5 text-center text-sm leading-6 text-neutral-700" x-text="done"></div>
+        </template>
+
+        <template x-if="order && !done">
+            <div class="flex flex-col gap-4">
+                <section class="rounded-xl border border-neutral-200 p-5">
+                    <h2 class="mb-3 text-base font-medium text-neutral-900" x-text="order.title"></h2>
+
+                    <ul class="flex flex-col gap-2.5">
+                        <template x-for="item in order.items" :key="item.key">
+                            <li class="flex items-start justify-between gap-4 text-sm">
+                                <span class="min-w-0">
+                                    <span class="block font-medium text-neutral-900" x-text="item.name"></span>
+                                    <span x-show="item.options" class="block text-xs leading-4.5 text-neutral-500" x-text="item.options"></span>
+                                </span>
+
+                                <span class="shrink-0 text-neutral-600" x-text="'× ' + item.quantity"></span>
+                            </li>
+                        </template>
+                    </ul>
+
+                    <dl class="mt-5 flex flex-col gap-2.5 border-t border-neutral-200 pt-5 text-sm">
+                        <template x-for="row in order.rows" :key="row.label">
+                            <div class="flex justify-between gap-4">
+                                <dt class="text-neutral-600" x-text="row.label"></dt>
+                                <dd class="font-medium text-neutral-900" x-text="row.value"></dd>
+                            </div>
+                        </template>
+                    </dl>
+                </section>
+
+                <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:justify-center">
+                    <button
+                        type="button"
+                        class={`${button} bg-primary text-white hover:bg-primary-hover`}
+                        :class="{ 'btn-loading': answering === 'confirm' }"
+                        :disabled="answering !== ''"
+                        @click="answer('confirm')"
+                    >{t("confirm.yes")}</button>
+
+                    <button
+                        type="button"
+                        class={`${button} border border-neutral-200 text-neutral-900 hover:border-primary hover:text-primary`}
+                        :class="{ 'btn-loading': answering === 'cancel' }"
+                        :disabled="answering !== ''"
+                        @click="answer('cancel')"
+                    >{t("confirm.no")}</button>
+                </div>
+            </div>
+        </template>
+    </main>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../bridge/confirm";
+        </script>
+    </Fragment>
+</CheckoutLayout>
