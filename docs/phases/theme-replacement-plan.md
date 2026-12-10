@@ -359,8 +359,8 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
 ### Step 2: faster page changes, with no framework
 
-- **Speculation Rules:** prerender same-store links at `moderate` eagerness, for cacheable pages only: home, products, categories, collections, brands, static pages. Never for `/api/*`, cart, checkout, account, track, confirm, `/__preview` or `/orders/*`. Q10 covers the cost.
-- **While a page is prerendering** (`document.prerendering`): no analytics, pixel, attribution or consent side effects. They fire on `prerenderingchange`.
+- **Speculation Rules** (D10): prefetch same-store links at `moderate` eagerness, and prerender them at `conservative`, for cacheable pages only: home, products, categories, collections, brands, static pages, contact. Never for `/api/*`, cart, checkout, account, track, confirm, compare, `/__preview` or `/orders/*`.
+- **While a page is prerendering** (`document.prerendering`): no analytics, pixel, attribution or consent side effects, and none of the bridge's session requests (cart, signed-in shopper). They run on `prerenderingchange`.
 - **View transitions:** none (D9).
 - **Browsers without support** work exactly as before. No `<ClientRouter />`.
 
@@ -455,11 +455,12 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
 - **D9. No view transitions** (owner, Dec 10; Q9, option 1). The template has no page transitions, and adding them would be motion it doesn't have. A plain fade (`@view-transition { navigation: auto; }`, CSS only) can be proposed later as a separate change.
 
+- **D10. Speculation Rules: prefetch at `moderate`, prerender at `conservative`** (owner, Dec 10; Q10, option 2). Hovering or lingering on a link fetches only its HTML, one request that is usually a page-cache hit. The full prerender starts only as a tap begins, so it is almost never wasted. Only cacheable pages, as listed in Step 2. Every request, cached or not, runs the storefront Worker (free plan: 100,000 a day), and so do `/media/*` photos; only `/_astro/*` files are free. So the analytics, pixel, attribution and consent side effects, and the bridge's uncached session requests, all wait until a prerendered page is shown. Moving prerender to `moderate` is a one-word change once real traffic shows the cost.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q9 are answered above as D1–D9.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q10 are answered above as D1–D10.
 
-10. **Speculation Rules** prerender pages on hover. Most are page-cache hits, but some cost Worker requests and API queries on the free plan. *Recommendation: yes, at `moderate`, on cacheable pages only.*
 11. **The visual check's fixture:** FleetCart's demo products and images loaded into a local database and R2, used locally only. Its screenshots in the report would show FleetCart's demo images. *Recommendation: yes; delete the fixture's images afterwards.*
 12. **Leftovers:** remove `design/storefront-redesign/` (the old boards), and remove `design/storefront-astro/` after the visual check? *Recommendation: remove both, as git history keeps them.*
 13. **Licence.** FleetCart is a paid CodeCanyon item. Its licences don't, as we read them, cover a platform where many customers build their own shops. Does your licence cover this?
