@@ -1,0 +1,241 @@
+---
+// Ours, designed by the agent (theme-replacement-plan §2.2): an order for
+// tracking and the account's orders, laid out as the template's account order
+// page (account/orders/show: its panels, badge, items table and totals, and
+// the customer panel at the side). In it, ours: where the order is as five
+// steps (the "What happens next" list's numbered dots), its parcels with the
+// courier's link and updates, what to pay, and Pay now, WhatsApp and Cancel.
+// The Alpine component around it holds `order` (bridge/order-view.ts) and
+// pay(), cancel(), whatsappHref(), paying and cancelling.
+import Panel from "../Panel.astro";
+import Table from "../account/Table.astro";
+import Icon from "../Icon.astro";
+import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
+const dl = "flex flex-col gap-y-4 [&_dd]:mt-0.5 [&_dd]:text-neutral-600 [&_dt]:text-sm [&_dt]:font-medium [&_dt]:text-neutral-900";
+const badge = "{ 'bg-green-50 text-green-500': order.badge === 'success', 'bg-red-50 text-red-500': order.badge === 'danger', 'bg-blue-50 text-blue-600': order.badge === 'info', 'bg-amber-50 text-amber-500': order.badge === 'warning' }";
+const outline = "flex h-10 w-full cursor-pointer items-center justify-center rounded-full border border-neutral-200 px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-65";
+---
+<div class="grid items-start gap-7.5 lg:grid-cols-3">
+    <div class="flex min-w-0 flex-col gap-7.5 lg:col-span-2">
+        <Panel title={trans("storefront::account.view_order.order_information")}>
+            <div class="grid gap-x-7.5 gap-y-4 px-6.25 py-5 sm:grid-cols-2">
+                <dl class={dl}>
+                    <div>
+                        <dt>{t("track.status")}</dt>
+
+                        <dd>
+                            <span class="inline-block rounded-full px-2.5 py-1.5 text-center text-xs" :class={badge} x-text="order.status"></span>
+                        </dd>
+                    </div>
+                </dl>
+
+                <dl class={dl}>
+                    <div>
+                        <dt>{t("track.delivery")}</dt>
+                        <dd x-text="order.delivery"></dd>
+                    </div>
+                </dl>
+
+            </div>
+
+            <div class="mx-6.25 mb-5 rounded-lg bg-neutral-50 p-3.5 text-sm" role="status">
+                <span class="block font-medium text-neutral-900" x-text="order.headline"></span>
+                <span x-show="order.expected" class="mt-0.5 block text-[13px] text-neutral-500" x-text="order.expected"></span>
+            </div>
+
+            <template x-if="order.steps.length">
+                <ol class="flex flex-col gap-3 border-t border-neutral-200 px-6.25 py-5">
+                    <template x-for="(step, index) in order.steps" :key="index">
+                        <li class="flex items-start gap-3 text-sm" :aria-current="step.state === 'now' ? 'step' : null">
+                            <span
+                                class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium"
+                                :class="step.state === 'done' ? 'bg-primary text-white' : step.state === 'now' ? 'bg-primary/10 text-primary ring-1 ring-primary' : 'bg-neutral-100 text-neutral-500'"
+                            >
+                                <template x-if="step.state === 'done'">
+                                    <Icon name="check" class="size-3.5" />
+                                </template>
+
+                                <template x-if="step.state !== 'done'">
+                                    <span x-text="step.n"></span>
+                                </template>
+                            </span>
+
+                            <span class="min-w-0 pt-0.5">
+                                <span class="block font-medium" :class="step.state === 'todo' ? 'text-neutral-500' : 'text-neutral-900'" x-text="step.label"></span>
+                                <span x-show="step.note" class="block text-[13px] text-neutral-500" x-text="step.note"></span>
+                            </span>
+                        </li>
+                    </template>
+                </ol>
+            </template>
+
+            <template x-if="order.cancelled">
+                <p class="border-t border-neutral-200 px-6.25 py-5 text-sm text-red-500" role="status">{t("track.cancelled")}</p>
+            </template>
+        </Panel>
+
+        <template x-if="order.shipments.length">
+            <Panel title={t("track.shipments")}>
+                <template x-for="shipment in order.shipments" :key="shipment.key">
+                    <div class="border-b border-neutral-200 px-6.25 py-5 last:border-b-0">
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="min-w-0">
+                                <span class="block text-sm font-medium text-neutral-900" x-text="shipment.status"></span>
+                                <span x-show="shipment.detail" class="block text-[13px] text-neutral-500" x-text="shipment.detail"></span>
+                            </div>
+
+                            <template x-if="shipment.url">
+                                <a
+                                    :href="shipment.url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="shrink-0 rounded-default border border-neutral-200 px-5 py-2 text-sm font-medium transition-all duration-150 hover:border-primary hover:text-primary"
+                                >{t("track.courier")}</a>
+                            </template>
+                        </div>
+
+                        <template x-if="shipment.updates.length">
+                            <div x-data="{ open: false }" class="mt-3">
+                                <button type="button" class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-primary transition-colors duration-150 hover:text-primary-hover" :aria-expanded="open" @click="open = !open">
+                                    <Icon name="plus" class="size-4 transition-transform duration-200" :class="open && 'rotate-45'" />
+                                    {t("track.updates")}
+                                </button>
+
+                                <ol x-cloak x-show="open" x-collapse class="mt-3 flex flex-col gap-2 rounded-lg bg-neutral-50 p-3.5 text-[13px] leading-5 text-neutral-600">
+                                    <template x-for="(update, index) in shipment.updates" :key="index">
+                                        <li x-text="update"></li>
+                                    </template>
+                                </ol>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </Panel>
+        </template>
+
+        <Panel title={trans("storefront::account.view_order.items_ordered")}>
+            <Table class="[&_td:first-child]:whitespace-normal [&_td:not(:first-child)]:min-w-30">
+                <Fragment slot="head">
+                    <th>{trans("storefront::account.product")}</th>
+                    <th>{trans("storefront::account.view_order.unit_price")}</th>
+                    <th>{trans("storefront::account.view_order.quantity")}</th>
+                    <th>{trans("storefront::account.view_order.line_total")}</th>
+                </Fragment>
+
+                <template x-for="line in order.lines" :key="line.key">
+                    <tr>
+                        <td>
+                            <div class="flex items-center">
+                                <span class="flex size-12.5 shrink-0 items-center justify-center overflow-hidden rounded-default border border-neutral-200 bg-white">
+                                    <template x-if="line.image.path">
+                                        <img :src="line.image.path" :alt="line.name" class="size-full object-contain">
+                                    </template>
+
+                                    <template x-if="!line.image.path">
+                                        <Icon name="image" class="size-6 text-neutral-300" />
+                                    </template>
+                                </span>
+
+                                <div class="ms-3.75 min-w-50">
+                                    <span class="inline-block font-medium" x-text="line.name"></span>
+
+                                    <template x-if="line.options.length">
+                                        <ul class="mt-1 flex flex-wrap text-[13px] text-neutral-500">
+                                            <template x-for="(option, index) in line.options" :key="index">
+                                                <li class="me-1.25"><span class="text-neutral-700" x-text="option + (index < line.options.length - 1 ? ',' : '')"></span></li>
+                                            </template>
+                                        </ul>
+                                    </template>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td x-text="line.unit"></td>
+                        <td x-text="line.quantity"></td>
+                        <td class="font-medium" x-text="line.total"></td>
+                    </tr>
+                </template>
+            </Table>
+
+            <div class="flex justify-end border-t border-neutral-200 px-6.25 py-5">
+                <div class="w-full max-w-90">
+                    <ul class="flex flex-col gap-2.25">
+                        <template x-for="row in order.rows" :key="row.label">
+                            <li class="flex justify-between">
+                                <span class="pe-5 text-neutral-600" x-text="row.label"></span>
+                                <span class="font-medium" :class="row.discount && 'text-primary'" x-text="row.value"></span>
+                            </li>
+                        </template>
+                    </ul>
+
+                    <div class="mt-4 flex justify-between border-t border-neutral-200 pt-3 text-lg font-semibold">
+                        <span>{trans("storefront::account.view_order.total")}</span>
+                        <span x-text="order.total"></span>
+                    </div>
+                </div>
+            </div>
+        </Panel>
+    </div>
+
+    <div class="flex flex-col gap-7.5 lg:sticky lg:top-22.5">
+        <Panel>
+            <div class="px-6.25 py-5">
+                <div class="flex items-center">
+                    <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary uppercase" x-text="order.name.charAt(0)"></span>
+
+                    <div class="ms-3.5 min-w-0 grow">
+                        <span class="block truncate font-medium" x-text="order.name"></span>
+                        <span class="flex items-center text-[13px] text-neutral-500">
+                            <Icon name="phone" class="me-1.5 size-3.5 text-neutral-400" />
+                            <span x-text="order.phone"></span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <template x-if="order.address.length">
+                <div class="border-t border-neutral-200 px-6.25 py-5">
+                    <h5 class="mb-3 text-sm font-medium">{t("track.deliveringTo")}</h5>
+
+                    <address class="flex flex-col gap-1 rounded-lg bg-neutral-50 p-3.5 text-sm text-neutral-600 not-italic">
+                        <template x-for="line in order.address" :key="line">
+                            <span x-text="line"></span>
+                        </template>
+                    </address>
+                </div>
+            </template>
+
+            <div class="border-t border-neutral-200 px-6.25 py-5">
+                <h5 class="mb-3 text-sm font-medium">{t("track.payment")}</h5>
+
+                <p class="rounded-lg bg-neutral-50 p-3.5 text-sm text-neutral-600" x-text="order.payment"></p>
+
+                <div class="mt-4 flex flex-col gap-2.5">
+                    <template x-if="order.payNow && canPay">
+                        <button
+                            type="button"
+                            class="relative flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+                            :class="{ 'btn-loading': paying }"
+                            :disabled="paying"
+                            @click="pay"
+                            x-text="order.payNow"
+                        ></button>
+                    </template>
+
+                    <template x-if="whatsappHref()">
+                        <a :href="whatsappHref()" target="_blank" rel="noopener" class={outline}>{t("track.whatsapp")}</a>
+                    </template>
+
+                    <template x-if="order.cancellable && canCancel">
+                        <button type="button" class={`relative ${outline}`} :class="{ 'btn-loading': cancelling }" :disabled="cancelling" @click="cancel">{t("track.cancel")}</button>
+                    </template>
+                </div>
+            </div>
+        </Panel>
+
+        <slot />
+    </div>
+</div>

@@ -7,7 +7,6 @@ export { default as Home } from './templates/Home.astro';
 export { default as Listing } from './templates/Listing.astro';
 export {
   default as NotFound,
-  default as Track,
   default as Confirm,
   default as MetaCheckout,
   default as Account,
@@ -15,3 +14,4 @@ export {
 } from './templates/NotFound.astro';
 export { default as Product } from './templates/Product.astro';
 export { default as Thanks } from './templates/Thanks.astro';
+export { default as Track } from './templates/Track.astro';
