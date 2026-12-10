@@ -1,0 +1,131 @@
+# Theme replacement report: the template next to the wired theme
+
+- Date: 2026-12-10
+- Plan: [theme-replacement-plan.md](theme-replacement-plan.md) §11 (checks), D1 (JavaScript budget), D11 (visual check)
+- Branch: `storefront/fleetcart`
+
+## 1. How the visual check was made (D11)
+
+- **The template:** a scratch copy of `design/storefront-astro`, run with `astro dev` and its own mock backend, on port 4400.
+- **Ours:** a local store, `fleetcart`, loaded by a local-only fixture script with the template's demo content through our core commands:
+  - 152 categories in the template's tree;
+  - 19 brands with their logos;
+  - 140 products with prices, sale prices, galleries, variant photos, descriptions, options and attributes;
+  - the home page's sections, with the template's slides, banners, tabs (as collections, in the template's order), features and featured categories;
+  - the category menu with its icons and panel pictures;
+  - the product page banner, the static pages, and the store's contact details.
+
+  The script reads the template folder, which is removed at the end (D12), so it is not committed.
+- **The same font on both sides:** the template loads Poppins from Google Fonts. The screenshot script serves it our self-hosted Poppins files, so both sides draw the same font.
+- **Hidden on both sides:**
+  - the template's cookie bar (marked accepted) and our consent banner (consent cookie set);
+  - Astro's dev toolbar on the template;
+  - our local "development store" note.
+- **Settled pages:** animations and transitions are off, each page is scrolled once so lazy images load, then it is shot full length.
+- **Widths:** 1440 px and 390 px, at 1× (the composites are what a person looks at; the full-size shots stay out of git).
+- **Composites:** in `theme-replacement-report/`, one per page and width: **template | ours | diff**. In the diff, ours is faded and every pixel that differs from the template by more than 40 levels is red. 1440 px composites are at half scale.
+- **The score** is the share of red pixels over the taller page. A page that is a few pixels taller or shorter near the top shifts everything below it, so the score is a pointer for review, not a verdict: every composite was looked at, and every difference is classified below.
+
+## 2. Pages
+
+| Page | Template → ours | 1440 | 390 | What differs |
+| --- | --- | --- | --- | --- |
+| Home | `/` → `/` | 19% | 19% | Content (§3): flash sale with its vertical lists, blog, newsletter, ratings, primary menu links, category menu names. Same sections, order and look. |
+| Categories | `/categories` → `/categories` | 5% | 9% | Footer only (§3). |
+| Brands | `/brands` → `/brands` | 4% | 7% | Footer only. |
+| Category listing | `/categories/laptops/products` → `/categories/laptops` | 12% | 25% | Category banner (no such field), ratings, the default sort (ours "Featured", the template's "Latest"), our Availability filter, filters from every attribute where the template shows the category's own. |
+| Brand listing | `/brands/apple/products` → `/brands/apple` | 14% | 23% | As the category listing. |
+| Search | `/products?query=shirt` → `/search?q=shirt` | 3% | 13% | Ours shows attribute filters on search too; ratings. |
+| Product | `/products/naranjasabor-mens-denim-jackets` | 11% | 13% | Ours: Buy now, and the delivery, COD and returns box (agreed, §2.2 of the plan). The template's: short description, "You might also like" list, tags row, reviews tab, rich description with pictures (ours keeps text; the fixture flattened it). |
+| Product with options | `/products/5xl-plus-size-…-men-shirt` | 14% | 15% | As above, and the colour option shows as text buttons, not colour dots (option values have no colour, §4). |
+| Cart, empty | `/cart` | 3% | 8% | Footer only. |
+| Cart, one item | `/cart` | 7% | 12% | Ours: the delivery box under the items. The template's cross-sells (none in our data). |
+| Checkout, one item | `/checkout` | 3% | 8% | Our fields (phone, area, delivery charge, COD), as agreed. The template's country, state, shipping methods, 17 gateways and billing address are not ours. Same layout, components and order summary. |
+| Compare, empty | `/compare` | 3% | 8% | Footer only. |
+| Contact | `/contact` | 2% | 6% | Footer only. |
+| Static page | `/privacy-policy` → `/pages/privacy-policy` | 6% | 12% | The body: the fixture keeps the text, not the template's headings and spacing. |
+| FAQ | `/faq` → `/pages/faq` | 7% | 14% | As the static page. |
+| Sign in | `/login` → `/account` | 4% | 11% | Ours signs in with a code (email or phone), not a password: one field, then the code. Same auth layout. |
+| Not found | `/nope` | 3% | 7% | Footer only. |
+
+**Bangla** (`bangla-390.webp`): home, product and checkout of the `demo` store at 390 px, in Bangla. Bangla text is drawn in Hind Siliguri inside the Poppins stack, numerals in Bangla per the store's setting, and the Taka sign after the amount.
+
+## 3. Content differences (not bugs)
+
+- **Money:** ৳ and our number format instead of `$1,250.00`. Prices are the template's amounts in taka.
+- **Features left for later or never (D4):**
+  - ratings and reviews: the stars and "0 Review" lines under each card, and the reviews tab, are hidden, so our cards are about 20 px shorter, which shifts every row below;
+  - the flash sale and its three vertical product lists, the blog, and the newsletter;
+  - the currency switcher, notifications and downloads.
+- **The footer:** the template's columns are menus set in its admin. Ours lists the store's categories, then help links (track, account, the store's pages). Its payment logos are the ways the store takes payment (here, cash on delivery only). Its copyright line carries the store's business details.
+- **The primary menu:** the template's "Shop, Blog, Buy Now!" links are its demo menu. The fixture sets none.
+- **The category menu:** ours names each category by its own name ("Electronics"), where the template's menu has a label ("Consumer Electronics"). Menu entries whose link wasn't a category were left out.
+- **Products and order:** listing order follows our default sort. Featured categories show each category's products, where the template's mock returns a fixed list.
+- **Descriptions and static pages:** the fixture turned the template's HTML into plain paragraphs.
+
+## 4. Data the template shows that our API doesn't provide
+
+Not added; each would be a new API field (owner's rule):
+
+- **Colour values for options:** the template draws colour options as dots from a hex value; our option values have only a label.
+- **Category banners:** the picture above a category's listing.
+- **A short description** under the product's price.
+- **Public tags:** the product page's tags row and `/tags/{tag}` listings. Products have tags, but they are only used for search.
+- **Up-sells and cross-sells:** "You might also like" on the product page and the cart.
+- **Per-category filter attributes:** the template shows only the attributes set for a category; ours shows every filterable attribute its products have.
+- **Reviews, the flash sale, the blog and the newsletter** (D4: later).
+
+## 5. Bugs the check found, fixed
+
+| Bug | Fix | Commit |
+| --- | --- | --- |
+| The top brands section was empty: it was left as a placeholder until brand pages existed. | The home page's data carries each top brands section's brands with logos. | f121346 |
+| The product grid's second row was short: tabs carried 12 products, the template's grid shows two rows of seven. | 14 products per tab. | e307dec |
+| The store message page's `<style>` was bundled into the shared stylesheet: its `body` font, colour and background, and a `main` width, applied to every store page and overrode the theme font where the template sets none (the listing sidebar's prices were drawn in a system font). | Its style is inline, on that page only. | 3df802f |
+
+## 6. JavaScript per page (D1: 80 KB)
+
+Gzipped (level 9), cold, every script a page loads including imported chunks and inline scripts, on the `fleetcart` store:
+
+| Page | KB | Files |
+| --- | --- | --- |
+| Home | 58.2 | 20 |
+| Category listing | 64.2 | 20 |
+| Search | 61.2 | 20 |
+| Product | 73.7 | 22 |
+| Categories, brands, static page | 47.4 | 17 |
+| Cart | 48.9 | 20 |
+| Checkout, one item | 57.2 | 22 |
+| Account | 58.2 | 27 |
+| Track | 51.5 | 21 |
+| Compare | 49.0 | 20 |
+| Contact | 50.6 | 21 |
+
+Every page is under 80 KB; the E2E suite's budget check counts the same way.
+
+## 7. Lighthouse (local, simulated mobile, median of three)
+
+Run against local Workers with the CI's URLs and limits. Local numbers run slower than the preview's (no edge cache, a development Worker), so they point at causes rather than settle pass or fail.
+
+| Page | LCP ms | TBT ms | CLS | Accessibility |
+| --- | --- | --- | --- | --- |
+| `/` | 2581 | 298 | 0.001 | 0.95 |
+| `/categories/sarees` | 1823 | 217 | **0.559** | 0.98 |
+| `/products/red-jamdani-saree` | 3189 | 127 | 0.001 | 0.99 |
+| `/bn` | 1980 | 325 | 0.002 | 0.95 |
+| `/bn/cart` | 2576 | 69 | 0.035 | 1.00 |
+| `/bn/checkout` (empty cart, goes to the cart) | 4906 | 44 | 0.017 | 1.00 |
+| `/bn/track` | 2269 | 66 | 0.001 | 0.98 |
+| `/bn/orders/thanks` | 2419 | 0 | 0.000 | 1.00 |
+| `/bn/c` | 2869 | 0 | 0.002 | 1.00 |
+
+Fixed since this run (063df3b):
+- checkout with no cart now goes to the cart before loading anything;
+- the track page's form is in the HTML, so it no longer shifts the footer (CLS was 0.347).
+
+Still open, needing the owner's decision (D1, D3, D8):
+- **CLS on the category page (0.56):** on phones the listing sits above the sidebar, and the template draws the products only once Alpine starts, so the sidebar's content moves down.
+- **LCP on home and product:** in Lighthouse's model, every font requested before the first paint counts. That is up to 417 KB:
+  - the icon fonts, 178 KB, `font-display: block`;
+  - up to three Bangla weights, about 215 KB. On English pages they load only for the language switch's "বাংলা".
+- **TBT on home (about 300 ms):** Alpine starting every home section at once.
