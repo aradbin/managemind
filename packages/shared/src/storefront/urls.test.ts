@@ -154,6 +154,13 @@ describe('listing parameters', () => {
     expect(parse('sale=yes').onSale).toBeUndefined();
   });
 
+  it('reads a page size the shopper picked, and leaves out the default', () => {
+    expect(parse('per_page=40').perPage).toBe(40);
+    expect(listingQueryString(parse('per_page=40'))).toBe('?per_page=40');
+    expect(parse('per_page=20').perPage).toBeUndefined();
+    expect(parse('per_page=1000').perPage).toBeUndefined();
+  });
+
   it('offers four round price ranges, or none for a narrow listing', () => {
     expect(priceRanges(5000)).toEqual([
       { max: 500 },

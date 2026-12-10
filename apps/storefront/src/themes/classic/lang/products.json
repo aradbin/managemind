@@ -9,12 +9,11 @@
     "grid_view": "Grid View",
     "list_view": "List View",
     "sort_options": {
-        "relevance": "Relevance",
-        "alphabetic": "Alphabetic",
-        "topRated": "Top Rated",
-        "latest": "Latest",
-        "priceLowToHigh": "Price: Low to High",
-        "priceHighToLow": "Price: High to Low"
+        "featured": "Featured",
+        "newest": "Latest",
+        "best_selling": "Best Selling",
+        "price_asc": "Price: Low to High",
+        "price_desc": "Price: High to Low"
     },
     "per_page_options": {
         "10": "10",

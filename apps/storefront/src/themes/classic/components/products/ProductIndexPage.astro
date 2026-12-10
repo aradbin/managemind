@@ -1,8 +1,7 @@
 ---
-// products/index.blade.php, for the shop, category, brand and tag pages
-// (ProductController, CategoryProductController, BrandProductController and
-// TagProductController all render it). Query-string parameters are applied in
-// the browser by src/mock/request.ts.
+// products/index.blade.php, for the category, collection and search pages
+// (templates/Listing.astro). The products come with the page as data (D3);
+// the browser draws them and asks the bridge for other filters, sorts and pages.
 import Layout from "../../layouts/Layout.astro";
 import SidebarTitle from "../SidebarTitle.astro";
 import Icon from "../Icon.astro";
@@ -11,27 +10,36 @@ import Filter from "./Filter.astro";
 import LatestProducts from "./LatestProducts.astro";
 import SearchResult from "./SearchResult.astro";
 import { trans } from "../../lib/trans";
-import { catalog, productsById } from "../../lib/data";
+import { LISTING_LIMITS } from "@managemind/shared/storefront/listing";
+import type { Head } from "../../../../lib/seo";
+import type { ListingSeed, TreeNode } from "../../bridge/server/catalog";
 import "../../legacy/css/pages/products/index/main.css";
 
 interface Props {
     route: string;
-    category?: { name: string; slug: string; banner: { path?: string | null } | null } | null;
+    head: Head;
+    category?: { name: string; slug: string; banner: { path?: string | null } | never[] | null } | null;
     brand?: { name: string; slug: string; banner: string } | null;
     tag?: { name: string; slug: string } | null;
+    /** The page's own listing parameters and first products (bridge/routes/listing.ts). */
+    seed: ListingSeed;
+    categories: TreeNode[];
+    latestProducts: unknown[];
+    /** A collection's or a search's name where FleetCart has none. */
+    title?: string | null;
 }
 
-const { route, category = null, brand = null, tag = null } = Astro.props;
+const { route, head, category = null, brand = null, tag = null, seed, categories, latestProducts, title = null } = Astro.props;
 
 const searchParams = {
-    query: "",
+    query: seed.query.q ?? "",
     brand: brand?.slug ?? "",
-    category: category?.slug ?? "",
+    category: category?.slug ?? seed.query.category ?? "",
     tag: tag?.slug ?? "",
-    sort: "latest",
+    sort: seed.query.sort,
     viewMode: "grid",
-    page: 1,
-    perPage: 20,
+    page: seed.query.page,
+    perPage: seed.query.perPage ?? LISTING_LIMITS.pageSize,
 };
 
 // categoryAncestorIds(): the categories to open in the tree, by slug.
@@ -47,9 +55,7 @@ function ancestors(nodes: any[], slug: string): string[] | null {
     return null;
 }
 
-const categories = catalog.tree;
 const expanded = ancestors(categories, searchParams.category) ?? [];
-const latestProducts = catalog.sorts.latest.slice(0, 5).map((id: number) => productsById[id]);
 
 const data = {
     initialQuery: searchParams.query,
@@ -57,7 +63,7 @@ const data = {
     initialBrandBanner: brand?.banner ?? "",
     initialBrandSlug: searchParams.brand,
     initialCategoryName: category?.name ?? "",
-    initialCategoryBanner: category?.banner?.path ?? "",
+    initialCategoryBanner: (category?.banner && "path" in category.banner ? category.banner.path : null) ?? "",
     initialCategorySlug: searchParams.category,
     initialTagName: tag?.name ?? "",
     initialTagSlug: searchParams.tag,
@@ -66,6 +72,8 @@ const data = {
     initialPage: searchParams.page,
     initialPerPage: searchParams.perPage,
     initialViewMode: searchParams.viewMode,
+    initialTitle: title ?? "",
+    mm: seed,
 };
 
 const langs = {
@@ -74,7 +82,7 @@ const langs = {
     "storefront::products.search_results_for": trans("storefront::products.search_results_for"),
 };
 ---
-<Layout route={route} title={trans("storefront::products.shop")} data={data} langs={langs}>
+<Layout route={route} head={head} data={data} langs={langs}>
     <section x-data="ProductIndex" class="mt-12.5 max-lg:mt-6">
         <div class="container">
             <div class="flex max-lg:flex-col-reverse">
@@ -125,7 +133,7 @@ const langs = {
                         />
                     </template>
 
-                    <SearchResult searchParams={searchParams} />
+                    <SearchResult searchParams={searchParams} title={title} />
                 </div>
             </div>
         </div>

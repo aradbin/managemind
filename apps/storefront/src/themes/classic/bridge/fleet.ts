@@ -164,3 +164,54 @@ export function fleetCart(f: Fmt, cart: Cart) {
   };
 }
 export type FleetCartResponse = ReturnType<typeof fleetCart>;
+
+/** Our listing (packages/core Listing), as the fields the products page uses. */
+export interface OurListing {
+  items: OurCard[];
+  total: number;
+  page: number;
+  pageCount: number;
+  facets: {
+    price: { min: number; max: number } | null;
+    groups: {
+      type: 'attribute' | 'option';
+      key: string;
+      name: string;
+      values: { key: string; label: string }[];
+    }[];
+  } | null;
+}
+
+/** A listing's facets as FleetCart's filters: `a.`/`o.` keys, labels shown. */
+export function fleetFilters(listing: OurListing | null) {
+  return (listing?.facets?.groups ?? []).map((g) => ({
+    id: `${g.type === 'attribute' ? 'a' : 'o'}.${g.key}`,
+    name: g.name,
+    slug: `${g.type === 'attribute' ? 'a' : 'o'}.${g.key}`,
+    values: g.values.map((v) => ({ id: v.key, value: v.label })),
+  }));
+}
+
+/** FleetCart's GET /products answer: a page of cards, the price range and the filters. */
+export function fleetListing(fmt: Fmt, listing: OurListing | null, perPage: number) {
+  const items = listing?.items ?? [];
+  const total = listing?.total ?? 0;
+  const page = listing?.page ?? 1;
+  const from = items.length ? (page - 1) * perPage + 1 : null;
+  const price = listing?.facets?.price ?? null;
+  return {
+    products: {
+      data: items.map((c) => fleetCard(fmt, c)),
+      total,
+      current_page: page,
+      last_page: listing?.pageCount ?? 1,
+      per_page: perPage,
+      from,
+      to: from === null ? null : from + items.length - 1,
+    },
+    price_range: price
+      ? { min: Math.floor(price.min / 100), max: Math.ceil(price.max / 100) }
+      : { min: 0, max: 0 },
+    attributes: fleetFilters(listing),
+  };
+}

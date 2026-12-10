@@ -8,8 +8,8 @@ import type { HomeData, ProductCard } from '@managemind/core';
 import type { ThemeBanner, ThemeSection } from '@managemind/shared/storefront';
 import { price } from '../../../../lib/format';
 import type { PageContext } from '../../../../lib/page';
-import { type FleetCard, fleetCard, type Fmt } from '../fleet';
 import { memo, pageCtx } from '../../../../lib/request-scope';
+import { type FleetCard, type Fmt, fleetCard } from '../fleet';
 import { categoryUrl, imageUrl } from './site';
 
 export interface Banner {
@@ -197,7 +197,8 @@ export function homeView(ctx: PageContext, home: HomeData): HomeView {
       case 'product_grid': {
         const names = s.tabs.map((t) => ctx.text(t.title));
         tabs[s.id] = { sources: sourceKey(s as never), first: cards(home.tabs[s.id]) };
-        if (s.type === 'product_grid') sections.push({ type: 'product_grid', id: s.id, tabs: names });
+        if (s.type === 'product_grid')
+          sections.push({ type: 'product_grid', id: s.id, tabs: names });
         else if (s.style === 'right')
           sections.push({
             type: 'product_tabs_right',

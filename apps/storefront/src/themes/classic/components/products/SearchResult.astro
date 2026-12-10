@@ -8,7 +8,7 @@ import ListViewProducts from "./ListViewProducts.astro";
 import emptyResultsLogo from "./empty-results-logo.svg?raw";
 import { trans } from "../../lib/trans";
 
-const { searchParams } = Astro.props;
+const { searchParams, title = null } = Astro.props;
 ---
 <div>
     <div class="mb-5 flex items-center justify-between max-lg:flex-col max-lg:items-stretch">
@@ -34,7 +34,7 @@ const { searchParams } = Astro.props;
             </template>
 
             <template x-if="!queryParams.query && !queryParams.brand && !queryParams.category && !queryParams.tag">
-                <h4>{trans("storefront::products.shop")}</h4>
+                <h4>{title || trans("storefront::products.shop")}</h4>
             </template>
         </div>
 

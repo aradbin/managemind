@@ -80,6 +80,16 @@ function tabSourceOf(raw: string): TabSource {
   return { type: type as 'newest' | 'best_selling' | 'on_sale' };
 }
 
+const StoreListing = z
+  .object({
+    listing: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .openapi({ description: 'Products, counts and facets' }),
+    query: z.record(z.string(), z.unknown()),
+  })
+  .openapi('StoreListing');
+
 const StoreSuggestions = z
   .object({
     categories: z.array(z.record(z.string(), z.unknown())),
@@ -177,6 +187,25 @@ export const STORE_PAGE_ROUTES = {
     responses: {
       200: { content: { 'application/json': { schema: StoreTab } }, description: 'The products' },
       304: { description: 'Not modified (If-None-Match)' },
+    },
+  }),
+  listing: r({
+    method: 'get',
+    path: '/v1/store/listings/{kind}',
+    summary:
+      'A category, collection or search listing without the layout, for filters, sorts and pages changed in the browser',
+    request: {
+      headers: Host,
+      params: z.object({ kind: z.enum(['category', 'collection', 'search']) }),
+      query: Listing.extend({ slug: z.string().min(1).max(400).optional() }),
+    },
+    responses: {
+      200: {
+        content: { 'application/json': { schema: StoreListing } },
+        description: 'The listing',
+      },
+      304: { description: 'Not modified (If-None-Match)' },
+      404: { description: 'No such category or collection' },
     },
   }),
   suggestions: r({
@@ -401,6 +430,29 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
       return respond(c, { items: result?.data ?? [] }, 200, result?.tags ?? [], 'published');
     });
   }) as never);
+
+  app.openapi(R.listing, (async (c: Context<AppEnv>) =>
+    inHostStore(c, async (tx) => {
+      const kind = c.req.param('kind') as 'category' | 'collection' | 'search';
+      const params = searchParams(c);
+      const lang = await storeLang(tx, localeOf(c));
+      const slug = slugOf(params.get('slug') ?? '');
+      if (kind === 'search') {
+        const query = parseListingQuery(params, 'search');
+        if (query.q) await limitSearch(c);
+        const result = await searchPage(tx, lang, query);
+        const { listing } = result.data;
+        return respond(c, { listing, query }, 200, result.tags, 'published');
+      }
+      const result =
+        kind === 'category'
+          ? await categoryPage(tx, lang, slug, parseListingQuery(params, 'category'))
+          : await collectionPage(tx, lang, slug, parseListingQuery(params, 'collection'));
+      const data = result.data;
+      if (!data || !('found' in data)) throw new AppError('not_found');
+      const { listing, query } = data.found;
+      return respond(c, { listing, query }, 200, result.tags, 'published');
+    })) as never);
 
   app.openapi(R.suggestions, (async (c: Context<AppEnv>) =>
     inHostStore(c, async (tx) => {

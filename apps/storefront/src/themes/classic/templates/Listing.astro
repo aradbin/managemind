@@ -1,0 +1,73 @@
+---
+// Category, collection and search pages (phase-3-plan §3.5, §3.7) as the
+// template's products page (products/index.blade.php). Filtered pages are
+// noindex, with the unfiltered page as canonical; search is never indexed.
+import type { Listing as ListingData, ProductCard, StoreCategory } from "@managemind/core";
+import type { RichTextDoc } from "@managemind/shared/rich-text";
+import { isFiltered, LISTING_LIMITS, type ListingQuery } from "@managemind/shared/storefront/listing";
+import type { StoreRoute } from "@managemind/shared/storefront/urls";
+import { absolute, href } from "../../../lib/links";
+import type { PageContext } from "../../../lib/page";
+import { breadcrumbLd } from "../../../lib/seo";
+import ProductIndexPage from "../components/products/ProductIndexPage.astro";
+import { categoryTree, latestCards, listingSeed } from "../bridge/server/catalog";
+import { pageHead } from "../bridge/server/head";
+
+interface Props {
+    ctx: PageContext;
+    route: StoreRoute;
+    title: string;
+    description?: RichTextDoc | null;
+    slugs?: Partial<Record<"bn" | "en", string>> | null;
+    category?: StoreCategory | null;
+    listing: ListingData | null;
+    query: ListingQuery;
+    suggestion?: string | null;
+    latest?: ProductCard[];
+    noindex: boolean;
+}
+
+const { ctx, route, title, slugs = null, category = null, listing, query, latest = [], noindex } = Astro.props;
+const { t, layout } = ctx;
+const search = route.kind === "search";
+const filtered = isFiltered(query);
+const path = href(ctx.link, route);
+
+// Breadcrumbs for search engines: home, the category's parents, the page.
+const parents: StoreCategory[] = [];
+for (let c = category; c?.parentId; ) {
+    const parent = layout.categories.find((x) => x.id === c?.parentId);
+    if (!parent) break;
+    parents.unshift(parent);
+    c = parent;
+}
+const crumbs = [
+    { name: t("nav.home"), url: absolute(ctx.link, href(ctx.link, { kind: "home" })) },
+    ...parents.map((c) => ({ name: c.name, url: absolute(ctx.link, href(ctx.link, { kind: "category", slug: c.slug })) })),
+    { name: title, url: absolute(ctx.link, path) },
+];
+const firstImage = listing?.items[0]?.image?.files.at(-1);
+const head = pageHead(ctx, {
+    title: search ? (query.q ? `${query.q} | ${t("search.title")}` : t("search.title")) : title,
+    route: search || filtered ? null : (slug) => (slug && "slug" in route ? { ...route, slug } : null),
+    slugs,
+    noindex: noindex || filtered || search,
+    image: firstImage ? absolute(ctx.link, `/media/${firstImage.file}`) : null,
+    jsonLd: search ? [] : [breadcrumbLd(crumbs)],
+});
+// A later page of an unfiltered listing is its own canonical page.
+if (!search && !filtered && query.page > 1 && head.canonical) head.canonical += `?page=${query.page}`;
+if (!search && filtered) head.canonical = absolute(ctx.link, path);
+
+const kind = route.kind === "category" || route.kind === "collection" ? route.kind : "search";
+const seed = listingSeed(ctx, kind, "slug" in route ? route.slug : null, listing, query, query.perPage ?? LISTING_LIMITS.pageSize);
+---
+<ProductIndexPage
+    route={search ? "products.index" : "categories.products.index"}
+    head={head}
+    category={category ? { name: category.name, slug: category.slug, banner: [] } : null}
+    seed={seed}
+    categories={categoryTree(ctx)}
+    latestProducts={latestCards(ctx, latest)}
+    title={route.kind === "collection" ? title : null}
+/>

@@ -415,6 +415,22 @@ export interface ListingPageData<T> {
   entity: T;
   listing: Listing;
   query: ListingQuery;
+  /** The store's newest products, for the listing's sidebar. */
+  latest: ProductCard[];
+}
+
+/** Products beside a listing: the newest few. */
+export const LATEST_PRODUCTS = 5;
+
+async function latestCards(tx: TenantTx, lang: Lang): Promise<ProductCard[]> {
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    { type: 'all' },
+    parseListingQuery(new URLSearchParams('sort=newest'), 'collection'),
+    { pageSize: LATEST_PRODUCTS, facets: false },
+  );
+  return listing.items;
 }
 
 const listingTags = (tenantId: string, listing: Listing) => [
@@ -439,9 +455,10 @@ export async function categoryPage(
     { type: 'category', categoryId: hit.found.id },
     query,
   );
+  const latest = await latestCards(tx, lang);
   return {
-    data: { found: { entity: hit.found, listing, query } },
-    tags: listingTags(tx.tenantId, listing),
+    data: { found: { entity: hit.found, listing, query, latest } },
+    tags: [...listingTags(tx.tenantId, listing), ...cardTags(tx.tenantId, latest)],
   };
 }
 
@@ -460,9 +477,10 @@ export async function collectionPage(
     { type: 'collection', collectionId: hit.found.id },
     query,
   );
+  const latest = await latestCards(tx, lang);
   return {
-    data: { found: { entity: hit.found, listing, query } },
-    tags: listingTags(tx.tenantId, listing),
+    data: { found: { entity: hit.found, listing, query, latest } },
+    tags: [...listingTags(tx.tenantId, listing), ...cardTags(tx.tenantId, latest)],
   };
 }
 
@@ -472,17 +490,27 @@ export async function searchPage(
   lang: Lang,
   query: ListingQuery,
 ): Promise<
-  PageResult<{ listing: Listing | null; query: ListingQuery; suggestion: string | null }>
+  PageResult<{
+    listing: Listing | null;
+    query: ListingQuery;
+    suggestion: string | null;
+    latest: ProductCard[];
+  }>
 > {
+  const latest = await latestCards(tx, lang);
+  const latestTags = cardTags(tx.tenantId, latest);
   if (!query.q)
     return {
-      data: { listing: null, query, suggestion: null },
-      tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)],
+      data: { listing: null, query, suggestion: null, latest },
+      tags: [storeTag(tx.tenantId), listsTag(tx.tenantId), ...latestTags],
     };
   const listing = await listPublishedProducts(tx, lang, { type: 'search', q: query.q }, query);
   // Nothing found: "Did you mean" from the store's own words.
   const suggestion = listing.total === 0 ? await didYouMean(tx, lang, query.q) : null;
-  return { data: { listing, query, suggestion }, tags: listingTags(tx.tenantId, listing) };
+  return {
+    data: { listing, query, suggestion, latest },
+    tags: [...listingTags(tx.tenantId, listing), ...latestTags],
+  };
 }
 
 export async function staticPage(

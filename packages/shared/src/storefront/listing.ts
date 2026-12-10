@@ -15,7 +15,8 @@ export const LISTING_SORTS = [
 export type ListingSort = (typeof LISTING_SORTS)[number];
 
 export const LISTING_LIMITS = {
-  pageSize: 24,
+  /** Products per page unless the shopper picks another of PAGE_SIZES (the theme's default). */
+  pageSize: 20,
   maxPage: 200,
   searchLength: 100,
   /** Search returns at most this many results; more means refine the search (§3.7). */
@@ -27,6 +28,9 @@ export const LISTING_LIMITS = {
   maxPrice: 100_000_000,
 } as const;
 
+/** The page sizes a shopper can pick (`per_page`), the theme's per-page choices. */
+export const PAGE_SIZES = [10, 20, 30, 40, 50] as const;
+
 /** `a.<attribute key>` (brand and other filterable attributes) or `o.<option name key>`. */
 const FACET_PARAM = /^([ao])\.([^,]{1,50})$/u;
 const ATTRIBUTE_KEY = /^[a-z][a-z0-9_]{0,39}$/;
@@ -37,6 +41,8 @@ export interface ListingQuery {
   sort: ListingSort;
   /** 1-based. */
   page: number;
+  /** Products per page, one of PAGE_SIZES; absent for the default. */
+  perPage?: number;
   /** Price range in whole taka. */
   min?: number;
   max?: number;
@@ -71,6 +77,10 @@ export function parseListingQuery(params: URLSearchParams, kind: RouteKind): Lis
     options: {},
   };
   if (params.get('sale') === '1') query.onSale = true;
+  const perPage = Number(params.get('per_page'));
+  if (perPage !== L.pageSize && (PAGE_SIZES as readonly number[]).includes(perPage)) {
+    query.perPage = perPage;
+  }
   if (kind === 'search') {
     const q = [...normalizeKey(params.get('q') ?? '')].slice(0, L.searchLength).join('').trim();
     if (q) query.q = q;
@@ -138,6 +148,7 @@ export function listingQueryString(q: ListingQuery): string {
   for (const [key, values] of Object.entries(q.options))
     entries.push([`o.${key}`, values.join(',')]);
   if (q.page > 1) entries.push(['page', String(q.page)]);
+  if (q.perPage !== undefined) entries.push(['per_page', String(q.perPage)]);
   if (q.q !== undefined) entries.push(['q', q.q]);
   if (q.onSale) entries.push(['sale', '1']);
   if (q.sort !== 'featured') entries.push(['sort', q.sort]);

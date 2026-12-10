@@ -160,6 +160,15 @@ describe('store pages', () => {
     const empty: Json = await (await get('/v1/store/suggestions?q=', a.host)).json();
     expect(empty).toEqual({ categories: [], products: [], remaining: 0 });
 
+    // The listing alone, for changes made in the browser.
+    const listing: Json = await (
+      await get('/v1/store/listings/search?q=product&per_page=10', a.host)
+    ).json();
+    expect(listing.layout).toBeUndefined();
+    expect(listing.listing.items.map((i: Json) => i.id)).toEqual([productId]);
+    expect(listing.query.perPage).toBe(10);
+    expect((await get('/v1/store/listings/category?slug=nope', a.host)).status).toBe(404);
+
     const search = await get('/v1/store/pages/search?q=product&utm_source=x', a.host);
     expect(((await search.json()) as Json).page.listing.items.map((i: Json) => i.id)).toEqual([
       productId,

@@ -385,7 +385,7 @@ export async function listPublishedProducts(
   query: ListingQuery,
   options: { pageSize?: number; facets?: boolean } = {},
 ): Promise<Listing> {
-  const pageSize = options.pageSize ?? LISTING_LIMITS.pageSize;
+  const pageSize = options.pageSize ?? query.perPage ?? LISTING_LIMITS.pageSize;
   const cap = scope.type === 'search' ? LISTING_LIMITS.searchResults : Number.POSITIVE_INFINITY;
   const page = Math.max(1, Math.min(query.page, LISTING_LIMITS.maxPage));
   const offset = (page - 1) * pageSize;

@@ -6,6 +6,7 @@ import type {
   HomeData,
   Listing,
   ListingPageData,
+  ProductCard,
   ProductPageData,
   StoreCategory,
   StoreCollection,
@@ -22,6 +23,8 @@ export type SearchPage = {
   query: ListingQuery;
   /** "Did you mean": only on a search that found nothing (an older API sends none). */
   suggestion?: string | null;
+  /** The store's newest products, beside the results. */
+  latest?: ProductCard[];
 };
 
 export interface PageResponse<T> {

@@ -21,9 +21,7 @@ export function homeRoutes(router: Router, api: Api, f: Fmt, store: string, loca
     if (!s || !source) return [];
     if (index === 0 && source !== 'recently_viewed') return s.first;
     if (source === 'recently_viewed') return recentlyViewed<FleetCard>(store).list(locale);
-    const { items } = await api<{ items: OurCard[] }>(
-      `/tabs?source=${encodeURIComponent(source)}`,
-    );
+    const { items } = await api<{ items: OurCard[] }>(`/tabs?source=${encodeURIComponent(source)}`);
     return items.map((card) => fleetCard(f, card));
   };
 

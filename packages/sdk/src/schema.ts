@@ -632,6 +632,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/listings/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A category, collection or search listing without the layout, for filters, sorts and pages changed in the browser */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                    slug?: string;
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path: {
+                    kind: "category" | "collection" | "search";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The listing */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreListing"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such category or collection */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/suggestions": {
         parameters: {
             query?: never;
@@ -16665,6 +16722,15 @@ export interface components {
             items: {
                 [key: string]: unknown;
             }[];
+        };
+        StoreListing: {
+            /** @description Products, counts and facets */
+            listing: {
+                [key: string]: unknown;
+            } | null;
+            query: {
+                [key: string]: unknown;
+            };
         };
         StoreSuggestions: {
             categories: {

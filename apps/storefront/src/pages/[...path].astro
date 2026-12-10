@@ -135,15 +135,15 @@ const page = body?.page;
       return <theme.Product ctx={ctx} data={page as ProductPageData & { product: StoreProduct }} noindex={noindex} />;
     case 'category': {
       const p = page as CategoryPage;
-      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} category={p.entity} listing={p.listing} query={p.query} noindex={noindex} />;
+      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} category={p.entity} listing={p.listing} query={p.query} latest={p.latest} noindex={noindex} />;
     }
     case 'collection': {
       const p = page as CollectionPage;
-      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} listing={p.listing} query={p.query} noindex={noindex} />;
+      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} listing={p.listing} query={p.query} latest={p.latest} noindex={noindex} />;
     }
     case 'search': {
       const p = page as SearchPage;
-      return <theme.Listing ctx={ctx} route={route} title="" listing={p.listing} query={p.query} suggestion={p.suggestion ?? null} noindex />;
+      return <theme.Listing ctx={ctx} route={route} title="" listing={p.listing} query={p.query} suggestion={p.suggestion ?? null} latest={p.latest} noindex />;
     }
     case 'page':
       return <theme.StaticPage ctx={ctx} page={page as StorePage} noindex={noindex} />;
