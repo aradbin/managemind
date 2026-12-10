@@ -378,9 +378,9 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - a flow that tests a pattern the template replaces (Load more, quick add, the slim bar, the mini-cart) is rewritten as the template's equivalent, and the report lists each one.
 - **Lighthouse:** the same pages and limits (LCP 2.5 s, CLS 0.1, TBT 200 ms, accessibility 95).
 - **Visual check:**
-  - the demo store is loaded with the template's sample content as a local fixture: the same products, texts and images (Q11);
+  - a separate local store, `fleetcart`, is loaded with the template's sample content by a local-only fixture script (D11): the same products, texts and images;
   - the original template and the wired theme are screenshotted at 1440 px and 390 px for every page the template has;
-  - the screenshots go side by side, with a pixel diff, in `docs/phases/theme-replacement-report.md`;
+  - the screenshots go side by side, with a pixel diff, in `docs/phases/theme-replacement-report.md`: one composite per page and width (template | ours | diff, half scale, WebP) in `docs/phases/theme-replacement-report/`; full-size shots stay out of git (D11);
   - a difference not caused by content is a bug. Taka instead of dollars, and features D4 leaves for later or never, count as content and are listed.
 - **Bangla:** screenshots of home, product and checkout in bn at 390 px.
 - **Documents:**
@@ -457,10 +457,19 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
 
 - **D10. Speculation Rules: prefetch at `moderate`, prerender at `conservative`** (owner, Dec 10; Q10, option 2). Hovering or lingering on a link fetches only its HTML, one request that is usually a page-cache hit. The full prerender starts only as a tap begins, so it is almost never wasted. Only cacheable pages, as listed in Step 2. Every request, cached or not, runs the storefront Worker (free plan: 100,000 a day), and so do `/media/*` photos; only `/_astro/*` files are free. So the analytics, pixel, attribution and consent side effects, and the bridge's uncached session requests, all wait until a prerendered page is shown. Moving prerender to `moderate` is a one-word change once real traffic shows the cost.
 
+- **D11. The visual check's fixture** (owner, Dec 10; Q11, as recommended).
+  - **The fixture:** a local-only script (`scripts/demo/fleetcart-fixture.ts`, never run in CI, on previews or in production) creates a separate local store, `fleetcart`, from the template's `src/data/*.json` and `public/media/`. The regular demo store and its E2E data are untouched. The images go into local R2, one file each at its original size.
+  - **The original side:** the template's own build, with its fake backend, run from a scratch copy, so `TEMPLATE_PATH` stays untouched. If Google Fonts can't be reached, that copy gets the same Poppins files locally.
+  - **The screenshots:** Playwright at 1440 px and 390 px, for every page both have. Animations are paused, sliders sit on their first slide, and countdowns are frozen.
+  - **The diff:** pixelmatch, with every difference sorted as a bug or as content. Content differences are listed:
+    - taka prices instead of dollars;
+    - the areas of features hidden by D4, which are masked;
+    - D7's two colour fixes.
+  - **Where the images go:** composites in the repo (about 40 images, about 10 MB); full-size shots out of git, available on request. FleetCart's demo photos appear in the composites; the repository is private.
+
 ### 12.2 Open
 
-To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q10 are answered above as D1–D10.
+To be discussed with the owner. Each has a recommendation, not a decision. The numbers keep their place in the list, so Q1–Q11 are answered above as D1–D11.
 
-11. **The visual check's fixture:** FleetCart's demo products and images loaded into a local database and R2, used locally only. Its screenshots in the report would show FleetCart's demo images. *Recommendation: yes; delete the fixture's images afterwards.*
 12. **Leftovers:** remove `design/storefront-redesign/` (the old boards), and remove `design/storefront-astro/` after the visual check? *Recommendation: remove both, as git history keeps them.*
 13. **Licence.** FleetCart is a paid CodeCanyon item. Its licences don't, as we read them, cover a platform where many customers build their own shops. Does your licence cover this?
