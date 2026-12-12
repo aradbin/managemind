@@ -125,10 +125,10 @@ Fixed since this run (063df3b):
 
 - **CLS on the category page: 0.56 → 0.00** (three runs; owner's choice, Dec 12). On phones the listing sits above the sidebar and the template draws the products only once Alpine starts, so everything below moved down. The grid now arrives holding one of the template's own skeleton cards per product of the first page; Alpine removes them as it draws the cards, which are exactly as tall at 390 and 1440 px. The skeleton's star row is hidden while reviews are (D4), as the cards' is. Drawing the first cards on the server (option b) stays possible later, for products before the scripts and without them.
 
+- **The Bangla font on English pages: 214 KB → 6 KB** (owner's choice, Dec 12). Every price's Taka sign (U+09F3) is in the Bengali block and Poppins lacks it, so English pages downloaded Hind Siliguri in each price weight. The sign now comes from a 2.5 KB cut of Hind Siliguri per weight (`public/fonts/hind-siliguri-taka-*`), drawn exactly as before; Bangla pages are unchanged. After it, local medians: home LCP 2442 ms (was 2581), product 2531 ms (was 3189). The product page's LCP element is the announcement bar's text, painted at first paint, which waits on the linked stylesheet (about 1 s of render delay in Lighthouse's model, D8), not on fonts, so the icon font's preload was not added. On the preview, with product photos, the photo is likely the LCP element instead.
+
 Still open, needing the owner's decision (D1, D8):
-- **LCP on home and product:** in Lighthouse's model, every font requested before the first paint counts. That is up to 417 KB:
-  - the icon fonts, 178 KB, `font-display: block`;
-  - up to three Bangla weights, about 215 KB. On English pages they load only for the language switch's "বাংলা".
+- **LCP on the product page (local median 2531 ms):** the first paint waits on the linked stylesheet (D8). The icon fonts (178 KB) remain; cutting them to the icons used needs the admin's free-text icon field to become a picker (later, only if the preview still fails).
 - **TBT on home (about 300 ms):** Alpine starting every home section at once.
 
 ## 8. E2E flows moved to the template's way
