@@ -28,7 +28,8 @@ describe('staggerInit', () => {
       addEventListener: (_: string, l: () => void) => {
         started = l;
       },
-      querySelectorAll: (q: string) => (q.endsWith('="early"]') ? [] : [second, third]),
+      querySelectorAll: (q: string) =>
+        q.endsWith('="near"]') ? [] : q.endsWith('="early"]') ? [] : [second, third],
     };
     const tasks: Array<() => void> = [];
     staggerInit(alpine, doc, (step) => tasks.push(step));
@@ -74,11 +75,48 @@ it('sets up early parts first, then the rest in page order', () => {
     },
     {
       addEventListener: (_: string, l: () => void) => (started = l),
-      querySelectorAll: (q: string) => (q.endsWith('="early"]') ? [panel] : [section]),
+      querySelectorAll: (q: string) =>
+        q.endsWith('="near"]') ? [] : q.endsWith('="early"]') ? [panel] : [section],
     },
     (step) => tasks.push(step),
   );
   started();
   while (tasks.length) tasks.shift()?.();
   expect(inited).toEqual(['panel', 'section']);
+});
+
+it('sets up "near" parts only when they come near the viewport, one per task', () => {
+  const inited: string[] = [];
+  let started = () => {};
+  const tasks: Array<() => void> = [];
+  const watched: Array<() => void> = [];
+  const box = {} as Element;
+  const far = Object.assign(el('far', true), { children: [box] });
+  const empty = Object.assign(el('empty', true), { children: [] });
+  staggerInit(
+    {
+      interceptInit: () => {},
+      initTree: (e: Element) => inited.push((e as Element & { name: string }).name),
+    },
+    {
+      addEventListener: (_: string, l: () => void) => (started = l),
+      querySelectorAll: (q: string) => (q.endsWith('="near"]') ? [far, empty] : []),
+    },
+    (step) => tasks.push(step),
+    (boxes, near) => {
+      expect(boxes).toEqual([box]);
+      watched.push(near);
+    },
+  );
+  started();
+  // A wrapper with nothing to watch is set up straight away.
+  while (tasks.length) tasks.shift()?.();
+  expect(inited).toEqual(['empty']);
+  expect(watched).toHaveLength(1);
+  // The other waits until the shopper scrolls near it.
+  watched[0]?.();
+  expect(inited).toEqual(['empty']);
+  tasks.shift()?.();
+  expect(inited).toEqual(['empty', 'far']);
+  expect(tasks).toEqual([]);
 });

@@ -130,9 +130,33 @@ Fixed since this run (063df3b):
 - **TBT on home: about 400 → about 300 ms** (owner's choice, Dec 12; still over 200). Alpine set up all 71 components in one 450–770 ms task. Home sections after the first now start one per task (`bridge/stagger.ts`); each takes 17–48 ms. The rest is the layout's own start (the template's `App` component around the header, menus, side cart and popups: about 225 ms on the simulated phone, the header 56 ms of it) and the page re-laying out after each section draws its cards. Local runs: home 265–336 ms, Bangla home 254–440 ms.
 - **Then the layout's hidden panels** (side menu, side cart, newsletter popup, cookie bar, scroll to top) start in tasks of their own too, before the sections (owner, Dec 12). Local medians: home 236 ms (180–282), Bangla home 301 ms (226–321); the product page 31 ms. Still over 200 locally; the preview's run decides, before setting up far sections only when scrolled near.
 
+### 7.1 The preview (Dec 12)
+
+CI's Lighthouse step runs only once the E2E passes, and the full preview's E2E failed on requests Cloudflare stopped at the Free plan's CPU limit (§7.2). So the repo's Lighthouse config ran from the session's container against the PR's deployed preview, on CI's nine URLs (three runs each, median):
+
+| Page | LCP ms | TBT ms | CLS | Accessibility |
+| --- | --- | --- | --- | --- |
+| `/` | 1380 | **215** | 0.000 | 0.95 |
+| `/categories/sarees` | 1380 | 190 | 0.000 | 0.98 |
+| `/products/red-jamdani-saree` | 1380 | 147 | 0.000 | 0.99 |
+| `/bn` | 1680 | 180 | 0.000 | 0.95 |
+| `/bn/cart` | 1680 | 134 | 0.035 | 1.00 |
+| `/bn/checkout` (empty cart, goes to the cart) | 1830 | 164 | 0.035 | 1.00 |
+| `/bn/track` | 1680 | 146 | 0.000 | 0.98 |
+| `/bn/orders/thanks` | 1851 | 0 | 0.000 | 1.00 |
+| `/bn/c` | 2280 | 0 | 0.000 | 1.00 |
+
+Every limit passed but TBT on the English home page (215 ms; runs 227, 215, 139). The SEO category's lower score is the preview's noindex and the demo store's missing meta description, neither asserted nor changed by this work.
+
+- **Then far home sections start only when near** (owner, Dec 12). Sections after the first wait until they come within a screen of the viewport (an `IntersectionObserver`, `data-mm-later="near"`), then join the one-per-task queue. A section far down costs nothing until the shopper scrolls towards it; scrolling through the page starts every one, with no errors, at 390 and 1440 px. Local runs: home 212, 167, 122 ms (median 167, was 236); Bangla home 165, 158, 108 (median 158, was 301). CLS 0.001 and 0.002.
+
+### 7.2 CPU-limited requests in the preview's E2E
+
+Four full-preview runs failed in E2E on requests Cloudflare stopped at the Free plan's CPU limit (`exceededCpu` in Workers Observability, an empty 503): placing an order, a courier parcel update, the test mailbox, the admin's `me`, and saving a confirmation outcome in sales recovery. Six in the week, all on this PR's API Worker during its E2E, on routes this work doesn't change; production's API used more CPU per request in the same week without any being stopped. The owner chose to merge as in phase 5c (Dec 12). ADR 0013's trigger for Workers Paid, the first stop in production, is unchanged.
+
 Still open, needing the owner's decision (D1, D8):
 - **LCP on the product page (local median 2531 ms):** the first paint waits on the linked stylesheet (D8). The icon fonts (178 KB) remain; cutting them to the icons used needs the admin's free-text icon field to become a picker (later, only if the preview still fails).
-- **TBT on home (about 300 ms):** Alpine starting every home section at once.
+- ~~TBT on home~~: under 200 locally since far sections start when near (§7.1); the next preview run confirms it.
 
 ## 8. E2E flows moved to the template's way
 

@@ -67,8 +67,8 @@ const view = homeView(ctx, home);
                 return s.brands.length > 0 && <TopBrands brands={s.brands} />;
         }
         })();
-        // After the first, each section's scripts start in a task of their own (bridge/stagger.ts).
-        return i === 0 || !section ? section : <div data-mm-later style="display: contents">{section}</div>;
+        // After the first, each section's scripts start when it comes within a screen of view, in a task of its own (bridge/stagger.ts).
+        return i === 0 || !section ? section : <div data-mm-later="near" style="display: contents">{section}</div>;
     })}
 
     <Fragment slot="scripts">
