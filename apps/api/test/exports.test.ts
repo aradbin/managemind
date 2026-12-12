@@ -96,7 +96,7 @@ describe('store exports', () => {
     // The token's first character, changed to one it isn't (a fixed 'x' was no change when the token began with one).
     const changed = ready.downloadUrl.replace(
       /token=(.)/,
-      (_, c: string) => `token=${c === 'x' ? 'y' : 'x'}`,
+      (_: string, c: string) => `token=${c === 'x' ? 'y' : 'x'}`,
     );
     expect(changed).not.toBe(ready.downloadUrl);
     expect((await download(changed)).status).toBe(404);
