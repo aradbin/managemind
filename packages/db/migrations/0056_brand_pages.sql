@@ -25,6 +25,8 @@ ALTER TABLE "store"."attribute_value_translations" ADD CONSTRAINT "attribute_val
 ALTER TABLE "store"."slug_redirects" ADD CONSTRAINT "slug_redirects_entity_type_valid" CHECK ("store"."slug_redirects"."entity_type" in ('product', 'category', 'collection', 'page', 'brand'));--> statement-breakpoint
 -- The image cleanup keeps brand logos too.
 GRANT SELECT ON store.attribute_values TO mm_system;--> statement-breakpoint
+-- The function belongs to mm_system (migration 0013), so it is replaced as mm_system.
+SET ROLE mm_system;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.media_cleanup(max_rows integer DEFAULT 500)
   RETURNS TABLE (tenant_id uuid, sha256 text, mime text)
   LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = ''
@@ -56,4 +58,5 @@ AS $$
       WHERE keep.tenant_id = d.tenant_id
         AND keep.id NOT IN (SELECT id FROM doomed)
         AND keep.files @> jsonb_build_array(jsonb_build_object('sha256', f.value ->> 'sha256')))
-$$;
+$$;--> statement-breakpoint
+RESET ROLE;
