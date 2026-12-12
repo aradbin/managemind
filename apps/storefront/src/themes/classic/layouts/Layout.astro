@@ -149,13 +149,14 @@ const schemaMarkup = {
             >
             </div>
 
-            <SidebarMenu />
+            {/* Hidden until opened: each starts in a task of its own, first after the header (bridge/stagger.ts). */}
+            <div data-mm-later="early" style="display: contents"><SidebarMenu /></div>
 
-            <SidebarCart />
+            <div data-mm-later="early" style="display: contents"><SidebarCart /></div>
 
-            <NewsletterPopup />
-            <CookieBar />
-            <ScrollToTop />
+            <div data-mm-later="early" style="display: contents"><NewsletterPopup /></div>
+            <div data-mm-later="early" style="display: contents"><CookieBar /></div>
+            <div data-mm-later="early" style="display: contents"><ScrollToTop /></div>
         </div>
 
         <BodyEnd product={product} keys={keys} facts={facts} />

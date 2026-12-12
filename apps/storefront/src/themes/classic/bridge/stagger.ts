@@ -1,8 +1,10 @@
-// The home page's sections after the first are set up by Alpine one per task,
+// Parts of the page marked data-mm-later are set up by Alpine one per task,
 // right after it starts, instead of all in the one task Alpine.start() runs
 // (theme-replacement-plan §3A, owner Dec 12). That task took 450–770 ms on
 // Lighthouse's simulated phone, all of it counted as blocking time; split, the
-// browser can answer a tap between sections. Every section is still set up
+// browser can answer a tap between parts. Marked "early" (the layout's hidden
+// panels: side menu, side cart, popups) go first, then the rest (the home
+// page's sections after the first) in page order. Every part is still set up
 // within moments of loading, whether or not the shopper scrolls.
 
 export const LATER = 'data-mm-later';
@@ -27,7 +29,10 @@ export function staggerInit(
     if (el.hasAttribute(LATER)) skip();
   });
   doc.addEventListener('alpine:initialized', () => {
-    const queue = Array.from(doc.querySelectorAll(`[${LATER}]`));
+    const queue = [
+      ...Array.from(doc.querySelectorAll(`[${LATER}="early"]`)),
+      ...Array.from(doc.querySelectorAll(`[${LATER}]:not([${LATER}="early"])`)),
+    ];
     const step = () => {
       const el = queue.shift();
       if (!el) return;

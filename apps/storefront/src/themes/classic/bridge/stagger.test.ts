@@ -28,7 +28,7 @@ describe('staggerInit', () => {
       addEventListener: (_: string, l: () => void) => {
         started = l;
       },
-      querySelectorAll: () => [second, third].filter((e) => e.hasAttribute(LATER)),
+      querySelectorAll: (q: string) => (q.endsWith('="early"]') ? [] : [second, third]),
     };
     const tasks: Array<() => void> = [];
     staggerInit(alpine, doc, (step) => tasks.push(step));
@@ -59,4 +59,26 @@ describe('staggerInit', () => {
     started();
     expect(tasks).toEqual([]);
   });
+});
+
+it('sets up early parts first, then the rest in page order', () => {
+  const inited: string[] = [];
+  let started = () => {};
+  const tasks: Array<() => void> = [];
+  const section = el('section', true);
+  const panel = el('panel', true);
+  staggerInit(
+    {
+      interceptInit: () => {},
+      initTree: (e: Element) => inited.push((e as Element & { name: string }).name),
+    },
+    {
+      addEventListener: (_: string, l: () => void) => (started = l),
+      querySelectorAll: (q: string) => (q.endsWith('="early"]') ? [panel] : [section]),
+    },
+    (step) => tasks.push(step),
+  );
+  started();
+  while (tasks.length) tasks.shift()?.();
+  expect(inited).toEqual(['panel', 'section']);
 });
