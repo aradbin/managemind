@@ -379,8 +379,18 @@ export const categories = store.table(
   (t) => [
     tenantPolicy(t),
     tenantIdUnique('categories', t),
-    ref('categories_image_fk', [t.tenantId, t.imageMediaId], [media.tenantId, media.id], 'restrict'),
-    ref('categories_banner_fk', [t.tenantId, t.bannerMediaId], [media.tenantId, media.id], 'restrict'),
+    ref(
+      'categories_image_fk',
+      [t.tenantId, t.imageMediaId],
+      [media.tenantId, media.id],
+      'restrict',
+    ),
+    ref(
+      'categories_banner_fk',
+      [t.tenantId, t.bannerMediaId],
+      [media.tenantId, media.id],
+      'restrict',
+    ),
     // A category with children can't be deleted.
     ref('categories_parent_fk', [t.tenantId, t.parentId], [t.tenantId, t.id], 'restrict'),
     index('categories_tenant_parent_idx').on(t.tenantId, t.parentId, t.position),
@@ -796,8 +806,16 @@ export const productRelations = store.table(
   (t) => [
     tenantPolicy(t),
     primaryKey({ columns: [t.tenantId, t.productId, t.kind, t.relatedId] }),
-    ref('product_relations_product_fk', [t.tenantId, t.productId], [products.tenantId, products.id]),
-    ref('product_relations_related_fk', [t.tenantId, t.relatedId], [products.tenantId, products.id]),
+    ref(
+      'product_relations_product_fk',
+      [t.tenantId, t.productId],
+      [products.tenantId, products.id],
+    ),
+    ref(
+      'product_relations_related_fk',
+      [t.tenantId, t.relatedId],
+      [products.tenantId, products.id],
+    ),
     index('product_relations_related_idx').on(t.tenantId, t.relatedId),
     check('product_relations_kind_valid', sql`${t.kind} in (${inList(PRODUCT_RELATION_KINDS)})`),
     check('product_relations_not_self', sql`${t.productId} <> ${t.relatedId}`),
