@@ -39,6 +39,9 @@ export const COLLECTION_SORTS = [
 ] as const;
 export const SLUG_ENTITY_TYPES = ['product', 'category', 'collection', 'page', 'brand'] as const;
 export const ATTRIBUTE_TYPES = ['choice', 'multi_choice', 'number', 'text', 'boolean'] as const;
+/** How the storefront draws an option's values: as labels, or as colour dots. */
+export const OPTION_DISPLAYS = ['text', 'color'] as const;
+export const PRODUCT_RELATION_KINDS = ['up_sell', 'cross_sell'] as const;
 
 const id = () => uuid().primaryKey().default(sql`uuidv7()`);
 const ts = () => timestamp({ withTimezone: true });
@@ -160,10 +163,13 @@ export const productOptions = store.table(
     id: id(),
     productId: uuid().notNull(),
     position: smallint().notNull(),
+    /** 'color': the storefront draws each value as a dot of its colour. */
+    display: text({ enum: OPTION_DISPLAYS }).notNull().default('text'),
   },
   (t) => [
     tenantPolicy(t),
     tenantIdUnique('product_options', t),
+    check('product_options_display_valid', sql`${t.display} in (${inList(OPTION_DISPLAYS)})`),
     ref('product_options_product_fk', [t.tenantId, t.productId], [products.tenantId, products.id]),
     index('product_options_tenant_product_idx').on(t.tenantId, t.productId, t.position),
     check('product_options_position_range', sql`${t.position} between 0 and 2`),
@@ -201,10 +207,13 @@ export const productOptionValues = store.table(
     id: id(),
     optionId: uuid().notNull(),
     position: smallint().notNull(),
+    /** The value's colour as #rrggbb, for options shown as colour dots. */
+    color: text(),
   },
   (t) => [
     tenantPolicy(t),
     tenantIdUnique('product_option_values', t),
+    check('product_option_values_color_format', sql`${t.color} ~ '^#[0-9a-f]{6}$'`),
     ref(
       'product_option_values_option_fk',
       [t.tenantId, t.optionId],
@@ -360,12 +369,18 @@ export const categories = store.table(
     /** 0 for a root; at most 3 levels (phase-2-plan §3.3). */
     depth: smallint().notNull().default(0),
     position: integer().notNull().default(0),
+    /** The category's picture: the home page's category tabs, the categories page, the menu. */
+    imageMediaId: uuid(),
+    /** The wide picture above the category's product listing. */
+    bannerMediaId: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     tenantPolicy(t),
     tenantIdUnique('categories', t),
+    ref('categories_image_fk', [t.tenantId, t.imageMediaId], [media.tenantId, media.id], 'restrict'),
+    ref('categories_banner_fk', [t.tenantId, t.bannerMediaId], [media.tenantId, media.id], 'restrict'),
     // A category with children can't be deleted.
     ref('categories_parent_fk', [t.tenantId, t.parentId], [t.tenantId, t.id], 'restrict'),
     index('categories_tenant_parent_idx').on(t.tenantId, t.parentId, t.position),
@@ -762,6 +777,31 @@ export const productAttributeTranslations = store.table(
     ),
     localeCheck('product_attribute_translations', t.locale),
     length('product_attribute_translations_text_length', t.text, 1, 1000),
+  ],
+);
+
+/**
+ * Products a store suggests with another: up-sells on its page ("You might
+ * also like"), cross-sells in the cart while it's there. In the staff's order.
+ */
+export const productRelations = store.table(
+  'product_relations',
+  {
+    ...tenantColumns(),
+    productId: uuid().notNull(),
+    kind: text({ enum: PRODUCT_RELATION_KINDS }).notNull(),
+    relatedId: uuid().notNull(),
+    position: smallint().notNull(),
+  },
+  (t) => [
+    tenantPolicy(t),
+    primaryKey({ columns: [t.tenantId, t.productId, t.kind, t.relatedId] }),
+    ref('product_relations_product_fk', [t.tenantId, t.productId], [products.tenantId, products.id]),
+    ref('product_relations_related_fk', [t.tenantId, t.relatedId], [products.tenantId, products.id]),
+    index('product_relations_related_idx').on(t.tenantId, t.relatedId),
+    check('product_relations_kind_valid', sql`${t.kind} in (${inList(PRODUCT_RELATION_KINDS)})`),
+    check('product_relations_not_self', sql`${t.productId} <> ${t.relatedId}`),
+    check('product_relations_position_range', sql`${t.position} between 0 and 19`),
   ],
 );
 

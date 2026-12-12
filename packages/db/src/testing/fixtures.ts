@@ -85,6 +85,12 @@ export const FIXTURES: Record<string, (tenant: string) => string> = {
   product_tags: (tenant) =>
     `insert into store.product_tags (tenant_id, product_id, tag)
      values (${tenant}, ${first('products')}, 'fixture-' || gen_random_uuid())`,
+  // A second product to relate the first to (IDs are UUIDv7: the newest sorts last).
+  product_relations: (tenant) =>
+    `insert into store.products (tenant_id, status) values (${tenant}, 'draft');
+     insert into store.product_relations (tenant_id, product_id, kind, related_id, position)
+     values (${tenant}, ${first('products')}, 'up_sell',
+             (select id from store.products where tenant_id = app.current_tenant_id() order by id desc limit 1), 0)`,
   media: (tenant) =>
     `insert into store.media (tenant_id, sha256, mime, width, height, files)
      values (${tenant}, encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'image/webp', 1200, 1200,
