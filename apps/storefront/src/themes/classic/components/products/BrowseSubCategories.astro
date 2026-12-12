@@ -17,6 +17,7 @@ const { subCategories, expanded, current } = Astro.props;
                         <button
                             type="button"
                             class="flex cursor-pointer text-neutral-500 transition-all duration-150 rtl:rotate-180 hover:text-primary aria-expanded:rotate-90! aria-expanded:text-primary"
+                            aria-label={subCategory.name}
                             aria-expanded={open ? "true" : "false"}
                             :aria-expanded="open"
                             @click="open = !open"

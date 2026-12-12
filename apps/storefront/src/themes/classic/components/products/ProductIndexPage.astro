@@ -50,6 +50,8 @@ const searchParams = {
     perPage: seed.query.perPage ?? LISTING_LIMITS.pageSize,
 };
 
+const firstBanner = category?.banner && "path" in category.banner && category.banner.path ? (category.banner as { path: string; width?: number; height?: number }) : null;
+
 // categoryAncestorIds(): the categories to open in the tree, by slug.
 function ancestors(nodes: any[], slug: string): string[] | null {
     for (const node of nodes) {
@@ -144,6 +146,17 @@ const langs = {
                             class="mb-10 hidden w-full rounded-default lg:block"
                         />
                     </template>
+                    {/* The first banner, until the scripts start: drawn with the page so nothing moves when they do. */}
+                    {firstBanner && (
+                        <img
+                            src={firstBanner.path}
+                            width={firstBanner.width}
+                            height={firstBanner.height}
+                            alt="Category banner"
+                            class="mb-10 hidden w-full rounded-default lg:block"
+                            x-init="$el.remove()"
+                        />
+                    )}
 
                     <SearchResult searchParams={searchParams} title={title} suggestion={suggestion} skeletons={seed.first.products.data.length} />
                 </div>

@@ -32,6 +32,7 @@ const { subMenus } = Astro.props;
                                 <button
                                     type="button"
                                     class="me-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition-colors duration-150 active:bg-neutral-900/5 [-webkit-tap-highlight-color:transparent]"
+                                    aria-label={subMenu.name}
                                     :aria-expanded="open"
                                     @click="open = !open"
                                 >

@@ -76,7 +76,7 @@ export function ProductPicker({
   };
   const full = value.length >= CATALOG_LIMITS.relatedPerProduct;
   return (
-    <div className="flex flex-col gap-2" role="group" aria-labelledby={headingId}>
+    <fieldset className="flex min-w-0 flex-col gap-2" aria-labelledby={headingId}>
       <div>
         <p id={headingId} className="text-sm font-medium">
           {label}
@@ -198,6 +198,6 @@ export function ProductPicker({
           </Popover.Portal>
         </Popover.Root>
       )}
-    </div>
+    </fieldset>
   );
 }

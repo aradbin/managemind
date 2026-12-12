@@ -23,6 +23,7 @@ import {
   type TenantTx,
   updateAttribute,
   updatePage,
+  updateProduct,
   updateStoreProfile,
   updateVariant,
   withTenant,
@@ -41,8 +42,11 @@ interface DemoProduct {
   brand: number;
   price: number;
   compareAt?: number;
-  option?: { name: Text; values: Text[] };
+  option?: { name: Text; display?: 'color'; values: (Text & { color?: string })[] };
   stock: number;
+  /** Suggestions, by English title: better products on its page, extras in the cart. */
+  upSells?: string[];
+  crossSells?: string[];
 }
 
 interface DemoStore {
@@ -58,6 +62,15 @@ interface DemoStore {
 const size = {
   name: { bn: 'সাইজ', en: 'Size' },
   values: ['S', 'M', 'L', 'XL'].map((s) => ({ bn: s, en: s })),
+};
+const colour = {
+  name: { bn: 'রং', en: 'Colour' },
+  display: 'color' as const,
+  values: [
+    { bn: 'মেরুন', en: 'Maroon', color: '#7b1e2b' },
+    { bn: 'নেভি', en: 'Navy', color: '#1f2a5a' },
+    { bn: 'সবুজ', en: 'Green', color: '#2f6b3a' },
+  ],
 };
 const weight = {
   name: { bn: 'ওজন', en: 'Weight' },
@@ -193,6 +206,7 @@ export const DEMO_CATALOGS: DemoStore[] = [
         price: 280_000,
         option: size,
         stock: 4,
+        upSells: ['Black silk panjabi'],
       },
       {
         title: { bn: 'গোলাপি থ্রি-পিস', en: 'Pink three-piece' },
@@ -208,6 +222,15 @@ export const DEMO_CATALOGS: DemoStore[] = [
         brand: 1,
         price: 350_000,
         stock: 2,
+      },
+      {
+        title: { bn: 'সুতি কুর্তি', en: 'Cotton kurti' },
+        category: 2,
+        brand: 0,
+        price: 180_000,
+        option: colour,
+        stock: 5,
+        crossSells: ['Pink three-piece', 'Sky blue three-piece'],
       },
     ],
   },
@@ -307,7 +330,11 @@ export async function seedDemoCatalog(
             setProductOptions(tx, actor, product.id, [
               {
                 name: { bn: option.name.bn, en: option.name.en },
-                values: option.values.map((v) => ({ label: { bn: v.bn, en: v.en } })),
+                ...(option.display ? { display: option.display } : {}),
+                values: option.values.map((v) => ({
+                  label: { bn: v.bn, en: v.en },
+                  ...(v.color ? { color: v.color } : {}),
+                })),
               },
             ]),
           );
@@ -332,6 +359,18 @@ export async function seedDemoCatalog(
           }
         }
         productIds.push(product.id);
+      }
+
+      const idOf = (title: string) =>
+        productIds[demo.products.findIndex((p) => p.title.en === title)];
+      for (const [i, p] of demo.products.entries()) {
+        if (!p.upSells && !p.crossSells) continue;
+        await run((tx) =>
+          updateProduct(tx, actor, productIds[i] as string, {
+            ...(p.upSells ? { upSellIds: p.upSells.map((t) => idOf(t) as string) } : {}),
+            ...(p.crossSells ? { crossSellIds: p.crossSells.map((t) => idOf(t) as string) } : {}),
+          }),
+        );
       }
 
       const collection = await run((tx) =>

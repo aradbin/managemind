@@ -1,7 +1,8 @@
 // The Phase 2 flows on the preview (phase-2-plan §8): the owner creates an
 // attribute and puts it in a category's template, gives the brand a value,
-// creates a product in both languages (formatted description, category,
-// specifications, brand, tags), uploads a photo, makes size variants, adds
+// gives the top category a picture and a banner, creates a product in both
+// languages (formatted description, category, specifications, brand, tags),
+// uploads a photo, makes size variants, adds
 // stock, imports a spreadsheet and exports the catalog. At the desktop
 // viewport the import is the first 20 products of the 500-product fixture
 // (every column type, 2 chunks); at the phone viewport a small file. The
@@ -110,6 +111,29 @@ test('catalog flows', async ({ page }, info) => {
     await expectAccessible(page, 'edit category');
     await dialog.getByRole('button', { name: t('action.save') }).click();
     await expect(dialog).toBeHidden();
+  });
+
+  await test.step('they give the top category a picture and a banner', async () => {
+    await page.getByRole('button', { name: parent, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    for (const [label, width, height, rgb] of [
+      [t('categories.image'), 600, 600, [40, 120, 90]],
+      [t('categories.banner'), 1600, 400, [30, 60, 160]],
+    ] as const) {
+      await dialog.getByLabel(label, { exact: true }).setInputFiles({
+        name: 'picture.png',
+        mimeType: 'image/png',
+        buffer: pngImage(width, height, [...rgb]),
+      });
+    }
+    // Each shows its size once uploaded.
+    await expect(dialog.getByText(/ × /)).toHaveCount(2, { timeout: 30_000 });
+    await expectAccessible(page, 'category pictures');
+    await dialog.getByRole('button', { name: t('action.save') }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: parent, exact: true }).click();
+    await expect(page.getByRole('dialog').getByText(/ × /)).toHaveCount(2);
+    await page.keyboard.press('Escape');
   });
 
   await test.step('they create a product with a price', async () => {

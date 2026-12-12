@@ -13,6 +13,7 @@ import CartItems from "../components/cart-page/CartItems.astro";
 import CartSummary from "../components/cart-page/CartSummary.astro";
 import MobileCheckoutBar from "../components/cart-page/MobileCheckoutBar.astro";
 import EmptyCart from "../components/cart-page/EmptyCart.astro";
+import LandscapeProducts from "../components/product/LandscapeProducts.astro";
 import ProductFacts from "../components/mm/ProductFacts.astro";
 import { pageHead } from "../bridge/server/head";
 import { trans } from "../lib/trans";
@@ -55,7 +56,12 @@ const head = pageHead(ctx, { title: trans("storefront::cart.cart"), noindex: tru
             </div>
         </section>
 
-        {/* The template's cross-sells (LandscapeProducts) show only when there are some: none yet (D4). */}
+        {/* The section goes when the cart has no cross-sells, too (bridge/routes/cart.ts). */}
+        <LandscapeProducts
+            title={trans("storefront::product.you_might_also_like")}
+            url="/cart/cross-sell-products"
+            watchState="$store.cart.isEmpty || $store.crossSells.none"
+        />
     </div>
 
     <Fragment slot="scripts">

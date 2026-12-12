@@ -1,7 +1,7 @@
 ---
 // categories/index.blade.php (theme-replacement-plan D5): every category,
-// from the layout's tree. A top-level category's picture is its first
-// product's photo, as on the homepage, since our categories have no logo.
+// from the layout's tree. A top-level category's picture is its own, else
+// its first product's photo, as on the homepage.
 import type { StoreImage } from "@managemind/core";
 import { absolute, href } from "../../../lib/links";
 import { fileFor, type PageContext } from "../../../lib/page";
