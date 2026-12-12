@@ -44,7 +44,8 @@ const view = homeView(ctx, home);
 <Layout route="home" head={head} data={{ home: view.tabs }}>
     {/* The page's one heading, for screen readers and search engines: the template's home page has none. */}
     <h1 class="sr-only">{layout.store.name}</h1>
-    {view.sections.map((s) => {
+    {view.sections.map((s, i) => {
+        const section = (() => {
         switch (s.type) {
             case "slider":
                 return <Hero slider={s.slider} sliderBanners={s.sliderBanners} />;
@@ -65,6 +66,9 @@ const view = homeView(ctx, home);
             case "top_brands":
                 return s.brands.length > 0 && <TopBrands brands={s.brands} />;
         }
+        })();
+        // After the first, each section's scripts start in a task of their own (bridge/stagger.ts).
+        return i === 0 || !section ? section : <div data-mm-later style="display: contents">{section}</div>;
     })}
 
     <Fragment slot="scripts">

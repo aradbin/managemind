@@ -9,9 +9,10 @@ import { listingRoutes } from './routes/listing';
 import { searchRoutes } from './routes/search';
 import { wishlistRoutes } from './routes/wishlist';
 import { setupSession } from './session';
+import { staggerInit } from './stagger';
 import { setupTracking } from './tracking';
 
-declare const Alpine: { store: (name: string) => unknown };
+declare const Alpine: { store: (name: string) => unknown } & Parameters<typeof staggerInit>[0];
 declare const FleetCart: { loggedIn: boolean };
 
 setupSession(config);
@@ -22,6 +23,7 @@ homeRoutes(router, api, format, config.store, config.locale);
 searchRoutes(router, api, format, config.prefix);
 listingRoutes(router, api, format);
 wishlistRoutes(router, accountCalls(api), format);
+staggerInit(Alpine, document);
 
 // A guest's heart leads to our sign-in, which comes back here (the template
 // goes to /login, which we don't have: D5).

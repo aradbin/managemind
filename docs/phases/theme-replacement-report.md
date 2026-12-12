@@ -127,6 +127,8 @@ Fixed since this run (063df3b):
 
 - **The Bangla font on English pages: 214 KB → 6 KB** (owner's choice, Dec 12). Every price's Taka sign (U+09F3) is in the Bengali block and Poppins lacks it, so English pages downloaded Hind Siliguri in each price weight. The sign now comes from a 2.5 KB cut of Hind Siliguri per weight (`public/fonts/hind-siliguri-taka-*`), drawn exactly as before; Bangla pages are unchanged. After it, local medians: home LCP 2442 ms (was 2581), product 2531 ms (was 3189). The product page's LCP element is the announcement bar's text, painted at first paint, which waits on the linked stylesheet (about 1 s of render delay in Lighthouse's model, D8), not on fonts, so the icon font's preload was not added. On the preview, with product photos, the photo is likely the LCP element instead.
 
+- **TBT on home: about 400 → about 300 ms** (owner's choice, Dec 12; still over 200). Alpine set up all 71 components in one 450–770 ms task. Home sections after the first now start one per task (`bridge/stagger.ts`); each takes 17–48 ms. The rest is the layout's own start (the template's `App` component around the header, menus, side cart and popups: about 225 ms on the simulated phone, the header 56 ms of it) and the page re-laying out after each section draws its cards. Local runs: home 265–336 ms, Bangla home 254–440 ms.
+
 Still open, needing the owner's decision (D1, D8):
 - **LCP on the product page (local median 2531 ms):** the first paint waits on the linked stylesheet (D8). The icon fonts (178 KB) remain; cutting them to the icons used needs the admin's free-text icon field to become a picker (later, only if the preview still fails).
 - **TBT on home (about 300 ms):** Alpine starting every home section at once.
