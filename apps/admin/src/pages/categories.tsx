@@ -25,6 +25,7 @@ import { RowMenu, RowMenuItem, RowMenuSeparator, SearchInput } from '../componen
 import { Notice } from '../components/notice';
 import { PageHeader } from '../components/page-header';
 import { usePermission } from '../components/permission-gate';
+import { ImagePicker } from '../components/theme/image-picker';
 import { useToast } from '../components/toast';
 import { Button } from '../components/ui/button';
 import { Combobox } from '../components/ui/combobox';
@@ -389,6 +390,8 @@ function CategorySheet({
     self?.parentId ?? (editing.mode === 'create' ? (editing.parentId ?? '') : ''),
   );
   const [chosen, setChosen] = useState<string[]>(self?.attributeIds ?? []);
+  const [imageId, setImageId] = useState<string | null>(self?.imageMediaId ?? null);
+  const [bannerId, setBannerId] = useState<string | null>(self?.bannerMediaId ?? null);
   const [tried, setTried] = useState(false);
   const parentField = useId();
   // Not itself or anything under it: that would make a loop. Not the third level either.
@@ -425,6 +428,11 @@ function CategorySheet({
               : undefined,
         ]),
       );
+      // Pictures go with the edit; a new category gets them right after it's made.
+      const pictures = {
+        ...(imageId !== (self?.imageMediaId ?? null) ? { imageMediaId: imageId } : {}),
+        ...(bannerId !== (self?.bannerMediaId ?? null) ? { bannerMediaId: bannerId } : {}),
+      };
       let saved: Category;
       if (!self) {
         saved = unwrap(
@@ -432,11 +440,18 @@ function CategorySheet({
             body: { parentId: parentId || null, translations: translations as never },
           }),
         );
+        if (Object.keys(pictures).length)
+          saved = unwrap(
+            await api.PATCH('/v1/admin/categories/{id}', {
+              params: { path: { id: saved.id } },
+              body: pictures,
+            }),
+          );
       } else {
         saved = unwrap(
           await api.PATCH('/v1/admin/categories/{id}', {
             params: { path: { id: self.id } },
-            body: { translations: translations as never },
+            body: { translations: translations as never, ...pictures },
           }),
         );
         if ((self.parentId ?? '') !== parentId) {
@@ -546,6 +561,17 @@ function CategorySheet({
               onChange={setParentId}
             />
             <p className="text-sm text-muted-foreground">{t('categories.depthHint')}</p>
+          </div>
+          <div className="flex flex-col gap-3">
+            <ImagePicker label={t('categories.image')} mediaId={imageId} onChange={setImageId} />
+            <p className="-mt-1.5 text-sm text-muted-foreground">{t('categories.imageHint')}</p>
+            <ImagePicker
+              label={t('categories.banner')}
+              banner
+              mediaId={bannerId}
+              onChange={setBannerId}
+            />
+            <p className="-mt-1.5 text-sm text-muted-foreground">{t('categories.bannerHint')}</p>
           </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium">{t('categories.specs')}</legend>

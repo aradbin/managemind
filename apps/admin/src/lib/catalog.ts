@@ -71,6 +71,7 @@ export interface ProductFilters {
   categoryId?: string | undefined;
   collectionId?: string | undefined;
   brandValueId?: string | undefined;
+  id?: string[] | undefined;
   tag?: string | undefined;
   lowStock?: boolean | undefined;
 }

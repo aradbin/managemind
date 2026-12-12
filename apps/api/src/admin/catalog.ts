@@ -349,6 +349,8 @@ export const CATALOG_ROUTES = {
         categoryId: oneOrMany(z.uuid()),
         collectionId: z.uuid().optional(),
         brandValueId: oneOrMany(z.uuid()),
+        /** Only these products, at most 20. */
+        id: oneOrMany(z.uuid()),
         tag: z.string().max(50).optional(),
         attributeValueId: z.uuid().optional(),
         lowStock: flag,

@@ -245,6 +245,8 @@ export interface ProductListQuery {
   collectionId?: string | undefined;
   /** A value of the built-in brand attribute, or several (any of them). */
   brandValueId?: string | readonly string[] | undefined;
+  /** Only these products (an editor showing the ones it links to). */
+  id?: string | readonly string[] | undefined;
   tag?: string | undefined;
   attributeValueId?: string | undefined;
   lowStock?: boolean | undefined;
@@ -328,6 +330,8 @@ export async function listProducts(
       select 1 from store.product_categories pc where pc.product_id = p.id and pc.category_id in (select id from tree))`);
   }
   if (query.collectionId) where.push(await collectionMatch(tx, query.collectionId));
+  const onlyIds = asList(query.id);
+  if (onlyIds.length) where.push(sql`p.id = any(${sql.param(onlyIds)}::uuid[])`);
   const brandValueIds = asList(query.brandValueId);
   if (brandValueIds.length) {
     where.push(sql`exists (select 1 from store.product_attributes pa join store.attributes a on a.id = pa.attribute_id

@@ -600,11 +600,10 @@ describe('colour options', () => {
 
 describe('up-sells and cross-sells', () => {
   it('suggests active products in the store’s order: up-sells on the page, cross-sells for a cart', async () => {
-    const made = [];
-    for (const t of ['মূল', 'ক', 'খ', 'গ', 'বাদ']) made.push(await product(t));
-    const [main, a, b, c, gone] = made as [(typeof made)[0], ...typeof made];
+    const made: string[] = [];
+    for (const t of ['মূল', 'ক', 'খ', 'গ', 'বাদ']) made.push((await product(t)).id);
     const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
-    const [mainId, aId, bId, cId, goneId] = ids([main, a, b, c, gone]) as string[];
+    const [mainId, aId, bId, cId, goneId] = made as [string, string, string, string, string];
     await run((tx) =>
       updateProduct(tx, owner, mainId, { upSellIds: [bId, aId, goneId], crossSellIds: [cId, aId] }),
     );

@@ -4351,6 +4351,7 @@ export interface paths {
                     categoryId?: string[] | string;
                     collectionId?: string;
                     brandValueId?: string[] | string;
+                    id?: string[] | string;
                     tag?: string;
                     attributeValueId?: string;
                     lowStock?: "true" | "false";
