@@ -9,43 +9,43 @@ packages:
 catalog:
   "@alpinejs/collapse": 3.17.6
   "@astrojs/check": 0.9.10
-  "@astrojs/cloudflare": 14.3.4
-  "@axe-core/playwright": 4.13.0
-  "@biomejs/biome": 2.5.15
+  "@astrojs/cloudflare": 14.4.10
+  "@axe-core/playwright": 4.14.1
+  "@biomejs/biome": 2.6.10
   "@cloudflare/workers-types": 5.20261009.1
-  "@fontsource-variable/inter": 5.3.0
-  "@fontsource/noto-sans-bengali": 5.3.0
-  "@hono/zod-openapi": 1.6.3
-  "@hookform/resolvers": 5.9.1
-  "@playwright/test": 1.64.0
-  "@radix-ui/react-dialog": 1.3.1
-  "@radix-ui/react-dropdown-menu": 2.2.1
-  "@radix-ui/react-popover": 1.3.1
-  "@radix-ui/react-select": 2.4.1
-  "@radix-ui/react-slot": 1.5.0
-  "@radix-ui/react-tooltip": 1.4.1
-  "@sentry/cli": 3.8.0
-  "@sentry/cloudflare": 11.7.0
-  "@sentry/react": 11.7.0
+  "@fontsource-variable/inter": 5.3.1
+  "@fontsource/noto-sans-bengali": 5.3.1
+  "@hono/zod-openapi": 1.6.4
+  "@hookform/resolvers": 5.9.2
+  "@playwright/test": 1.65.2
+  "@radix-ui/react-dialog": 1.3.4
+  "@radix-ui/react-dropdown-menu": 2.2.4
+  "@radix-ui/react-popover": 1.3.4
+  "@radix-ui/react-select": 2.4.4
+  "@radix-ui/react-slot": 1.5.3
+  "@radix-ui/react-tooltip": 1.4.4
+  "@sentry/cli": 3.8.4
+  "@sentry/cloudflare": 11.24.0
+  "@sentry/react": 11.25.0
   "@tailwindcss/typography": 0.5.20
   "@tailwindcss/vite": 4.3.5
-  "@tanstack/react-query": 5.104.2
-  "@tanstack/react-router": 1.170.44
-  "@tanstack/router-plugin": 1.168.45
-  "@tiptap/pm": 3.31.4
-  "@tiptap/react": 3.31.4
-  "@tiptap/starter-kit": 3.31.4
+  "@tanstack/react-query": 5.108.7
+  "@tanstack/react-router": 1.171.0
+  "@tanstack/router-plugin": 1.170.1
+  "@tiptap/pm": 3.35.2
+  "@tiptap/react": 3.35.2
+  "@tiptap/starter-kit": 3.35.2
   "@types/blueimp-md5": 2.18.2
   "@types/lodash-es": 4.17.12
-  "@types/node": 22.20.5
+  "@types/node": 22.20.7
   "@types/papaparse": 5.5.2
   "@types/pg": 8.23.1
-  "@types/react": 19.3.0
+  "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
-  "@vitejs/plugin-react": 6.1.2
+  "@vitejs/plugin-react": 6.3.1
   alpinejs: 3.17.6
-  astro: 7.3.8
-  better-auth: 1.7.7
+  astro: 7.4.14
+  better-auth: 1.7.30
   blueimp-md5: 2.19.0
   class-variance-authority: 0.7.1
   clsx: 2.1.1
@@ -57,33 +57,33 @@ catalog:
   embla-carousel: 8.6.0
   fflate: 0.8.3
   glightbox: 3.3.1
-  hono: 4.13.13
+  hono: 4.13.24
   lean-qr: 2.7.4
   line-awesome: 2.1.0
   lodash-es: 4.18.1
-  lucide-react: 1.56.0
+  lucide-react: 1.89.0
   nouislider: 15.8.1
   openapi-fetch: 0.17.0
   openapi-typescript: 7.13.0
-  papaparse: 5.7.0
+  papaparse: 5.7.1
   pg: 8.23.1
   react-day-picker: 9.14.0
-  react-dom: 19.3.0
-  react-hook-form: 7.90.0
-  react: 19.3.0
-  read-excel-file: 9.3.12
-  tailwind-merge: 3.7.0
+  react-dom: 19.3.1
+  react-hook-form: 7.93.0
+  react: 19.3.1
+  read-excel-file: 9.3.25
+  tailwind-merge: 3.7.3
   tailwindcss: 4.3.5
   toastify-js: 1.12.0
   tsx: 4.23.15
   tw-animate-css: 1.4.0
-  turbo: 2.11.7
+  turbo: 2.11.14
   typescript: 6.0.3
   vite-plugin-pwa: 1.3.0
-  vite: 8.3.4
-  vitest: 5.0.4
+  vite: 8.4.2
+  vitest: 5.1.2
   workbox-window: 7.4.1
-  write-excel-file: 4.1.1
+  write-excel-file: 4.1.10
   wrangler: 4.149.0
   zod: 4.6.7
 
@@ -98,9 +98,9 @@ catalog:
 overrides:
   astro>zod: 4.6.7
   cross-spawn@7: 7.1.2
-  undici@6: 6.29.1
-  undici@7: 7.30.1
-  undici@8: 8.12.2
+  undici@6: 6.29.2
+  undici@7: 7.30.5
+  undici@8: 8.14.1
   ws@8: 8.23.1
 
 # GHSA-fc5q-39xc-vjpf (picomatch ReDoS through repeated extglobs, Nov 2026)
