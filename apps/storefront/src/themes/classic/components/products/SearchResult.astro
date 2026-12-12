@@ -11,7 +11,7 @@ import { trans } from "../../lib/trans";
 import { href } from "../../../../lib/links";
 import { pageCtx } from "../../../../lib/request-scope";
 
-const { searchParams, title = null, suggestion = null } = Astro.props;
+const { searchParams, title = null, suggestion = null, skeletons = 0 } = Astro.props;
 const ctx = pageCtx();
 const suggestionUrl = suggestion ? `${href(ctx.link, { kind: "search" })}?q=${encodeURIComponent(suggestion)}` : null;
 ---
@@ -105,6 +105,8 @@ const suggestionUrl = suggestion ? `${href(ctx.link, { kind: "search" })}?q=${en
             'loading-overlay after:size-10!': fetchingProducts
         }"
     >
+        <GridViewProducts skeletons={skeletons} />
+
         <template x-if="!emptyProducts && viewMode === 'grid'">
             <GridViewProducts />
         </template>

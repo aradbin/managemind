@@ -194,6 +194,7 @@ Every change to the template's code that rule 2 doesn't cover. Each was agreed i
 | The §3.2 accessibility fixes (roles, names, tab order, underlines, `h1`s) | axe and Lighthouse; the E2E requires zero violations | listed for review |
 | Slides and banners with no image set no `url(#)` | The browser fetched the page itself as an image | listed for review |
 | The track form is in the HTML (`x-show`, not `x-if`) | CLS 0.35 on the track page | listed for review |
+| Listings arrive with the template's skeleton cards in the grid, removed when Alpine draws the products; the skeleton's star row hidden while reviews are | CLS 0.56 on the category page | owner, Dec 12 (D3 follow-up, option a) |
 | The store message page's styles stay on that page | They leaked into every page's CSS | a fix to ours, not the template's |
 | The template's reviews, flash sale, blog, newsletter, currency switcher and notifications hidden | Not built yet or never (D4) | D4 |
 

@@ -123,8 +123,9 @@ Fixed since this run (063df3b):
 - checkout with no cart now goes to the cart before loading anything;
 - the track page's form is in the HTML, so it no longer shifts the footer (CLS was 0.347).
 
-Still open, needing the owner's decision (D1, D3, D8):
-- **CLS on the category page (0.56):** on phones the listing sits above the sidebar, and the template draws the products only once Alpine starts, so the sidebar's content moves down.
+- **CLS on the category page: 0.56 → 0.00** (three runs; owner's choice, Dec 12). On phones the listing sits above the sidebar and the template draws the products only once Alpine starts, so everything below moved down. The grid now arrives holding one of the template's own skeleton cards per product of the first page; Alpine removes them as it draws the cards, which are exactly as tall at 390 and 1440 px. The skeleton's star row is hidden while reviews are (D4), as the cards' is. Drawing the first cards on the server (option b) stays possible later, for products before the scripts and without them.
+
+Still open, needing the owner's decision (D1, D8):
 - **LCP on home and product:** in Lighthouse's model, every font requested before the first paint counts. That is up to 417 KB:
   - the icon fonts, 178 KB, `font-display: block`;
   - up to three Bangla weights, about 215 KB. On English pages they load only for the language switch's "বাংলা".
