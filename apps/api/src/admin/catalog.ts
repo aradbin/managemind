@@ -140,8 +140,14 @@ export const Product = z
         id: z.uuid(),
         position: z.number().int(),
         name: translated(z.string()),
+        display: z.enum(['text', 'color']),
         values: z.array(
-          z.object({ id: z.uuid(), position: z.number().int(), label: translated(z.string()) }),
+          z.object({
+            id: z.uuid(),
+            position: z.number().int(),
+            label: translated(z.string()),
+            color: z.string().nullable(),
+          }),
         ),
       }),
     ),
@@ -173,6 +179,10 @@ export const Product = z
       }),
     ),
     tags: z.array(z.string()),
+    upSellIds: z.array(z.uuid()).openapi({ description: 'Suggested on its page, in order' }),
+    crossSellIds: z
+      .array(z.uuid())
+      .openapi({ description: 'Suggested in the cart while it is there, in order' }),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -205,6 +215,8 @@ const Category = z
     translations: NameTranslations,
     attributeIds: z.array(z.uuid()),
     productCount: z.number().int(),
+    imageMediaId: z.uuid().nullable(),
+    bannerMediaId: z.uuid().nullable(),
   })
   .openapi('Category');
 const Collection = z

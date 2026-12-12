@@ -9,12 +9,14 @@ import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   brandPage,
   brandsPage,
+  cartCrossSells,
   categoriesPage,
   categoryPage,
   collectionPage,
   compareProducts,
   homePage,
   MAX_COMPARE,
+  MAX_CROSS_SELL_SOURCES,
   type PageResult,
   productPage,
   resolveHost,
@@ -260,6 +262,31 @@ export const STORE_PAGE_ROUTES = {
       200: {
         content: { 'application/json': { schema: z.object({ items: z.array(z.unknown()) }) } },
         description: 'The products that are still for sale, in the order asked',
+      },
+      304: { description: 'Not modified (If-None-Match)' },
+    },
+  }),
+  crossSells: r({
+    method: 'get',
+    path: '/v1/store/cross-sells',
+    summary:
+      'The cross-sells of the products in a cart (kept in the browser), for the cart page: product cards, without those in the cart',
+    request: {
+      headers: Host,
+      query: LocaleQuery.extend({
+        ids: z
+          .string()
+          .max(50 * 37)
+          .openapi({
+            description: 'The cart’s product IDs, its first line first',
+            example: '0199d000-0000-7000-8000-000000000001,0199d000-0000-7000-8000-000000000002',
+          }),
+      }),
+    },
+    responses: {
+      200: {
+        content: { 'application/json': { schema: z.object({ items: z.array(z.unknown()) }) } },
+        description: 'Product cards, in the order the store set',
       },
       304: { description: 'Not modified (If-None-Match)' },
     },
@@ -539,6 +566,18 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
     return inHostStore(c, async (tx) => {
       const lang = await storeLang(tx, localeOf(c));
       const result = await compareProducts(tx, lang, ids);
+      return respond(c, { items: result.data }, 200, result.tags, 'published');
+    });
+  }) as never);
+
+  app.openapi(R.crossSells, (async (c: Context<AppEnv>) => {
+    const ids = (c.req.query('ids') ?? '')
+      .split(',')
+      .filter((id) => UUID.test(id))
+      .slice(0, MAX_CROSS_SELL_SOURCES);
+    return inHostStore(c, async (tx) => {
+      const lang = await storeLang(tx, localeOf(c));
+      const result = await cartCrossSells(tx, lang, ids);
       return respond(c, { items: result.data }, 200, result.tags, 'published');
     });
   }) as never);

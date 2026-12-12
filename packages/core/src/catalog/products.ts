@@ -9,6 +9,7 @@ import {
   bulkVariantPatch,
   combinations,
   normalizeKey,
+  type OptionDisplay,
   optionsKey,
   type ProductCreate,
   type ProductOptionsInput,
@@ -83,7 +84,9 @@ export interface ProductOption {
   id: string;
   position: number;
   name: Translated<string>;
-  values: { id: string; position: number; label: Translated<string> }[];
+  /** 'color': the storefront draws each value as a dot of its colour. */
+  display: OptionDisplay;
+  values: { id: string; position: number; label: Translated<string>; color: string | null }[];
 }
 
 export interface ProductAttributeValue {
@@ -117,6 +120,10 @@ export interface ProductDetail {
   collectionIds: string[];
   attributes: ProductAttributeValue[];
   tags: string[];
+  /** Suggested on its page, in order. */
+  upSellIds: string[];
+  /** Suggested in the cart while it's there, in order. */
+  crossSellIds: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -137,11 +144,11 @@ const detailSql = (where: SQL) => sql`
       from store.product_translations t where t.product_id = p.id), '{}'::json),
     'options', coalesce((
       select json_agg(json_build_object(
-        'id', o.id, 'position', o.position,
+        'id', o.id, 'position', o.position, 'display', o.display,
         'name', coalesce((select json_object_agg(ot.locale, ot.name)
                   from store.product_option_translations ot where ot.option_id = o.id), '{}'::json),
         'values', coalesce((select json_agg(json_build_object(
-                  'id', ov.id, 'position', ov.position,
+                  'id', ov.id, 'position', ov.position, 'color', ov.color,
                   'label', coalesce((select json_object_agg(vt.locale, vt.label)
                     from store.product_option_value_translations vt where vt.value_id = ov.id), '{}'::json))
                   order by ov.position)
@@ -198,7 +205,11 @@ const detailSql = (where: SQL) => sql`
       where exists (select 1 from store.product_attributes pa where pa.product_id = p.id and pa.attribute_id = a.id)),
       '[]'::json),
     'tags', coalesce((select json_agg(tg.tag order by tg.tag)
-      from store.product_tags tg where tg.product_id = p.id), '[]'::json)
+      from store.product_tags tg where tg.product_id = p.id), '[]'::json),
+    'upSellIds', coalesce((select json_agg(r.related_id order by r.position)
+      from store.product_relations r where r.product_id = p.id and r.kind = 'up_sell'), '[]'::json),
+    'crossSellIds', coalesce((select json_agg(r.related_id order by r.position)
+      from store.product_relations r where r.product_id = p.id and r.kind = 'cross_sell'), '[]'::json)
   ) as product
   from store.products p where ${where}`;
 
@@ -597,6 +608,31 @@ async function replaceCollections(
     on conflict do nothing`);
 }
 
+/** Replaces a product's up-sells or cross-sells with these products, in order. */
+async function replaceRelations(
+  tx: TenantTx,
+  productId: string,
+  kind: 'up_sell' | 'cross_sell',
+  relatedIds: string[],
+  field: string,
+): Promise<void> {
+  if (relatedIds.includes(productId)) throw invalid(field, 'a product can’t suggest itself');
+  if (relatedIds.length) {
+    const { rows } = await tx.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from store.products where id = any(${sql.param(relatedIds)}::uuid[])`,
+    );
+    if (rows[0]?.n !== relatedIds.length) throw invalid(field, 'unknown product', 'not_found');
+  }
+  await tx.db.execute(
+    sql`delete from store.product_relations where product_id = ${productId} and kind = ${kind}`,
+  );
+  if (!relatedIds.length) return;
+  await tx.db.execute(sql`
+    insert into store.product_relations (product_id, kind, related_id, position)
+    select ${productId}, ${kind}, r.id, (r.n - 1)::smallint
+      from unnest(${sql.param(relatedIds)}::uuid[]) with ordinality as r(id, n)`);
+}
+
 const variantColumns = (fields: { [K in keyof VariantFields]?: VariantFields[K] | undefined }) => ({
   ...(fields.sku !== undefined ? { sku: fields.sku } : {}),
   ...(fields.barcode !== undefined ? { barcode: fields.barcode } : {}),
@@ -766,6 +802,14 @@ export async function updateProduct(
     await replaceProductTags(tx, id, patch.tags);
     fields.push('tags');
   }
+  if (patch.upSellIds) {
+    await replaceRelations(tx, id, 'up_sell', patch.upSellIds, 'upSellIds');
+    fields.push('relations');
+  }
+  if (patch.crossSellIds) {
+    await replaceRelations(tx, id, 'cross_sell', patch.crossSellIds, 'crossSellIds');
+    fields.push('relations');
+  }
   if (patch.attributes) {
     await replaceProductAttributes(tx, id, patch.attributes, store.defaultLocale);
     fields.push('attributes');
@@ -806,6 +850,8 @@ export async function updateProduct(
         'collectionIds',
         'tags',
         'attributes',
+        'upSellIds',
+        'crossSellIds',
         'vatCategory',
         'metadata',
       ] as const
@@ -977,13 +1023,17 @@ export async function setProductOptions(
   if (removedOptions.length) await tx.db.delete(po).where(inArray(po.id, removedOptions));
 
   for (const [i, optionId] of optionIds.entries()) {
+    const option = options[i];
+    const display = option?.display ?? 'text';
     if (keptOptions.has(optionId))
-      await tx.db.update(po).set({ position: i }).where(eq(po.id, optionId));
-    else await tx.db.insert(po).values({ id: optionId, productId, position: i });
+      await tx.db.update(po).set({ position: i, display }).where(eq(po.id, optionId));
+    else await tx.db.insert(po).values({ id: optionId, productId, position: i, display });
     for (const [j, valueId] of (valueIds[i] ?? []).entries()) {
+      // Saved as sent, also while the option shows as text: switching back keeps them.
+      const color = option?.values[j]?.color ?? null;
       if (keptValues.has(valueId))
-        await tx.db.update(pov).set({ position: j }).where(eq(pov.id, valueId));
-      else await tx.db.insert(pov).values({ id: valueId, optionId, position: j });
+        await tx.db.update(pov).set({ position: j, color }).where(eq(pov.id, valueId));
+      else await tx.db.insert(pov).values({ id: valueId, optionId, position: j, color });
     }
   }
   // Names and labels: rewritten whole, they are small.
@@ -1047,7 +1097,11 @@ export async function setProductOptions(
 
   const after = await getProduct(tx, actor, productId);
   const summary = (d: ProductDetail) => ({
-    options: d.options.map((o) => ({ name: o.name, values: o.values.map((x) => x.label) })),
+    options: d.options.map((o) => ({
+      name: o.name,
+      display: o.display,
+      values: o.values.map((x) => (x.color ? { label: x.label, color: x.color } : x.label)),
+    })),
     variants: d.variants.length,
   });
   await recordAudit(tx, {

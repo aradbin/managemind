@@ -13,10 +13,12 @@ import {
   brandAttributeId,
   bulkUpdateVariants,
   cancelOrder,
+  categoriesPage,
   createCategory,
   createCollection,
   createProduct,
   createTenant,
+  crossSellProducts,
   didYouMean,
   type Lang,
   listPublishedProducts,
@@ -33,11 +35,14 @@ import {
   setCollectionProducts,
   setProductOptions,
   shopperActor,
+  storeCategories,
   systemActor,
   type TenantTx,
   updateAttribute,
+  updateCategory,
   updateProduct,
   updateVariant,
+  upSellProducts,
   withTenant,
 } from '../src';
 import { connectApp } from './setup';
@@ -558,5 +563,108 @@ describe('inventory.availability.changed', () => {
       return tx.events.some((e) => e.eventType === 'inventory.availability.changed');
     });
     expect(fired).toBe(false);
+  });
+});
+
+describe('colour options', () => {
+  it('shows an option marked as colours with each value’s colour, and requires one per value', async () => {
+    const p = await product('রঙিন শার্ট');
+    const options = [
+      {
+        name: { bn: 'রং' },
+        display: 'color',
+        values: [
+          { label: { bn: 'লাল' }, color: '#C0392B' },
+          { label: { bn: 'নীল' }, color: '#2e86c1' },
+        ],
+      },
+    ];
+    await run((tx) => setProductOptions(tx, owner, p.id, options));
+    const page = await run((tx) => publishedProduct(tx, bn, p.id));
+    expect(page?.options[0]).toMatchObject({
+      display: 'color',
+      values: [
+        { label: 'লাল', color: '#c0392b' },
+        { label: 'নীল', color: '#2e86c1' },
+      ],
+    });
+    await expect(
+      run((tx) =>
+        setProductOptions(tx, owner, p.id, [
+          { name: { bn: 'রং' }, display: 'color', values: [{ label: { bn: 'সবুজ' } }] },
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+});
+
+describe('up-sells and cross-sells', () => {
+  it('suggests active products in the store’s order: up-sells on the page, cross-sells for a cart', async () => {
+    const made = [];
+    for (const t of ['মূল', 'ক', 'খ', 'গ', 'বাদ']) made.push(await product(t));
+    const [main, a, b, c, gone] = made as [(typeof made)[0], ...typeof made];
+    const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+    const [mainId, aId, bId, cId, goneId] = ids([main, a, b, c, gone]) as string[];
+    await run((tx) =>
+      updateProduct(tx, owner, mainId, { upSellIds: [bId, aId, goneId], crossSellIds: [cId, aId] }),
+    );
+    await run((tx) => updateProduct(tx, owner, aId, { crossSellIds: [cId, bId] }));
+    await run((tx) => archiveProduct(tx, owner, goneId));
+
+    expect(ids(await run((tx) => upSellProducts(tx, bn, mainId)))).toEqual([bId, aId]);
+    // The cart's first product's picks first, each once, never one already in the cart.
+    expect(ids(await run((tx) => crossSellProducts(tx, bn, [mainId])))).toEqual([cId, aId]);
+    expect(ids(await run((tx) => crossSellProducts(tx, bn, [mainId, aId])))).toEqual([cId, bId]);
+    expect(await run((tx) => crossSellProducts(tx, bn, []))).toEqual([]);
+
+    await expect(
+      run((tx) => updateProduct(tx, owner, mainId, { upSellIds: [mainId] })),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(
+      run((tx) =>
+        updateProduct(tx, owner, mainId, {
+          crossSellIds: ['0199d000-0000-7000-8000-00000000dead'],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+});
+
+describe('category pictures', () => {
+  it('shows a category’s own picture and banner, and its own picture before a product’s', async () => {
+    const media = async (tag: string) =>
+      run(async (tx) => {
+        const { rows } = await tx.db.execute<{ id: string }>(sql`
+          insert into store.media (sha256, mime, width, height, files)
+          values (encode(sha256(${`${tag}-${Date.now()}`}::bytea), 'hex'), 'image/webp', 800, 400,
+                  '[{"width": 800, "sha256": "abc", "bytes": 1}]')
+          returning id`);
+        return rows[0]?.id as string;
+      });
+    const [image, banner] = [await media('image'), await media('banner')];
+    const category = await run((tx) =>
+      createCategory(tx, owner, { translations: { bn: { name: 'ছবির ধরন' } } }),
+    );
+    await run((tx) =>
+      updateCategory(tx, owner, category.id, { imageMediaId: image, bannerMediaId: banner }),
+    );
+    const shown = (await run((tx) => storeCategories(tx, bn))).find((k) => k.id === category.id);
+    expect(shown?.image?.files).toEqual([{ width: 800, file: 'abc.webp' }]);
+    expect(shown?.banner?.width).toBe(800);
+    const page = await run((tx) => categoriesPage(tx, bn));
+    expect(page.data && 'found' in page.data && page.data.found[category.id]?.files[0]?.file).toBe(
+      'abc.webp',
+    );
+
+    await run((tx) => updateCategory(tx, owner, category.id, { bannerMediaId: null }));
+    const cleared = (await run((tx) => storeCategories(tx, bn))).find((k) => k.id === category.id);
+    expect(cleared?.banner).toBeNull();
+    await expect(
+      run((tx) =>
+        updateCategory(tx, owner, category.id, {
+          imageMediaId: '0199d000-0000-7000-8000-00000000dead',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 });

@@ -965,6 +965,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/cross-sells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cross-sells of the products in a cart (kept in the browser), for the cart page: product cards, without those in the cart */
+        get: {
+            parameters: {
+                query: {
+                    locale?: "bn" | "en";
+                    /** @description The cart’s product IDs, its first line first */
+                    ids: string;
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Product cards, in the order the store set */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: unknown[];
+                        };
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/suggestions": {
         parameters: {
             query?: never;
@@ -4617,6 +4668,8 @@ export interface paths {
                         metadata?: {
                             [key: string]: unknown;
                         };
+                        upSellIds?: string[];
+                        crossSellIds?: string[];
                     };
                 };
             };
@@ -4699,6 +4752,8 @@ export interface paths {
                             bn?: string;
                             en?: string;
                         };
+                        /** @enum {string} */
+                        display?: "text" | "color";
                         values: {
                             /** Format: uuid */
                             id?: string;
@@ -4706,6 +4761,7 @@ export interface paths {
                                 bn?: string;
                                 en?: string;
                             };
+                            color?: string | null;
                         }[];
                     }[];
                 };
@@ -5054,6 +5110,10 @@ export interface paths {
                                 description?: components["schemas"]["RichTextDoc"];
                             } | null;
                         };
+                        /** Format: uuid */
+                        imageMediaId?: string | null;
+                        /** Format: uuid */
+                        bannerMediaId?: string | null;
                     };
                 };
             };
@@ -17944,6 +18004,8 @@ export interface components {
                     bn?: string;
                     en?: string;
                 };
+                /** @enum {string} */
+                display: "text" | "color";
                 values: {
                     /** Format: uuid */
                     id: string;
@@ -17952,6 +18014,7 @@ export interface components {
                         bn?: string;
                         en?: string;
                     };
+                    color: string | null;
                 }[];
             }[];
             variants: components["schemas"]["Variant"][];
@@ -17988,6 +18051,10 @@ export interface components {
                 };
             }[];
             tags: string[];
+            /** @description Suggested on its page, in order */
+            upSellIds: string[];
+            /** @description Suggested in the cart while it is there, in order */
+            crossSellIds: string[];
             createdAt: string;
             updatedAt: string;
         };
@@ -19050,6 +19117,10 @@ export interface components {
             };
             attributeIds: string[];
             productCount: number;
+            /** Format: uuid */
+            imageMediaId: string | null;
+            /** Format: uuid */
+            bannerMediaId: string | null;
         };
         Attribute: {
             /** Format: uuid */

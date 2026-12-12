@@ -137,6 +137,25 @@ describe('options and combinations', () => {
     expect(productOptions.safeParse([option('Size', ['S', ' s '])]).success).toBe(false);
   });
 
+  it('needs a colour for every value of an option shown as colours, stored lowercase', () => {
+    const colours = {
+      name: { en: 'Colour' },
+      display: 'color',
+      values: [
+        { label: { en: 'Red' }, color: ' #C0392B ' },
+        { label: { en: 'Blue' }, color: '#2e86c1' },
+      ],
+    };
+    const parsed = productOptions.parse([colours]);
+    expect(parsed[0]?.values.map((v) => v.color)).toEqual(['#c0392b', '#2e86c1']);
+    const missing = { ...colours, values: [{ label: { en: 'Red' } }] };
+    expect(productOptions.safeParse([missing]).success).toBe(false);
+    const bad = { ...colours, values: [{ label: { en: 'Red' }, color: 'red' }] };
+    expect(productOptions.safeParse([bad]).success).toBe(false);
+    // Shown as text, a value needs no colour.
+    expect(productOptions.safeParse([{ ...missing, display: 'text' }]).success).toBe(true);
+  });
+
   it('generates combinations in option order', () => {
     expect(combinations([['S', 'M'], ['Red']])).toEqual([
       ['S', 'Red'],

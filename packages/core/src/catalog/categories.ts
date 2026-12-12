@@ -23,6 +23,7 @@ import {
   storeCatalogContext,
   type Translated,
 } from './common';
+import { refreshUsage } from './media';
 import { dropRedirects } from './slugs';
 
 const c = schema.categories;
@@ -37,10 +38,15 @@ export type Category = {
   /** The template: attribute IDs in order. */
   attributeIds: string[];
   productCount: number;
+  /** Its picture: the home page's category tabs, the categories page, the menu. */
+  imageMediaId: string | null;
+  /** The wide picture above its product listing. */
+  bannerMediaId: string | null;
 };
 
 const categorySql = (where = sql`true`) => sql`
   select k.id, k.parent_id as "parentId", k.depth, k.position,
+    k.image_media_id as "imageMediaId", k.banner_media_id as "bannerMediaId",
     coalesce((select json_object_agg(t.locale, json_build_object('name', t.name, 'slug', t.slug,
       'description', t.description)) from store.category_translations t
       where t.category_id = k.id), '{}'::json) as translations,
@@ -122,15 +128,35 @@ export async function updateCategory(
   const { defaultLocale } = await storeCatalogContext(tx);
   if (patch.translations)
     await writeNameTranslations(tx, 'category', id, patch.translations, defaultLocale);
-  await tx.db.update(c).set({ updatedAt: sql`now()` }).where(eq(c.id, id));
+  const pictures: Partial<typeof c.$inferInsert> = {};
+  if (patch.imageMediaId !== undefined) pictures.imageMediaId = patch.imageMediaId;
+  if (patch.bannerMediaId !== undefined) pictures.bannerMediaId = patch.bannerMediaId;
+  await catalogWrite(() =>
+    tx.db
+      .update(c)
+      .set({ ...pictures, updatedAt: sql`now()` })
+      .where(eq(c.id, id)),
+  );
+  const media = [
+    before.imageMediaId,
+    before.bannerMediaId,
+    patch.imageMediaId,
+    patch.bannerMediaId,
+  ].filter((m): m is string => Boolean(m));
+  await refreshUsage(tx, [...new Set(media)]);
   const after = await getCategory(tx, actor, id);
+  const shown = (k: Category) => ({
+    translations: k.translations,
+    imageMediaId: k.imageMediaId,
+    bannerMediaId: k.bannerMediaId,
+  });
   await recordAudit(tx, {
     ...auditActor(actor, 'staff'),
     action: 'category.updated',
     entityType: 'category',
     entityId: id,
-    before: before.translations,
-    after: after.translations,
+    before: shown(before),
+    after: shown(after),
   });
   await changed(tx, id, 'updated');
   return after;
@@ -202,6 +228,8 @@ export async function deleteCategory(tx: TenantTx, actor: Actor, id: string): Pr
     throw new AppError('in_use', { detail: 'The category still has products' });
   await catalogWrite(() => tx.db.delete(c).where(eq(c.id, id)));
   await dropRedirects(tx, 'category', id);
+  const media = [before.imageMediaId, before.bannerMediaId].filter((m): m is string => Boolean(m));
+  await refreshUsage(tx, media);
   await recordAudit(tx, {
     ...auditActor(actor, 'staff'),
     action: 'category.deleted',
