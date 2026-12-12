@@ -1,0 +1,121 @@
+---
+// partials/product_card.blade.php: rendered inside an Alpine x-for over products.
+import Icon from "../Icon.astro";
+import ProductRating from "./ProductRating.astro";
+import { trans } from "../../lib/trans";
+
+const { data = "product" } = Astro.props;
+import { site } from "../../lib/data";
+---
+<div x-data={`ProductCard(${data})`} class="group/card relative flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white p-2 transition-[border-color,box-shadow] duration-200 hover:border-neutral-300 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.18)] max-lg:hover:border-neutral-200 max-lg:hover:shadow-none max-[450px]:p-1.5">
+    <div class="relative overflow-hidden rounded-xl bg-neutral-50">
+        <div class="relative flex items-center justify-center pb-[100%]">
+            <template x-if="hasBaseImage">
+                <img
+                    :src="baseImage"
+                    :srcset="baseImageSrcset"
+                    sizes="(min-width: 1280px) 280px, (min-width: 768px) 30vw, 50vw"
+                    :alt="productName"
+                    loading="lazy"
+                    class="absolute inset-0 m-auto max-h-full max-w-full mix-blend-multiply transition-transform duration-300 group-hover/card:scale-105 max-lg:group-hover/card:scale-100"
+                />
+            </template>
+
+            <template x-if="!hasBaseImage">
+                <Icon name="image" class="absolute inset-0 m-auto size-1/3 text-neutral-300" />
+            </template>
+        </div>
+
+        <ul class="pointer-events-none absolute inset-s-2 top-2 flex flex-col items-start gap-1">
+            <template x-if="isOutOfStock">
+                <li class="rounded-full bg-neutral-900/85 px-2 py-1 text-[11px] leading-none font-medium text-white">
+                    {trans("storefront::product_card.out_of_stock")}
+                </li>
+            </template>
+
+            <template x-if="isNew">
+                <li class="rounded-full bg-primary px-2 py-1 text-[11px] leading-none font-medium text-white">
+                    {trans("storefront::product_card.new")}
+                </li>
+            </template>
+
+            <template x-if="hasPercentageSpecialPrice">
+                <li class="rounded-full bg-red-500 px-2 py-1 text-[11px] leading-none font-medium text-white" x-text="`-${digits(item.special_price_percent)}%`"></li>
+            </template>
+
+            <template x-if="hasSpecialPrice && !hasPercentageSpecialPrice">
+                <li class="rounded-full bg-red-500 px-2 py-1 text-[11px] leading-none font-medium text-white" x-text="`-${digits(specialPricePercent)}%`"></li>
+            </template>
+        </ul>
+
+        <div class="absolute inset-e-2 top-2 z-10 flex flex-col gap-1.5 max-lg:hidden">
+            <button
+                hidden={!site.accounts || undefined}
+                type="button"
+                class="flex size-8 translate-x-2 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-700 opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all duration-200 group-hover/card:translate-x-0 group-hover/card:opacity-100 hover:bg-primary hover:text-white rtl:-translate-x-2"
+                :class="inWishlist && 'translate-x-0! text-primary! opacity-100! hover:text-white! [&_svg]:animate-bounce-in'"
+                title={trans("storefront::product_card.wishlist")}
+                aria-label={trans("storefront::product_card.wishlist")}
+                :aria-pressed="inWishlist"
+                @click="syncWishlist"
+            >
+                <Icon name="heart" class="size-4" x-bind:fill="inWishlist ? 'currentColor' : 'none'" />
+            </button>
+
+            <button
+                type="button"
+                class="flex size-8 translate-x-2 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-700 opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all delay-50 duration-200 group-hover/card:translate-x-0 group-hover/card:opacity-100 hover:bg-primary hover:text-white rtl:-translate-x-2"
+                :class="inCompareList && 'translate-x-0! text-primary! opacity-100! hover:text-white! [&_svg]:animate-bounce-in'"
+                title={trans("storefront::product_card.compare")}
+                aria-label={trans("storefront::product_card.compare")}
+                :aria-pressed="inCompareList"
+                @click="syncCompareList"
+            >
+                <Icon name="repeat" class="size-4" />
+            </button>
+        </div>
+    </div>
+
+    <div class="mb-auto flex flex-col gap-1.5 px-1.5 pt-3 max-[450px]:px-1 max-[450px]:pt-2.5">
+        <a :href="productUrl" class="line-clamp-2 min-h-10 text-start text-sm leading-5 font-medium text-neutral-800 transition-colors duration-150 after:absolute after:inset-0 after:rounded-2xl hover:text-primary max-[450px]:min-h-9 max-[450px]:text-[13px] max-[450px]:leading-4.5" x-text="productName"></a>
+
+        <ProductRating />
+    </div>
+
+    <div class="flex items-end justify-between gap-2 px-1.5 pt-3 pb-1 max-[450px]:px-1 max-[450px]:pt-2.5 max-[450px]:pb-0.5">
+        <div class="@container min-w-0 flex-1">
+            <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <template x-if="hasSpecialPrice">
+                    <span class="text-base leading-6 font-medium wrap-anywhere text-red-500 @max-[7.5rem]:text-[15px] @max-[7.5rem]:leading-5.5 @max-[6rem]:text-sm @max-[6rem]:leading-5" x-text="formatCurrency(specialPrice)"></span>
+                </template>
+
+                <span
+                    class="wrap-anywhere"
+                    :class="hasSpecialPrice ? 'text-xs leading-4 text-neutral-400 line-through' : 'text-base leading-6 font-medium text-neutral-900 @max-[7.5rem]:text-[15px] @max-[7.5rem]:leading-5.5 @max-[6rem]:text-sm @max-[6rem]:leading-5'"
+                    x-text="formatCurrency(regularPrice)"
+                ></span>
+            </div>
+        </div>
+
+        <template x-if="hasNoOption || isOutOfStock">
+            <button
+                type="button"
+                class="relative z-10 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary/10 text-primary transition-colors duration-150 hover:bg-primary hover:text-white disabled:pointer-events-none disabled:bg-neutral-100 disabled:text-neutral-300 max-[450px]:size-8"
+                :class="addingToCart && 'btn-loading bg-primary! after:size-3.5! [&_svg]:opacity-0!'"
+                :disabled="isOutOfStock"
+                title={trans("storefront::product_card.add_to_cart")}
+                aria-label={trans("storefront::product_card.add_to_cart")}
+                @click="addToCart"
+            >
+                <Icon name="shopping-cart-plus" class="size-4" />
+            </button>
+        </template>
+
+        <template x-if="!(hasNoOption || isOutOfStock)">
+            <span class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors duration-150 hover:bg-primary hover:text-white max-[450px]:size-8" aria-hidden="true">
+                <Icon name="eye" class="size-4" />
+            </span>
+        </template>
+    </div>
+</div>
+

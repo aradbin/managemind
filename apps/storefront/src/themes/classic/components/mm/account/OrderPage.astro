@@ -1,0 +1,57 @@
+---
+// One of the shopper's orders (/account/orders/{number}): the template's
+// account order page (bare, with its back button and title) holding the
+// tracking page's order (components/mm/OrderView) with Pay, Cancel and the
+// return request, opened by the shopper's session (bridge/account.ts).
+import AccountLayout from "../../../layouts/AccountLayout.astro";
+import Icon from "../../Icon.astro";
+import OrderView from "../OrderView.astro";
+import ReturnPanel from "../ReturnPanel.astro";
+import type { StoreMessageKey } from "../../../../../i18n";
+import type { Head } from "../../../../../lib/seo";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+interface Props {
+    head: Head;
+    keys: StoreMessageKey[];
+    number: string;
+    breadcrumb: { label: string; url?: string }[];
+}
+
+const { head, keys, number, breadcrumb } = Astro.props;
+---
+<AccountLayout route="account.orders.show" head={head} keys={keys} data={`AccountOrder(${JSON.stringify(number)})`} breadcrumb={breadcrumb} bare>
+    <section class="mt-12.5 mb-12.5 max-lg:mt-7.5">
+        <div class="container">
+            <div class="mb-7.5 flex items-center">
+                <a
+                    href={route("account.orders.index")}
+                    class="me-3.5 flex size-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 transition-all duration-150 hover:border-primary hover:text-primary"
+                    title={trans("storefront::account.view_order.back_to_orders")}
+                    aria-label={trans("storefront::account.view_order.back_to_orders")}
+                >
+                    <Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />
+                </a>
+
+                <h3 class="text-2xl leading-8" x-text="order ? order.title : ''"></h3>
+            </div>
+
+            <template x-if="notice">
+                <p class="mb-7.5 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="notice"></p>
+            </template>
+
+            <template x-if="order">
+                <OrderView>
+                    <ReturnPanel />
+                </OrderView>
+            </template>
+        </div>
+    </section>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../bridge/account";
+        </script>
+    </Fragment>
+</AccountLayout>

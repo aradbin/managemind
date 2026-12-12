@@ -1,0 +1,44 @@
+---
+// <x-storefront::product-slider>
+import ProductSlide from "./ProductSlide.astro";
+import ProductCard from "./ProductCard.astro";
+import ProductCardSkeleton from "./ProductCardSkeleton.astro";
+import CarouselArrows from "../carousel/CarouselArrows.astro";
+import CarouselPagination from "../carousel/CarouselPagination.astro";
+import { cx } from "../../lib/cx";
+
+const { navigation = false, pagination = false, class: className } = Astro.props;
+const option = pagination === "mobile" ? "'(max-width: 767.98px)'" : pagination ? "true" : "false";
+const hasSlot = Astro.slots.has("default");
+const skeletons = Array.from({ length: 8 });
+---
+<div
+    x-data={`Carousel({ pagination: ${option} })`}
+    class={cx("relative -mx-1.5 -mb-12.5 overflow-x-clip pt-5 pb-12.5", className)}
+>
+    <div x-ref="viewport">
+        <div class="flex">
+            {hasSlot ? (
+                <slot />
+            ) : (
+                <Fragment>
+                    {skeletons.map(() => (
+                        <ProductSlide data-skeleton>
+                            <ProductCardSkeleton />
+                        </ProductSlide>
+                    ))}
+
+                    <template x-for="product in products" :key="product.id">
+                        <ProductSlide>
+                            <ProductCard />
+                        </ProductSlide>
+                    </template>
+                </Fragment>
+            )}
+        </div>
+    </div>
+
+    {navigation && <CarouselArrows />}
+
+    {pagination && <CarouselPagination class={pagination === "mobile" ? "md:hidden" : ""} />}
+</div>

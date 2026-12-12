@@ -1,0 +1,8 @@
+{
+    "cart_is_empty": "আপনার কার্ট খালি",
+    "out_of_stock": "দুঃখিত, পণ্যটি স্টকে নেই",
+    "not_have_enough_quantity_in_stock": "দুঃখিত, স্টকে আছে মাত্র :stockটি",
+    "one_or_more_product_is_out_of_stock": "দুঃখিত, এক বা একাধিক পণ্য স্টকে নেই",
+    "one_or_more_product_doesn't_have_enough_stock": "দুঃখিত, এক বা একাধিক পণ্যের যথেষ্ট স্টক নেই",
+    "invalid_product_variant": "বেছে নেওয়া ভ্যারিয়েন্টটি এই পণ্যের নয়।"
+}

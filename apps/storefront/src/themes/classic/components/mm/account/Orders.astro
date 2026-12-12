@@ -1,0 +1,28 @@
+---
+// account/orders/index.blade.php; bridge/account.ts. Ours: a line on guest orders.
+import Panel from "../../Panel.astro";
+import Empty from "../../account/Empty.astro";
+import OrdersTable from "../../account/OrdersTable.astro";
+import { pageCtx } from "../../../../../lib/request-scope";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const { t } = pageCtx();
+const title = Astro.props.title as string;
+const startShopping = "mt-5 rounded-default border border-primary px-6 py-1.5 text-sm leading-6.5 font-medium transition-all duration-150 hover:bg-primary hover:text-white";
+---
+<Panel title={title}>
+    <div x-cloak :class="{ 'loading-overlay': fetchingOrders, 'min-h-40': !orders.length }">
+        <template x-if="!orders.length && !fetchingOrders">
+            <Empty message={trans("storefront::account.orders.no_orders")}>
+                <p class="mt-2 max-w-100 text-sm text-neutral-500 text-wrap">{t("account.guestOrders")}</p>
+
+                <a href={route("home")} class={startShopping}>{trans("storefront::account.dashboard.start_shopping")}</a>
+            </Empty>
+        </template>
+
+        <template x-if="orders.length">
+            <OrdersTable list="orders" />
+        </template>
+    </div>
+</Panel>

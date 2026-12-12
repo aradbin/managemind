@@ -3,3 +3,11 @@
 /geo/*
   Cache-Control: public, max-age=31536000, immutable
   X-Content-Type-Options: nosniff
+
+# Fonts keep their names for good; a changed font gets a new file name.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The template's own images (404, payment logos), served at the paths it uses.
+/build/*
+  Cache-Control: public, max-age=604800

@@ -1,0 +1,251 @@
+---
+// The account dashboard (account/dashboard/index.blade.php, drawn by the
+// template's mock/account-pages.ts): the welcome header with the counts, the
+// active order with its steps, the default address and the recent orders.
+// The wishlist panel shows with saved products. Ours: no reviews, downloads
+// or "member since" (D4); bridge/account.ts.
+import Panel from "../../Panel.astro";
+import Badge from "../../Badge.astro";
+import Icon from "../../Icon.astro";
+import Empty from "../../account/Empty.astro";
+import OrdersTable from "../../account/OrdersTable.astro";
+import ProductCard from "../../product/ProductCard.astro";
+import ProductCardSkeleton from "../../product/ProductCardSkeleton.astro";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const steps = ["placed", "processing", "completed"];
+const skeletons = [1, 2, 3, 4, 5, 6, 7];
+const slide = "min-w-0 flex-none basis-1/2 px-1.5 @[500px]:basis-1/3 @[700px]:basis-1/4 @[900px]:basis-1/5 @[1100px]:basis-1/6 @[1300px]:basis-1/7";
+const startShopping = "mt-5 rounded-default border border-primary px-6 py-1.5 text-sm leading-6.5 font-medium transition-all duration-150 hover:bg-primary hover:text-white";
+---
+<div x-cloak x-show="ready">
+    <div class="mb-7.5 overflow-hidden rounded-xl border border-neutral-200 bg-white">
+        <div class="flex flex-wrap items-center justify-between gap-5 px-6.25 py-5.5 max-sm:px-5">
+            <div class="flex min-w-0 items-center">
+                <span class="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary uppercase" x-text="initial"></span>
+
+                <div class="ms-4 min-w-0">
+                    <h3 class="truncate text-xl leading-7" x-text="welcome"></h3>
+
+                    <p class="mt-0.5 text-sm break-all text-neutral-500" x-text="who"></p>
+                </div>
+            </div>
+
+            <a
+                href={route("home")}
+                class="shrink-0 rounded-default border border-neutral-200 px-5 py-2 text-sm font-medium transition-all duration-150 hover:border-primary hover:text-primary"
+            >
+                {trans("storefront::account.dashboard.continue_shopping")}
+            </a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-px border-t border-neutral-200 bg-neutral-200 max-md:grid-cols-1">
+            <a href={route("account.orders.index")} class="group flex items-center bg-white px-6.25 py-5 transition-all duration-150 hover:bg-neutral-50 max-sm:px-5">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-transform duration-150 group-hover:scale-105">
+                    <Icon name="shopping-cart" class="size-5.5" />
+                </span>
+
+                <span class="ms-3.5 flex min-w-0 flex-col">
+                    <span class="flex items-center">
+                        <span class="text-xl leading-7 font-semibold text-neutral-900" x-text="count(orders.length)"></span>
+
+                        <template x-if="inProgress">
+                            <span class="ms-2 truncate rounded-full bg-primary/10 px-2 py-0.5 text-[11px] leading-4 font-medium text-primary" x-text="inProgress"></span>
+                        </template>
+                    </span>
+
+                    <span class="truncate text-sm text-neutral-500">{trans("storefront::account.dashboard.orders")}</span>
+                </span>
+            </a>
+
+            <a href={route("account.wishlist.index")} class="group flex items-center bg-white px-6.25 py-5 transition-all duration-150 hover:bg-neutral-50 max-sm:px-5">
+            <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-500 transition-transform duration-150 group-hover:scale-105">
+                <Icon name="heart" class="size-5.5" />
+            </span>
+
+            <span class="ms-3.5 flex min-w-0 flex-col">
+                <span class="flex items-center">
+                    <span class="text-xl leading-7 font-semibold text-neutral-900" x-text="count($store.wishlist.count)"></span>
+                </span>
+
+                <span class="truncate text-sm text-neutral-500">{trans("storefront::account.dashboard.saved_items")}</span>
+            </span>
+        </a>
+
+        <a href={route("account.addresses.index")} class="group flex items-center bg-white px-6.25 py-5 transition-all duration-150 hover:bg-neutral-50 max-sm:px-5">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-500 transition-transform duration-150 group-hover:scale-105">
+                    <Icon name="book-user" class="size-5.5" />
+                </span>
+
+                <span class="ms-3.5 flex min-w-0 flex-col">
+                    <span class="flex items-center">
+                        <span class="text-xl leading-7 font-semibold text-neutral-900" x-text="count(addresses.length)"></span>
+                    </span>
+
+                    <span class="truncate text-sm text-neutral-500">{trans("storefront::account.dashboard.saved_addresses")}</span>
+                </span>
+            </a>
+        </div>
+    </div>
+
+    <div class="grid gap-7.5 xl:grid-cols-6">
+        <template x-if="activeOrder">
+            <Panel class="xl:col-span-4" title={trans("storefront::account.dashboard.active_order")}>
+                <div class="px-6.25 py-6 max-sm:px-5">
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="flex min-w-0 items-center">
+                            <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <Icon name="package" class="size-6" />
+                            </span>
+
+                            <div class="ms-4">
+                                <h5 class="text-lg leading-6 font-medium" x-text={`${JSON.stringify(trans("storefront::account.dashboard.order_number", { id: "%" }))}.replace('%', activeOrder.number)`}></h5>
+
+                                <p class="mt-1 text-sm text-neutral-600">
+                                    <span x-text="activeOrder.date"></span>
+
+                                    <span class="mx-1.5 text-neutral-300">|</span>
+
+                                    <span x-text="activeOrder.items"></span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <Badge type="none" class="shrink-0 whitespace-nowrap" :class="statusClass(activeOrder.status)" x-text="activeOrder.status_label" />
+                    </div>
+
+                    <ol class="mt-8 mb-7 flex">
+                        {steps.map((name, index) => (
+                            <li class="relative flex flex-1 flex-col items-center text-center">
+                                {index > 0 && (
+                                    <span class="absolute inset-e-1/2 top-3.5 h-1 w-full rounded-full" :class={`${index} < activeOrder.step ? 'bg-primary' : 'bg-neutral-200'`}></span>
+                                )}
+
+                                <span
+                                    class="relative z-1 flex size-8 items-center justify-center rounded-full text-sm font-medium"
+                                    :class={`{ 'bg-primary text-white': ${index} < activeOrder.step, 'ring-4 ring-primary/15': ${index} === activeOrder.step - 1, 'border-2 border-neutral-200 bg-white text-neutral-400': ${index} >= activeOrder.step }`}
+                                >
+                                    <template x-if={`${index} < activeOrder.step`}><Icon name="check" class="size-4" /></template>
+                                    <template x-if={`${index} >= activeOrder.step`}><span x-text={`count(${index + 1})`}></span></template>
+                                </span>
+
+                                <span class="mt-2.5 text-sm" :class={`${index} < activeOrder.step ? 'font-medium text-neutral-900' : 'text-neutral-500'`}>
+                                    {trans(`storefront::account.dashboard.steps.${name}`)}
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
+
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-4 rounded-xl bg-neutral-50 p-4">
+                        <div class="me-auto flex flex-col">
+                            <span class="text-xs text-neutral-500">{trans("storefront::account.orders.total")}</span>
+                            <span class="text-lg leading-6 font-semibold" x-text="activeOrder.total"></span>
+                        </div>
+
+                        <div class="flex gap-2.5 max-sm:w-full">
+                            <a
+                                :href="activeOrder.url"
+                                class="rounded-default bg-primary px-5 py-1.75 text-center text-sm font-medium text-white transition-all duration-150 hover:bg-primary-hover whitespace-nowrap max-sm:flex-1 max-sm:px-3"
+                            >
+                                {trans("storefront::account.dashboard.view_order")}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </Panel>
+        </template>
+
+        <template x-if="!activeOrder">
+            <Panel
+                class="xl:col-span-4"
+                title={trans("storefront::account.dashboard.recent_orders")}
+                href={route("account.orders.index")}
+                link={trans("storefront::account.dashboard.view_all")}
+            >
+                <div :class="{ 'loading-overlay min-h-40': fetchingOrders }">
+                    <template x-if="!fetchingOrders && !orders.length">
+                        <Empty message={trans("storefront::account.dashboard.no_orders")}>
+                            <a href={route("home")} class={startShopping}>{trans("storefront::account.dashboard.start_shopping")}</a>
+                        </Empty>
+                    </template>
+
+                    <template x-if="orders.length">
+                        <OrdersTable list="recentOrders" />
+                    </template>
+                </div>
+            </Panel>
+        </template>
+
+        <Panel
+            class="xl:col-span-2"
+            title={trans("storefront::account.dashboard.default_address")}
+            href={route("account.addresses.index")}
+            link={trans("storefront::account.dashboard.manage")}
+        >
+            <div class="px-6.25 py-5">
+                <template x-if="defaultAddress">
+                    <address class="flex flex-col text-sm/5.5 text-neutral-600 not-italic">
+                        <span class="mb-1.25 text-base font-medium text-neutral-900" x-text="defaultAddress.name"></span>
+                        <span x-text="defaultAddress.line"></span>
+                        <span x-text="place(defaultAddress)"></span>
+                        <span x-text="phoneText(defaultAddress)"></span>
+                    </address>
+                </template>
+
+                <template x-if="!defaultAddress">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <p class="text-neutral-600">{trans("storefront::account.dashboard.no_default_address")}</p>
+
+                        <a
+                            href={route("account.addresses.index")}
+                            class="rounded-default border border-primary px-5 py-1.5 text-sm leading-6.5 font-medium transition-all duration-150 hover:bg-primary hover:text-white"
+                        >
+                            {trans("storefront::account.dashboard.add_address")}
+                        </a>
+                    </div>
+                </template>
+            </div>
+        </Panel>
+
+        <template x-if="activeOrder">
+            <Panel
+                class="xl:col-span-6"
+                title={trans("storefront::account.dashboard.recent_orders")}
+                href={route("account.orders.index")}
+                link={trans("storefront::account.dashboard.view_all")}
+            >
+                <OrdersTable list="recentOrders" />
+            </Panel>
+        </template>
+
+        <template x-if="$store.wishlist.count > 0">
+            <Panel
+                class="xl:col-span-6"
+                title={trans("storefront::account.dashboard.from_your_wishlist")}
+                href={route("account.wishlist.index")}
+                link={trans("storefront::account.dashboard.view_all")}
+            >
+                <div x-data="DashboardWishlist" class="@container px-3.5 py-5">
+                    <div x-data="Carousel">
+                        <div x-ref="viewport" class="-mx-1.5 overflow-hidden">
+                            <div class="flex">
+                                {skeletons.map(() => (
+                                    <div class={slide} data-skeleton>
+                                        <ProductCardSkeleton />
+                                    </div>
+                                ))}
+
+                                <template x-for="product in products" :key="product.id">
+                                    <div class={slide}>
+                                        <ProductCard />
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </Panel>
+        </template>
+    </div>
+</div>

@@ -1,0 +1,70 @@
+---
+// brands/index.blade.php (theme-replacement-plan D5): every brand with
+// products, with the logo set in the admin.
+import type { StoreBrand } from "@managemind/core";
+import { absolute, href } from "../../../lib/links";
+import { fileFor, type PageContext } from "../../../lib/page";
+import { breadcrumbLd } from "../../../lib/seo";
+import { pageHead } from "../bridge/server/head";
+import Layout from "../layouts/Layout.astro";
+import Icon from "../components/Icon.astro";
+import { route, url } from "../lib/route";
+import { trans } from "../lib/trans";
+
+interface Props {
+    ctx: PageContext;
+    brands: StoreBrand[];
+    noindex: boolean;
+}
+
+const { ctx, noindex } = Astro.props;
+const title = trans("storefront::brands.brands");
+const head = pageHead(ctx, {
+    title,
+    route: () => ({ kind: "brands" }),
+    noindex,
+    jsonLd: [
+        breadcrumbLd([
+            { name: ctx.t("nav.home"), url: absolute(ctx.link, href(ctx.link, { kind: "home" })) },
+            { name: title, url: absolute(ctx.link, href(ctx.link, { kind: "brands" })) },
+        ]),
+    ],
+});
+const brands = Astro.props.brands.map((b) => ({ slug: b.slug, name: b.name, logo: b.logo ? fileFor(b.logo, 320) : null }));
+---
+<Layout route="brands.index" head={head}>
+    <section class="mt-10.5">
+        <div class="container">
+            <h1 class="mb-7.5 text-2xl leading-8 font-medium">{trans("storefront::brands.brands")}</h1>
+
+            {brands.length > 0 ? (
+                <div class="grid grid-cols-2 gap-5 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+                    {brands.map((brand) => (
+                        <a
+                            href={route("brands.products.index", { brand: brand.slug })}
+                            title={brand.name}
+                            class="group relative flex aspect-[8/5] items-center justify-center overflow-hidden rounded-xl border border-neutral-200 transition-all duration-150 hover:border-primary"
+                        >
+                            {brand.logo ? (
+                                <img
+                                    src={url(brand.logo)}
+                                    alt={brand.name}
+                                    loading="lazy"
+                                    class="max-h-full max-w-full transition-all duration-150 group-hover:scale-110"
+                                />
+                            ) : (
+                                <Icon name="image" class="size-16.25 text-neutral-300 transition-all duration-150 group-hover:scale-110" />
+                            )}
+                        </a>
+                    ))}
+                </div>
+            ) : (
+                <div class="flex flex-col items-center px-3.75 pt-16 pb-15.75 text-center">
+                    <Icon name="tags" class="mb-3 size-12 text-neutral-300" />
+
+                    <h2>{trans("storefront::brands.no_brand_found")}</h2>
+                </div>
+            )}
+        </div>
+    </section>
+</Layout>

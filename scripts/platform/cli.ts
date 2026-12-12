@@ -1,7 +1,7 @@
 // The platform CLI (phase-1-plan §8):
 //
 //   pnpm platform tenant:create --slug acme --name "Acme" --owner-email a@b.c [--owner-name] [--locale bn|en]
-//     [--setup plan=starter,billing-day=5,preset=grocery,kind=client,trial-ends=2026-12-31]
+//     [--setup plan=starter,billing-day=5,preset=general,kind=client,trial-ends=2026-12-31]
 //   pnpm platform plans:seed
 //   pnpm platform platform:grant-role --email a@b.c --role super_admin|support|none
 //   pnpm platform kv:sync [--tenant <id>]

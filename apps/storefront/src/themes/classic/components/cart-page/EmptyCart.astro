@@ -1,0 +1,22 @@
+---
+// cart/index/empty_cart.blade.php
+import Icon from "../Icon.astro";
+import { trans } from "../../lib/trans";
+import { route } from "../../lib/route";
+---
+<div class="flex w-full flex-col items-center justify-center py-16 text-center max-md:py-12">
+    <span class="mb-6 flex size-24 items-center justify-center rounded-full bg-primary/8 text-primary">
+        <Icon name="shopping-bag" class="size-11" />
+    </span>
+
+    <h2 class="text-2xl leading-8 font-semibold text-neutral-900 max-md:text-xl max-md:leading-7">{trans("storefront::cart.your_cart_is_empty")}</h2>
+
+    <p class="mt-2 max-w-80 text-[15px] leading-6 text-neutral-500">{trans("storefront::cart.looks_like_you_haven't_made_any_choice_yet")}</p>
+
+    <a
+        href={route("home")}
+        class="mt-7 flex h-12 items-center justify-center rounded-full bg-primary px-8 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-primary-hover"
+    >
+        {trans("storefront::cart.continue_shopping")}
+    </a>
+</div>

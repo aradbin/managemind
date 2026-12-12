@@ -1,0 +1,21 @@
+---
+// products/index/grid_view_products.blade.php
+// With `skeletons`, the grid holds that many of the template's skeleton cards
+// instead: the listing's placeholder until the scripts draw the products, so
+// nothing below moves when they appear (theme-replacement-plan D3).
+import ProductCard from "../product/ProductCard.astro";
+import ProductCardSkeleton from "../product/ProductCardSkeleton.astro";
+
+const { skeletons = 0 } = Astro.props;
+---
+{skeletons > 0 ? (
+<div data-listing-placeholder aria-hidden="true" x-init="$el.remove()" class="grid grid-cols-2 gap-3 min-[577px]:grid-cols-3 min-[831px]:grid-cols-4 lg:grid-cols-3 min-[1101px]:grid-cols-4 min-[1301px]:grid-cols-5 min-[1761px]:grid-cols-6">
+    {Array.from({ length: skeletons }, () => <ProductCardSkeleton />)}
+</div>
+) : (
+<div data-listing-grid class="grid grid-cols-2 gap-3 min-[577px]:grid-cols-3 min-[831px]:grid-cols-4 lg:grid-cols-3 min-[1101px]:grid-cols-4 min-[1301px]:grid-cols-5 min-[1761px]:grid-cols-6">
+    <template x-for="product in products.data" :key="uid()">
+        <ProductCard />
+    </template>
+</div>
+)}

@@ -6,8 +6,13 @@ import { schema } from '@managemind/db';
 import { AppError } from '@managemind/shared';
 import type { Locale } from '@managemind/shared/i18n';
 import { type StoreProfile, tenantSettings } from '@managemind/shared/settings';
-import type { StorefrontSettings, Theme, ThemeLink } from '@managemind/shared/storefront';
-import { themeLinkTargets, themeMediaIds } from '@managemind/shared/storefront';
+import type {
+  StorefrontSettings,
+  TabSource,
+  Theme,
+  ThemeLink,
+} from '@managemind/shared/storefront';
+import { TAB_PRODUCTS, themeLinkTargets, themeMediaIds } from '@managemind/shared/storefront';
 import {
   legalTag,
   listsTag,
@@ -16,6 +21,7 @@ import {
   storeTag,
 } from '@managemind/shared/storefront/cache';
 import { type ListingQuery, parseListingQuery } from '@managemind/shared/storefront/listing';
+import { searchKey, searchKeyMatches, searchText } from '@managemind/shared/storefront/search-key';
 import type { SitemapPart } from '@managemind/shared/storefront/urls';
 import { eq, sql } from 'drizzle-orm';
 import { type ShopFacts, shopFacts, takesOnlinePayment } from '../catalog/legal';
@@ -30,19 +36,25 @@ import {
   imageJson,
   type Lang,
   type Listing,
+  type ListingScope,
   listPublishedProducts,
   type ProductCard,
+  productCards,
+  publishedBrandBySlug,
   publishedCategoryBySlug,
   publishedCollectionBySlug,
+  publishedProduct,
   publishedProductBySlug,
   relatedProducts,
+  type StoreBrand,
   type StoreCategory,
   type StoreCollection,
   type StoreImage,
   type StoreProduct,
+  type StoreSpecification,
   slugsById,
+  storeBrands,
   storeCategories,
-  storeCollections,
   toImage,
 } from '../catalog/published';
 import type { TenantTx } from '../tenant';
@@ -174,10 +186,37 @@ const cardTags = (tenantId: string, cards: readonly ProductCard[]) =>
   cards.map((c) => productTag(tenantId, c.id));
 
 export interface HomeData {
-  /** Category grid sections: their categories with a picture (the first product's image). */
-  categoryGrids: Record<string, (StoreCategory & { image: StoreImage | null })[]>;
-  collectionCarousels: Record<string, (StoreCollection & { image: StoreImage | null })[]>;
-  productGrids: Record<string, ProductCard[]>;
+  /** Featured categories sections: their categories, each with its picture. */
+  categories: Record<string, (StoreCategory & { image: StoreImage | null })[]>;
+  /**
+   * The first tab's products of each tab section, by section ID; featured
+   * categories' first category's (theme-replacement-plan D3). Later tabs
+   * load in the browser. Recently viewed tabs are drawn by the browser.
+   */
+  tabs: Record<string, ProductCard[]>;
+  /**
+   * Top brands sections: the brands chosen, in order, or every brand with a
+   * logo when none are; only brands with a logo and active products.
+   */
+  brands: Record<string, StoreBrand[]>;
+}
+
+/** Where a product tab's products come from, as a listing. */
+export function tabListing(source: TabSource): { scope: ListingScope; params: string } | null {
+  switch (source.type) {
+    case 'newest':
+      return { scope: { type: 'all' }, params: 'sort=newest' };
+    case 'best_selling':
+      return { scope: { type: 'all' }, params: 'sort=best_selling' };
+    case 'on_sale':
+      return { scope: { type: 'all' }, params: 'sale=1&sort=newest' };
+    case 'category':
+      return { scope: { type: 'category', categoryId: source.id }, params: '' };
+    case 'collection':
+      return { scope: { type: 'collection', collectionId: source.id }, params: '' };
+    case 'recently_viewed':
+      return null;
+  }
 }
 
 async function categoryImages(
@@ -201,55 +240,167 @@ async function categoryImages(
   );
 }
 
-/** The homepage: the layout's sections, filled with their categories, collections and products. */
+/** The homepage: the layout's sections, filled with their categories and first tabs' products. */
 export async function homePage(
   tx: TenantTx,
   lang: Lang,
   theme: Theme,
 ): Promise<PageResult<HomeData>> {
-  const data: HomeData = { categoryGrids: {}, collectionCarousels: {}, productGrids: {} };
+  const data: HomeData = { categories: {}, tabs: {}, brands: {} };
   const tags = [storeTag(tx.tenantId), listsTag(tx.tenantId)];
+  const products = async (sectionId: string, source: TabSource | undefined) => {
+    const from = source ? tabListing(source) : null;
+    if (!from) return;
+    const listing = await listPublishedProducts(
+      tx,
+      lang,
+      from.scope,
+      parseListingQuery(
+        new URLSearchParams(from.params),
+        from.scope.type === 'all' ? 'collection' : from.scope.type,
+      ),
+      { pageSize: TAB_PRODUCTS, facets: false },
+    );
+    data.tabs[sectionId] = listing.items;
+    tags.push(...cardTags(tx.tenantId, listing.items));
+  };
   let categories: StoreCategory[] | null = null;
+  let brands: StoreBrand[] | null = null;
   for (const section of theme.sections) {
-    if (section.type === 'category_grid') {
+    if (section.type === 'top_brands') {
+      brands ??= (await storeBrands(tx, lang)).filter((b) => b.logo !== null);
+      const all = brands;
+      data.brands[section.id] = section.brandIds.length
+        ? section.brandIds
+            .map((id) => all.find((b) => b.id === id))
+            .filter((b): b is StoreBrand => Boolean(b))
+        : all;
+    } else if (section.type === 'featured_categories') {
       categories ??= await storeCategories(tx, lang);
       const all = categories;
-      const chosen = section.categoryIds.length
-        ? section.categoryIds
-            .map((id) => all.find((c) => c.id === id))
+      const chosen = section.categories.length
+        ? section.categories
+            .map((c) => all.find((k) => k.id === c.id))
             .filter((c): c is StoreCategory => Boolean(c))
-        : all.filter((c) => c.parentId === null).slice(0, 12);
+        : all.filter((c) => c.parentId === null).slice(0, 6);
+      const pictures = new Map(section.categories.map((c) => [c.id, c.mediaId]));
       const images = await categoryImages(
         tx,
         lang,
         chosen.map((c) => c.id),
       );
-      data.categoryGrids[section.id] = chosen.map((c) => ({ ...c, image: images[c.id] ?? null }));
-    } else if (section.type === 'collection_carousel') {
-      data.collectionCarousels[section.id] = await storeCollections(
+      const media = await mediaImages(
         tx,
         lang,
-        section.collectionIds.length ? section.collectionIds : undefined,
-      ).then((list) => list.slice(0, 12));
-    } else if (section.type === 'product_grid') {
-      const scope = section.collectionId
-        ? ({ type: 'collection', collectionId: section.collectionId } as const)
-        : ({ type: 'all' } as const);
-      const listing = await listPublishedProducts(
-        tx,
-        lang,
-        scope,
-        parseListingQuery(
-          new URLSearchParams(section.collectionId ? '' : 'sort=newest'),
-          'collection',
-        ),
-        { pageSize: section.limit, facets: false },
+        [...pictures.values()].filter((id): id is string => id !== null),
       );
-      data.productGrids[section.id] = listing.items;
-      tags.push(...cardTags(tx.tenantId, listing.items));
+      data.categories[section.id] = chosen.map((c) => {
+        const own = pictures.get(c.id);
+        return { ...c, image: (own ? media[own] : undefined) ?? images[c.id] ?? null };
+      });
+      const first = chosen[0];
+      if (first) await products(section.id, { type: 'category', id: first.id });
+    } else if (section.type === 'product_tabs' || section.type === 'product_grid') {
+      await products(section.id, section.tabs[0]?.source);
     }
   }
   return { data, tags };
+}
+
+/**
+ * One product tab's products, for a tab the browser opens after the page
+ * (theme-replacement-plan §5, D3): the same listing the homepage sends for a
+ * first tab. Null for a source the browser draws itself.
+ */
+export async function tabProducts(
+  tx: TenantTx,
+  lang: Lang,
+  source: TabSource,
+): Promise<PageResult<ProductCard[]> | null> {
+  const from = tabListing(source);
+  if (!from) return null;
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    from.scope,
+    parseListingQuery(
+      new URLSearchParams(from.params),
+      from.scope.type === 'all' ? 'collection' : from.scope.type,
+    ),
+    { pageSize: TAB_PRODUCTS, facets: false },
+  );
+  return {
+    data: listing.items,
+    tags: [storeTag(tx.tenantId), listsTag(tx.tenantId), ...cardTags(tx.tenantId, listing.items)],
+  };
+}
+
+export interface Suggestions {
+  /** Categories whose name matches, by spelling or by sound (searchKey). */
+  categories: StoreCategory[];
+  products: ProductCard[];
+  /** Matching products beyond those shown. */
+  remaining: number;
+}
+
+/** Products shown under the search field; the rest are behind "more results". */
+export const SUGGESTED_PRODUCTS = 5;
+
+/**
+ * Search suggestions (theme-replacement-plan D4, T1): the categories whose
+ * names match the query, and the first products the search page would
+ * list, within a category when one is chosen.
+ */
+export async function searchSuggestions(
+  tx: TenantTx,
+  lang: Lang,
+  params: URLSearchParams,
+): Promise<PageResult<Suggestions>> {
+  const query = parseListingQuery(params, 'search');
+  const tags = [storeTag(tx.tenantId), listsTag(tx.tenantId)];
+  if (!query.q) return { data: { categories: [], products: [], remaining: 0 }, tags };
+  const key = searchKey(query.q);
+  const typed = searchText(query.q).split(/\s+/).filter(Boolean);
+  // By spelling (every typed word starts a word of the name) or by sound.
+  const spelled = (name: string) => {
+    const words = searchText(name).split(/\s+/);
+    return typed.every((t) => words.some((w) => w.startsWith(t)));
+  };
+  const categories = (await storeCategories(tx, lang))
+    .filter((c) => spelled(c.name) || searchKeyMatches(searchKey(c.name), key))
+    .slice(0, 5);
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    { type: 'search', q: query.q },
+    { ...query, page: 1 },
+    { pageSize: SUGGESTED_PRODUCTS, facets: false },
+  );
+  return {
+    data: {
+      categories,
+      products: listing.items,
+      remaining: Math.max(0, listing.total - listing.items.length),
+    },
+    tags: [...tags, ...cardTags(tx.tenantId, listing.items)],
+  };
+}
+
+/** Images by media ID, in the page's language. */
+async function mediaImages(
+  tx: TenantTx,
+  lang: Lang,
+  ids: string[],
+): Promise<Record<string, StoreImage>> {
+  if (!ids.length) return {};
+  const { rows } = await tx.db.execute<{ id: string; image: Parameters<typeof toImage>[0] }>(sql`
+    select md.id, ${imageJson(sql`md`, lang)} as image from store.media md
+     where md.id = any(${sql.param(ids)}::uuid[])`);
+  return Object.fromEntries(
+    rows
+      .map((r) => [r.id, toImage(r.image)])
+      .filter((e): e is [string, StoreImage] => e[1] !== null),
+  );
 }
 
 export type Found<T> = { found: T } | { redirect: string } | null;
@@ -290,6 +441,22 @@ export interface ListingPageData<T> {
   entity: T;
   listing: Listing;
   query: ListingQuery;
+  /** The store's newest products, for the listing's sidebar. */
+  latest: ProductCard[];
+}
+
+/** Products beside a listing: the newest few. */
+export const LATEST_PRODUCTS = 5;
+
+async function latestCards(tx: TenantTx, lang: Lang): Promise<ProductCard[]> {
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    { type: 'all' },
+    parseListingQuery(new URLSearchParams('sort=newest'), 'collection'),
+    { pageSize: LATEST_PRODUCTS, facets: false },
+  );
+  return listing.items;
 }
 
 const listingTags = (tenantId: string, listing: Listing) => [
@@ -314,9 +481,10 @@ export async function categoryPage(
     { type: 'category', categoryId: hit.found.id },
     query,
   );
+  const latest = await latestCards(tx, lang);
   return {
-    data: { found: { entity: hit.found, listing, query } },
-    tags: listingTags(tx.tenantId, listing),
+    data: { found: { entity: hit.found, listing, query, latest } },
+    tags: [...listingTags(tx.tenantId, listing), ...cardTags(tx.tenantId, latest)],
   };
 }
 
@@ -335,9 +503,89 @@ export async function collectionPage(
     { type: 'collection', collectionId: hit.found.id },
     query,
   );
+  const latest = await latestCards(tx, lang);
   return {
-    data: { found: { entity: hit.found, listing, query } },
-    tags: listingTags(tx.tenantId, listing),
+    data: { found: { entity: hit.found, listing, query, latest } },
+    tags: [...listingTags(tx.tenantId, listing), ...cardTags(tx.tenantId, latest)],
+  };
+}
+
+export async function brandPage(
+  tx: TenantTx,
+  lang: Lang,
+  slug: string,
+  query: ListingQuery,
+): Promise<PageResult<Found<ListingPageData<StoreBrand>>>> {
+  const hit = await publishedBrandBySlug(tx, lang, slug);
+  if (!hit || 'redirect' in hit)
+    return { data: hit, tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)] };
+  const listing = await listPublishedProducts(
+    tx,
+    lang,
+    { type: 'brand', valueId: hit.found.id },
+    query,
+  );
+  const latest = await latestCards(tx, lang);
+  return {
+    data: { found: { entity: hit.found, listing, query, latest } },
+    tags: [...listingTags(tx.tenantId, listing), ...cardTags(tx.tenantId, latest)],
+  };
+}
+
+/** The most products a shopper compares at once (theme-replacement-plan D4, T3). */
+export const MAX_COMPARE = 4;
+
+export interface CompareItem {
+  card: ProductCard;
+  specifications: StoreSpecification[];
+}
+
+/**
+ * The products a shopper compares, kept in their browser: each active one's
+ * card and specifications, in the order asked. Unknown or inactive ones are
+ * left out, so the browser can forget them.
+ */
+export async function compareProducts(
+  tx: TenantTx,
+  lang: Lang,
+  ids: readonly string[],
+): Promise<PageResult<CompareItem[]>> {
+  const wanted = [...new Set(ids)].slice(0, MAX_COMPARE);
+  const cards = await productCards(tx, lang, wanted);
+  const items: CompareItem[] = [];
+  for (const card of cards) {
+    const product = await publishedProduct(tx, lang, card.id);
+    if (product) items.push({ card, specifications: product.specifications });
+  }
+  return { data: items, tags: [storeTag(tx.tenantId), ...cardTags(tx.tenantId, cards)] };
+}
+
+/** Every brand with active products, for the brands page (theme-replacement-plan D5). */
+export async function brandsPage(
+  tx: TenantTx,
+  lang: Lang,
+): Promise<PageResult<Found<StoreBrand[]>>> {
+  return {
+    data: { found: await storeBrands(tx, lang) },
+    tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)],
+  };
+}
+
+/** A picture per category for the categories page: from its products, like the homepage's. */
+export async function categoriesPage(
+  tx: TenantTx,
+  lang: Lang,
+): Promise<PageResult<Found<Record<string, StoreImage | null>>>> {
+  const top = (await storeCategories(tx, lang)).filter((c) => c.parentId === null);
+  return {
+    data: {
+      found: await categoryImages(
+        tx,
+        lang,
+        top.map((c) => c.id),
+      ),
+    },
+    tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)],
   };
 }
 
@@ -347,17 +595,27 @@ export async function searchPage(
   lang: Lang,
   query: ListingQuery,
 ): Promise<
-  PageResult<{ listing: Listing | null; query: ListingQuery; suggestion: string | null }>
+  PageResult<{
+    listing: Listing | null;
+    query: ListingQuery;
+    suggestion: string | null;
+    latest: ProductCard[];
+  }>
 > {
+  const latest = await latestCards(tx, lang);
+  const latestTags = cardTags(tx.tenantId, latest);
   if (!query.q)
     return {
-      data: { listing: null, query, suggestion: null },
-      tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)],
+      data: { listing: null, query, suggestion: null, latest },
+      tags: [storeTag(tx.tenantId), listsTag(tx.tenantId), ...latestTags],
     };
   const listing = await listPublishedProducts(tx, lang, { type: 'search', q: query.q }, query);
   // Nothing found: "Did you mean" from the store's own words.
   const suggestion = listing.total === 0 ? await didYouMean(tx, lang, query.q) : null;
-  return { data: { listing, query, suggestion }, tags: listingTags(tx.tenantId, listing) };
+  return {
+    data: { listing, query, suggestion, latest },
+    tags: [...listingTags(tx.tenantId, listing), ...latestTags],
+  };
 }
 
 export async function staticPage(
@@ -395,6 +653,17 @@ export async function sitemapPart(
     collections: sql`select json_object_agg(t.locale, t.slug) as slugs, max(c.updated_at) as "updatedAt"
       from store.collections c join store.collection_translations t on t.collection_id = c.id
      where c.published group by c.id order by max(c.updated_at) desc`,
+    brands: sql`select json_object_agg(t.locale, t.slug) as slugs,
+        (select max(p.updated_at) from store.product_attributes pa
+           join store.products p on p.id = pa.product_id and p.status = 'active'
+          where pa.value_id = v.id) as "updatedAt"
+      from store.attribute_values v
+      join store.attributes a on a.id = v.attribute_id and a.key = 'brand' and a.visible
+      join store.attribute_value_translations t on t.value_id = v.id and t.slug is not null
+     where exists (select 1 from store.product_attributes pa
+                     join store.products p on p.id = pa.product_id and p.status = 'active'
+                    where pa.value_id = v.id)
+     group by v.id order by v.position`,
     pages: sql`select json_object_agg(t.locale, t.slug) as slugs, max(pg.updated_at) as "updatedAt"
       from store.pages pg join store.page_translations t on t.page_id = pg.id
      where pg.published group by pg.id order by max(pg.updated_at) desc`,

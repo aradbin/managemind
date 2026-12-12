@@ -1,0 +1,76 @@
+---
+// checkout/create/contact.blade.php. Ours (theme-replacement-plan §2.2): the
+// mobile number first (orders are confirmed and delivered by phone), then the
+// email as the store's settings ask (hidden, optional or required). No
+// "create an account": a shopper signs in with a code. The signed-in block
+// shows the account /api/checkout answers with. While the store keeps
+// unfinished checkouts, a line says so, with "Don't save".
+import Input from "./Input.astro";
+import { trans } from "../../lib/trans";
+import { route } from "../../lib/route";
+import { site } from "../../lib/data";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t, layout } = pageCtx();
+---
+<section>
+    <div class="mb-4 flex items-baseline justify-between gap-4">
+        <h2 class="text-xl font-medium text-neutral-900">{trans("storefront::checkout.contact")}</h2>
+
+        {site.accounts && (
+            <span class="text-sm text-neutral-500" data-auth="guest" x-show="!account">
+                {trans("storefront::checkout.have_an_account")}
+
+                <a href={`${route("login")}?next=${encodeURIComponent(route("checkout.create"))}`} class="font-medium text-primary underline underline-offset-2">{trans("storefront::checkout.log_in")}</a>
+            </span>
+        )}
+    </div>
+
+    <div class="flex flex-col gap-3">
+        <template x-if="account">
+            <div class="flex items-center gap-3 rounded-xl border border-neutral-200 px-4 py-3">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-medium text-primary uppercase" x-text="(account.name || account.email || '').charAt(0)"></span>
+
+                <div class="min-w-0">
+                    <span class="block truncate text-sm font-medium text-neutral-900" x-text="account.name"></span>
+                    <span class="block truncate text-[13px] text-neutral-500" x-text="account.email"></span>
+                </div>
+            </div>
+        </template>
+
+        <Input
+            type="tel"
+            id="customer-phone"
+            autocomplete="tel"
+            inputmode="tel"
+            label={trans("checkout::attributes.customer_phone")}
+            required
+            error="'customer_phone'"
+            x-model="form.customer_phone"
+        />
+
+        <div x-show="emailMode !== 'hidden'">
+            <Input
+                type="email"
+                id="customer-email"
+                autocomplete="email"
+                label={trans("checkout::attributes.customer_email")}
+                requiredWhen="emailMode === 'required'"
+                error="'customer_email'"
+                x-model="form.customer_email"
+            />
+        </div>
+
+        <template x-if="recovery">
+            <p class="text-[13px] leading-5 text-neutral-500">
+                <span x-show="!recoveryStopped">
+                    {t("checkout.saveNotice", { store: layout.store.name })}
+
+                    <button type="button" class="cursor-pointer font-medium text-primary underline-offset-2 hover:underline" @click="stopSaving">{t("checkout.dontSave")}</button>
+                </span>
+
+                <span x-cloak x-show="recoveryStopped">{t("checkout.saveStopped")}</span>
+            </p>
+        </template>
+    </div>
+</section>

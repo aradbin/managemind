@@ -1,0 +1,40 @@
+---
+// auth/partials/language_picker.blade.php: the page in the other language.
+import Icon from "../Icon.astro";
+import Dropdown from "../dropdown/Dropdown.astro";
+import DropdownItem from "../dropdown/DropdownItem.astro";
+import { site } from "../../lib/data";
+import { languageUrl } from "../../bridge/server/site";
+
+const locales = Object.entries(site.locales) as [string, { name: string }][];
+---
+{locales.length > 1 && (
+    <ul class="flex items-center">
+        <Dropdown selected={site.locale} class="z-1" menuClass="top-8 me-2" triggerClass="group/trigger gap-2 px-4">
+            <Fragment slot="trigger">
+                <Icon name="globe" class="size-4 text-neutral-400 transition-colors duration-150 group-hover/trigger:text-primary" :class="open && 'text-primary!'" />
+
+                <span class="leading-none text-neutral-700 transition-colors duration-150 group-hover/trigger:text-primary" :class="open && 'text-primary!'">
+                    {site.locales[site.locale as keyof typeof site.locales].name}
+                </span>
+
+                <Icon name="chevron-down" class="size-3.5 text-neutral-400" />
+            </Fragment>
+
+            {locales.map(([locale, language]) => (
+                <DropdownItem
+                    active={`selected === '${locale}'`}
+                    @click={`
+                        open = false;
+
+                        if (selected !== '${locale}') {
+                            window.location.href = ${JSON.stringify(languageUrl(locale))};
+                        }
+                    `}
+                >
+                    {language.name}
+                </DropdownItem>
+            ))}
+        </Dropdown>
+    </ul>
+)}

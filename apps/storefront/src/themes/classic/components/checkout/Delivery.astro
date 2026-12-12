@@ -1,0 +1,135 @@
+---
+// checkout/create/delivery.blade.php. Ours (theme-replacement-plan §2.2) in
+// place of the template's address form (country, state, city, zip): the name,
+// a saved address for a signed-in shopper, the Area field and the address
+// line, in the template's Input and Select. The Area field searches the
+// geography file as the shopper types; its list is the header search's
+// suggestions panel. Choosing an area sets the cart's delivery zone.
+import Input from "./Input.astro";
+import Select from "./Select.astro";
+import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
+const areaErrors = { ":class": "errors.has('area_id') && 'border-red-500!'" };
+---
+<section class="mt-8">
+    <h2 class="mb-4 text-xl font-medium text-neutral-900">{trans("storefront::checkout.delivery")}</h2>
+
+    <div class="flex flex-col gap-3">
+        <template x-if="account && account.addresses.length">
+            <Select
+                id="saved-address"
+                label={t("checkout.savedAddress")}
+                :value="savedAddressId"
+                @change="chooseSavedAddress($event.target.value)"
+            >
+                <template x-for="address in account.addresses" :key="address.id">
+                    <option :value="address.id" :selected="address.id === savedAddressId" x-text="savedAddressLabel(address)"></option>
+                </template>
+
+                <option value="">{t("checkout.newAddress")}</option>
+            </Select>
+        </template>
+
+        <Input
+            type="text"
+            id="name"
+            autocomplete="name"
+            label={t("checkout.name")}
+            required
+            error="'name'"
+            x-model="form.name"
+        />
+
+        <div class="min-w-0" @click.outside="area.open = false">
+            <div class="relative">
+                <input
+                    type="text"
+                    id="area"
+                    placeholder=" "
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-controls="area-list"
+                    :aria-expanded="area.open"
+                    :aria-activedescendant="area.open && area.active >= 0 ? `area-${area.active}` : null"
+                    class="peer h-13 w-full rounded-xl border border-neutral-300 bg-white px-3.5 pt-4 text-sm text-neutral-900 outline-none transition-colors duration-150 focus:border-primary"
+                    x-model="area.query"
+                    @input="searchArea"
+                    @focus="area.query.trim().length >= 2 && !form.area_id && (area.open = true)"
+                    @keydown.down.prevent="moveArea(1)"
+                    @keydown.up.prevent="moveArea(-1)"
+                    @keydown.enter.prevent="pickActiveArea"
+                    @keydown.escape="area.open = false"
+                    {...areaErrors}
+                >
+
+                <label
+                    for="area"
+                    class="pointer-events-none absolute inset-x-3.5 top-1/2 -translate-y-1/2 truncate text-start text-sm text-neutral-500 transition-all duration-150 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-xs peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-xs"
+                >{t("checkout.area")}<span class="ms-0.5">*</span></label>
+
+                <div
+                    x-cloak
+                    x-show="area.open"
+                    class="absolute inset-x-0 top-[calc(100%+4px)] z-201 overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-[0_20px_48px_-16px_rgba(0,0,0,0.25)]"
+                >
+                    <ul id="area-list" role="listbox" class="custom-scrollbar max-h-72 overflow-y-auto p-2 [--scrollbar-size:3px]">
+                        <template x-for="(place, index) in area.results" :key="place.area[0]">
+                            <li
+                                :id="`area-${index}`"
+                                role="option"
+                                :data-area="place.area[0]"
+                                :aria-selected="index === area.active"
+                                class="cursor-pointer rounded-xl px-3 py-2 text-sm leading-5 transition-colors duration-150"
+                                :class="index === area.active && 'bg-neutral-100/70'"
+                                @mouseover="area.active = index"
+                                @mousedown.prevent="chooseArea(place)"
+                            >
+                                <span class="block truncate text-neutral-900" x-text="place.name"></span>
+                                <span class="block truncate text-[13px] text-neutral-500" x-text="place.place"></span>
+                            </li>
+                        </template>
+
+                        <template x-if="area.empty">
+                            <li class="px-3 py-2 text-sm text-neutral-500" x-text={`${JSON.stringify(t("checkout.areaNone"))}.replace('{q}', area.query.trim())`}></li>
+                        </template>
+                    </ul>
+                </div>
+            </div>
+
+            <template x-if="errors.has('area_id')">
+                <span data-checkout-error class="mt-1.5 block text-[13px] leading-5 text-red-500" x-text="errors.get('area_id')"></span>
+            </template>
+
+            <template x-if="!errors.has('area_id')">
+                <span class="mt-1.5 block text-[13px] leading-5 text-neutral-500">{t("checkout.areaHint")}</span>
+            </template>
+
+            <template x-if="unserved && (whatsappHref() || callHref())">
+                <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-neutral-500">
+                    <span>{t("checkout.askDelivery")}</span>
+
+                    <template x-if="whatsappHref()">
+                        <a :href="whatsappHref()" target="_blank" rel="noopener" class="font-medium text-primary underline underline-offset-2">{t("checkout.whatsapp")}</a>
+                    </template>
+
+                    <template x-if="callHref()">
+                        <a :href="callHref()" class="font-medium text-primary underline underline-offset-2" x-text="callLabel()"></a>
+                    </template>
+                </p>
+            </template>
+        </div>
+
+        <Input
+            type="text"
+            id="line"
+            autocomplete="street-address"
+            label={t("checkout.line")}
+            required
+            error="'line'"
+            x-model="form.line"
+        />
+    </div>
+</section>

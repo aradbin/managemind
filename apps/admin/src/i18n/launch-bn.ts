@@ -34,8 +34,6 @@ export const launchBn: Record<keyof typeof launchEn, string> = {
   'newStore.trialHint': 'ঐচ্ছিক। এই তারিখের আগে শুরু হওয়া মাসগুলোর প্ল্যানের টাকা লাগবে না।',
   'newStore.preset': 'শুরুর ডিজাইন',
   'newStore.presetHint': 'রং ও হোমপেজের অংশগুলো, যা মালিক পরে বদলাতে পারবেন।',
-  'preset.fashion': 'ফ্যাশন: বড় ব্যানার, আগে কালেকশন',
-  'preset.grocery': 'গ্রোসারি: আগে ক্যাটাগরি ও অফার',
   'preset.general': 'সাধারণ: সব কিছু একটু করে',
   'newStore.created': '{name} তৈরি হয়েছে। কীভাবে সাইন ইন করবেন, তা {email}-এ ইমেইলে পাঠানো হয়েছে।',
   'tenants.setup': 'সেটআপ',

@@ -19,6 +19,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { products } from './catalog';
 import { areas } from './ref';
 import { store, tenantColumns, tenantPolicy } from './tenant-table';
 
@@ -275,6 +276,31 @@ export const shopperAddresses = store.table(
     check('shopper_addresses_name_length', sql`char_length(${t.name}) between 1 and 100`),
     check('shopper_addresses_line_length', sql`char_length(${t.line}) between 1 and 250`),
     check('shopper_addresses_label_length', sql`char_length(${t.label}) <= 40`),
+  ],
+);
+
+/**
+ * Products a shopper saved for later (theme-replacement-plan D4, T2): the
+ * template's wishlist, for signed-in shoppers. Gone with the product.
+ */
+export const shopperWishlist = store.table(
+  'shopper_wishlist',
+  {
+    ...tenantColumns(),
+    userId: uuid().notNull(),
+    productId: uuid().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    tenantPolicy(t),
+    primaryKey({ name: 'shopper_wishlist_pk', columns: [t.tenantId, t.userId, t.productId] }),
+    shopperRef('shopper_wishlist', t),
+    foreignKey({
+      name: 'shopper_wishlist_product_fk',
+      columns: [t.tenantId, t.productId],
+      foreignColumns: [products.tenantId, products.id],
+    }).onDelete('cascade'),
+    index('shopper_wishlist_product_idx').on(t.tenantId, t.productId),
   ],
 );
 

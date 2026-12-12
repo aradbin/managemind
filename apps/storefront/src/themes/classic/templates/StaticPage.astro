@@ -1,41 +1,46 @@
 ---
-import type { StorePage } from '@managemind/core';
-import { renderRichText } from '@managemind/shared/rich-text';
-import { absolute, alternates, href } from '../../../lib/links';
-import type { PageContext } from '../../../lib/page';
-import { breadcrumbLd, type Head } from '../../../lib/seo';
-import Layout from '../Layout.astro';
+// pages/show.blade.php: the store's pages (about, terms, returns, delivery,
+// ...). The template's pages start their body with a centred <h1>; ours keep
+// the title apart, so it is written the same way before the body.
+import type { StorePage } from "@managemind/core";
+import { renderRichText } from "@managemind/shared/rich-text";
+import { absolute, href } from "../../../lib/links";
+import type { PageContext } from "../../../lib/page";
+import { breadcrumbLd } from "../../../lib/seo";
+import { pageHead } from "../bridge/server/head";
+import Layout from "../layouts/Layout.astro";
+import "../legacy/css/vendors/typography.css";
 
 interface Props {
-  ctx: PageContext;
-  page: StorePage;
-  noindex: boolean;
+    ctx: PageContext;
+    page: StorePage;
+    noindex: boolean;
 }
-const { ctx, page, noindex } = Astro.props;
-const { t } = ctx;
-const url = absolute(ctx.link, href(ctx.link, { kind: 'page', slug: page.slug }));
-const langs = alternates(ctx.link, (slug) => (slug ? { kind: 'page', slug } : null), page.slugs);
-const head: Head = {
-  title: `${page.seoTitle ?? page.title} | ${ctx.layout.store.name}`,
-  ...(page.seoDescription ? { description: page.seoDescription } : {}),
-  canonical: url,
-  alternates: langs,
-  noindex,
-  jsonLd: [
-    breadcrumbLd([
-      { name: t('nav.home'), url: absolute(ctx.link, href(ctx.link, { kind: 'home' })) },
-      { name: page.title, url },
-    ]),
-  ],
-};
-const languageHref =
-  langs.find((a) => a.locale !== ctx.locale && a.locale !== 'x-default')?.url ??
-  href(ctx.link, { kind: 'home' });
----
 
-<Layout ctx={ctx} head={head} languageHref={languageHref}>
-  <article class="rich" style="max-width: 760px">
-    <h1>{page.title}</h1>
-    {page.body && <Fragment set:html={renderRichText(page.body)} />}
-  </article>
+const { ctx, page, noindex } = Astro.props;
+const url = absolute(ctx.link, href(ctx.link, { kind: "page", slug: page.slug }));
+const head = pageHead(ctx, {
+    title: page.seoTitle ?? page.title,
+    description: page.seoDescription,
+    route: (slug) => (slug ? { kind: "page", slug } : null),
+    slugs: page.slugs,
+    noindex,
+    jsonLd: [
+        breadcrumbLd([
+            { name: ctx.t("nav.home"), url: absolute(ctx.link, href(ctx.link, { kind: "home" })) },
+            { name: page.title, url },
+        ]),
+    ],
+});
+---
+<Layout route="pages.show" head={head}>
+    <section class="mt-12.5 max-md:mt-8">
+        <div class="container">
+            <div class="prose max-w-none flow-root">
+                <h1 style="text-align: center;">{page.title}</h1>
+
+                {page.body && <Fragment set:html={renderRichText(page.body)} />}
+            </div>
+        </div>
+    </section>
 </Layout>

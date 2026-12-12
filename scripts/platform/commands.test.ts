@@ -79,10 +79,10 @@ describe('tenant:create', () => {
 
 describe('tenant:create with the onboarding options', () => {
   it('reads them from one argument, refusing anything else', () => {
-    expect(parseSetup('plan=starter, billing-day=5,preset=grocery,kind=test')).toEqual({
+    expect(parseSetup('plan=starter, billing-day=5,preset=general,kind=test')).toEqual({
       plan: 'starter',
       billingDay: 5,
-      preset: 'grocery',
+      preset: 'general',
       kind: 'test',
     });
     expect(parseSetup(undefined)).toEqual({});

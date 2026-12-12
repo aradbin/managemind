@@ -1,0 +1,109 @@
+---
+// blogs/posts/layouts/sidebar.blade.php. The search box's value (?query=) is
+// set by src/mock/request.ts.
+import Icon from "../Icon.astro";
+import Input from "../form/Input.astro";
+import { categories, recentPosts } from "../../lib/blog";
+import { cx } from "../../lib/cx";
+import { route, url } from "../../lib/route";
+import { trans } from "../../lib/trans";
+
+const { currentCategory = null, exceptPost = null } = Astro.props;
+const recent = recentPosts(exceptPost);
+const title = "relative pb-3.5 text-lg leading-6 font-medium text-neutral-900 after:absolute after:inset-s-0 after:-bottom-px after:w-12.5 after:border-b-2 after:border-primary after:content-['']";
+---
+<form method="GET" action={route("blog.posts.index")} class="relative mb-7.5">
+    <Input
+        type="search"
+        name="query"
+        value=""
+        placeholder={trans("storefront::blog.blog_posts.search_blog_posts")}
+        aria-label={trans("storefront::blog.blog_posts.search_blog_posts")}
+        class="h-11.5 rounded-xl! bg-neutral-50! pe-13 [&::-webkit-search-cancel-button]:hidden"
+        data-blog-search
+    />
+
+    <button
+        type="submit"
+        class="absolute inset-e-0.75 top-0.75 flex size-10 cursor-pointer items-center justify-center rounded-[9px] bg-primary text-white transition-all duration-150 hover:bg-primary-hover"
+        aria-label={trans("storefront::blog.blog_posts.search")}
+    >
+        <Icon name="search" class="size-4.5" />
+    </button>
+</form>
+
+<div class="mb-7.5">
+    <div class="border-b border-neutral-200">
+        <h2 class={title}>{trans("storefront::blog.blog_posts.categories")}</h2>
+    </div>
+
+    <ul class="mt-2.5">
+        {categories.length > 0 ? categories.map((category) => (
+            <li class="flex items-center justify-between py-2">
+                <a
+                    href={route("blog.categories.posts.index", { category: category.slug })}
+                    class={cx("min-w-0 truncate transition-all duration-150 hover:text-primary", {
+                        "text-primary": currentCategory === category.slug,
+                        "text-neutral-600": currentCategory !== category.slug,
+                    })}
+                >
+                    {category.name}
+                </a>
+
+                <span class="ms-4 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-xs text-white">
+                    {category.count}
+                </span>
+            </li>
+        )) : (
+            <li class="py-2 text-neutral-600">{trans("storefront::blog.blog_posts.no_categories")}</li>
+        )}
+    </ul>
+</div>
+
+<div>
+    <div class="border-b border-neutral-200">
+        <h2 class={title}>{trans("storefront::blog.blog_posts.recent_posts")}</h2>
+    </div>
+
+    <div class="mt-5 flex flex-col gap-5">
+        {recent.length > 0 ? recent.map((post) => (
+            <div class="group flex">
+                <a
+                    href={route("blog.posts.show", { post: post.slug })}
+                    tabindex="-1"
+                    aria-hidden="true"
+                    class="me-3.75 flex h-16.25 w-17.5 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50"
+                >
+                    {post.image ? (
+                        <img
+                            src={url(post.image)}
+                            alt=""
+                            loading="lazy"
+                            class="size-full object-cover transition-all duration-200 group-hover:scale-108"
+                        />
+                    ) : (
+                        <Icon name="newspaper" class="size-7.5 text-neutral-300" />
+                    )}
+                </a>
+
+                <div class="min-w-0 grow">
+                    <h3 class="mb-1.5">
+                        <a
+                            href={route("blog.posts.show", { post: post.slug })}
+                            class="line-clamp-2 text-sm font-medium text-neutral-900 underline decoration-transparent transition-all duration-150 hover:decoration-neutral-900"
+                        >
+                            {post.title}
+                        </a>
+                    </h3>
+
+                    <span class="flex items-center text-[13px] text-neutral-600">
+                        <Icon name="calendar" class="me-1.25 size-4 text-primary" />
+                        {post.date}
+                    </span>
+                </div>
+            </div>
+        )) : (
+            <p class="text-neutral-600">{trans("storefront::blog.blog_posts.no_recent_posts")}</p>
+        )}
+    </div>
+</div>

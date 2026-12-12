@@ -1,0 +1,12 @@
+{
+    "something_went_wrong": "কিছু একটা সমস্যা হয়েছে!",
+    "try_again": "আবার চেষ্টা করুন",
+    "sign_up": "সাইন আপ",
+    "social_links": {
+        "facebook": "ফেসবুক",
+        "twitter": "টুইটার",
+        "instagram": "ইনস্টাগ্রাম",
+        "youtube": "ইউটিউব"
+    },
+    "remember_your_password": "পাসওয়ার্ড মনে আছে?"
+}

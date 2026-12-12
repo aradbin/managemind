@@ -1,0 +1,180 @@
+---
+// layouts/footer.blade.php
+import Icon from "../Icon.astro";
+import BrandIcon from "./BrandIcon.astro";
+import ContactLink from "./ContactLink.astro";
+import { site } from "../../lib/data";
+import { route, url } from "../../lib/route";
+import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const footer = site.footer;
+const logo = footer.logo ? url(footer.logo) : null;
+const menus = footer.cols.filter((col) => col.items.length > 0);
+---
+<footer class="mt-12.5 bg-white">
+    <div class="container">
+        <div class="relative isolate overflow-hidden rounded-3xl bg-neutral-50 max-sm:-mx-1 max-sm:rounded-2xl">
+            {site.newsletterEnabled && (
+                <div x-data="NewsletterSubscription" class="flex flex-col gap-6 border-b border-neutral-200/80 px-5 py-8 sm:px-8 md:py-10 lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:px-12">
+                    <div class="max-w-xl">
+                        <h2 class="text-2xl leading-8 font-semibold tracking-tight text-neutral-900 md:text-3xl md:leading-10">{trans("storefront::layouts.stay_in_the_loop")}</h2>
+
+                        <p class="mt-2 text-sm leading-6 text-neutral-500 md:text-[15px]">{trans("storefront::layouts.stay_in_the_loop_subtitle")}</p>
+                    </div>
+
+                    <form x-ref="form" @submit.prevent="subscribe" class="w-full shrink-0 lg:w-110">
+                        <div class="flex flex-col gap-2.5 sm:relative sm:block">
+                            <input
+                                type="email"
+                                autocomplete="on"
+                                class="h-13 w-full rounded-full border border-neutral-200 bg-white ps-5 pe-5 text-sm text-neutral-900 outline-none transition-colors duration-150 placeholder:text-neutral-400 focus:border-primary sm:pe-36"
+                                id="footer-newsletter-email"
+                                placeholder={trans("storefront::layouts.enter_your_email_address")}
+                                aria-label={trans("storefront::layouts.enter_your_email_address")}
+                                @input="subscribed = false"
+                                x-model="email"
+                            />
+
+                            <button
+                                type="submit"
+                                class="flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-neutral-900 px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary disabled:pointer-events-none disabled:opacity-65 sm:absolute sm:inset-y-1 sm:inset-e-1 sm:h-auto"
+                                :class="{ 'btn-loading': subscribing }"
+                                :disabled="subscribing"
+                            >
+                                <Icon x-show="subscribed" name="check" class="size-4" />
+
+                                <span
+                                    x-text={`
+                                        subscribed ?
+                                        '${trans("storefront::layouts.subscribed")}' :
+                                        '${trans("storefront::layouts.subscribe")}'
+                                    `}
+                                >
+                                    {trans("storefront::layouts.subscribe")}
+                                </span>
+
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            <div class="grid grid-cols-2 gap-x-6 gap-y-10 px-5 py-10 sm:px-8 md:grid-cols-3 md:gap-x-10 lg:grid-cols-12 lg:gap-12 lg:px-12 lg:py-12">
+                <div class="col-span-2 md:col-span-3 lg:col-span-4">
+                    <a href={route("home")} class="inline-flex h-10 max-w-56 items-center overflow-hidden">
+                        {logo === null ? (
+                            <span class="truncate text-2xl font-semibold text-primary">{site.storeName}</span>
+                        ) : (
+                            <img src={logo} alt={site.storeName ?? "Logo"} class="max-h-full max-w-full" loading="lazy" />
+                        )}
+                    </a>
+
+                    <p class="mt-4 max-w-xs text-sm leading-6 text-neutral-500">{footer.tagline || trans("storefront::layouts.footer_message")}</p>
+
+                    {footer.social.length > 0 && (
+                        <ul class="mt-6 flex flex-wrap gap-2">
+                            {footer.social.map((link) => (
+                                <li class="inline-flex">
+                                    <a
+                                        href={link.url}
+                                        title={link.title}
+                                        aria-label={link.title}
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="flex size-10 items-center justify-center rounded-full bg-neutral-200/70 text-neutral-600 transition-colors duration-150 hover:bg-primary hover:text-white"
+                                    >
+                                        <BrandIcon name={link.icon} class="size-4.5" />
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+
+                {menus.map((menu) => (
+                    <div class="min-w-0 lg:col-span-2">
+                        <h3 class="truncate text-base leading-6 font-semibold text-neutral-900">{menu.title}</h3>
+
+                        <ul class="mt-4 flex flex-col gap-2.5">
+                            {menu.items.map((item) => (
+                                <li>
+                                    <a href={url(item.url)} target={item.target} class="inline-block max-w-full truncate align-top text-sm leading-6 text-neutral-500 transition-colors duration-150 hover:text-neutral-900">
+                                        {item.name}
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ))}
+
+                {(footer.phone || footer.email || footer.address) && (
+                    <div class="col-span-2 min-w-0 md:col-span-1 lg:col-span-4 lg:col-start-9">
+                        <h3 class="text-base leading-6 font-semibold text-neutral-900">{trans("storefront::layouts.contact_us")}</h3>
+
+                        <address class="mt-4 flex flex-col gap-4 not-italic">
+                            {footer.phone && (
+                                <ContactLink type="phone" value={footer.phone} textClass="flex text-xl leading-7 font-semibold md:max-lg:text-lg tracking-tight whitespace-nowrap text-neutral-900 transition-colors duration-150 group-hover/phone:text-primary [direction:ltr]" class="group/phone flex items-center gap-3">
+                                    <span slot="icon" class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                                        <Icon name="phone" class="size-5" />
+                                    </span>
+                                </ContactLink>
+                            )}
+
+                            {footer.email && (
+                                <ContactLink type="email" value={footer.email} class="flex min-w-0 items-start gap-2.5 text-sm leading-6 text-neutral-600 transition-colors duration-150 hover:text-neutral-900 [direction:ltr]">
+                                    <Icon slot="icon" name="mail" class="mt-0.75 size-4.5 shrink-0 text-neutral-400" />
+                                </ContactLink>
+                            )}
+
+                            {footer.address && (
+                                <a
+                                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(footer.address)}`}
+                                    target="_blank"
+                                    rel="noopener"
+                                    title={trans("storefront::contact.get_directions")}
+                                    class="flex w-fit max-w-full min-w-0 items-start gap-2.5 text-sm leading-6 text-neutral-600 transition-colors duration-150 hover:text-neutral-900"
+                                >
+                                    <Icon name="map-pin" class="mt-0.75 size-4.5 shrink-0 text-neutral-400" />
+
+                                    <span class="min-w-0 whitespace-pre-wrap">{footer.address}<Icon name="arrow-up-right" class="ms-1 inline size-3.5 align-[-0.125em] text-primary rtl:-scale-x-100" /></span>
+                                </a>
+                            )}
+                        </address>
+                    </div>
+                )}
+            </div>
+        </div>
+
+        <div class="flex flex-col items-center gap-4 pt-5 pb-[calc(--spacing(20.5)+env(safe-area-inset-bottom)+var(--mobile-action-bar-height,0px))] md:flex-row md:justify-between md:gap-6 lg:pb-6">
+            <div class="flex flex-col items-center gap-1 md:items-start">
+                <div class="text-center text-sm leading-6 text-neutral-500 md:text-start [&_a]:font-medium [&_a]:text-neutral-900 [&_a:hover]:text-primary" set:html={footer.copyright} />
+
+                {site.cookieBarEnabled && (
+                    <button
+                        type="button"
+                        class="cursor-pointer text-sm leading-6 font-medium text-neutral-500 transition-colors duration-150 hover:text-primary"
+                        onclick="document.cookie = 'mm_consent=; Path=/; Max-Age=0; SameSite=Lax'; location.reload();"
+                    >
+                        {pageCtx().t("consent.settings")}
+                    </button>
+                )}
+            </div>
+
+            {footer.payments.length > 0 && (
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    {footer.payments.map((way) => (
+                        <img class="max-h-6.5 max-w-full md:max-h-7.5" src={url(way.image)} alt={way.name} title={way.name} loading="lazy" />
+                    ))}
+                </div>
+            )}
+        </div>
+    </div>
+</footer>
+
+{(footer.phone || footer.email) && (
+    <script is:inline define:vars={{ phone: footer.phone, email: footer.email }}>
+        document.querySelectorAll('.store-phone').forEach((el) => el.setAttribute('href', `tel:${phone}`));
+        document.querySelectorAll('.store-email').forEach((el) => el.setAttribute('href', `mailto:${email}`));
+    </script>
+)}

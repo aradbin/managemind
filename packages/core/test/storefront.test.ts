@@ -206,16 +206,13 @@ describe('theme', () => {
     });
   });
 
-  it('refuses colours below WCAG AA and images from another store', async () => {
+  it('refuses a primary colour below WCAG AA and images from another store', async () => {
     const theme = presetTheme('general');
-    const pale = {
-      ...theme,
-      tokens: { ...theme.tokens, colors: { ...theme.tokens.colors, text: '#dddddd' } },
-    };
+    const pale = { ...theme, tokens: { ...theme.tokens, primary: '#66aaff' } };
     await expect(run((tx) => saveThemeDraft(tx, owner, pale))).rejects.toMatchObject({
       code: 'validation_failed',
       fields: expect.arrayContaining([
-        expect.objectContaining({ path: 'tokens.colors.text', code: 'contrast' }),
+        expect.objectContaining({ path: 'tokens.primary', code: 'contrast' }),
       ]),
     });
     const foreign = await addMedia(other);
@@ -231,10 +228,10 @@ describe('theme', () => {
     await run((tx) =>
       saveThemeDraft(tx, owner, { ...current, tokens: { ...current.tokens, logoMediaId: logo } }),
     );
-    const grocery = await run((tx) => applyThemePreset(tx, owner, 'grocery'));
-    expect(grocery.draft.preset).toBe('grocery');
-    expect(grocery.draft.tokens.logoMediaId).toBe(logo);
-    expect(grocery.draft.sections[0]?.type).toBe('category_grid');
+    const general = await run((tx) => applyThemePreset(tx, owner, 'general'));
+    expect(general.draft.preset).toBe('general');
+    expect(general.draft.tokens.logoMediaId).toBe(logo);
+    expect(general.draft.sections[0]?.type).toBe('slider');
     await expect(run((tx) => applyThemePreset(tx, owner, 'nope'))).rejects.toMatchObject({
       code: 'not_found',
     });
@@ -242,7 +239,7 @@ describe('theme', () => {
     const published = await events((tx) => publishTheme(tx, owner));
     expect(published).toContainEqual({ type: 'theme.published', payload: {} });
     const state = await run((tx) => getTheme(tx, owner));
-    expect(state.published?.preset).toBe('grocery');
+    expect(state.published?.preset).toBe('general');
     expect(state.unpublishedChanges).toBe(false);
 
     // The theme's image is in use: the weekly cleanup leaves it alone.
@@ -310,7 +307,7 @@ describe('page queries', () => {
     expect(layout.data).toMatchObject({
       locale: 'bn',
       store: { defaultLocale: 'bn', profile: { businessName: 'Storefront Ltd.' } },
-      theme: { preset: 'grocery' },
+      theme: { preset: 'general' },
       storefront: { indexing: true },
     });
     expect(layout.data.categories.map((c) => c.name)).toContain('চা');
@@ -323,9 +320,12 @@ describe('page queries', () => {
   it('fills the homepage sections and tags their products', async () => {
     const layout = await run((tx) => storeLayout(tx, null));
     const home = await run((tx) => homePage(tx, layout.lang, layout.data.theme));
-    const grid = home.data.categoryGrids.categories1;
-    expect(grid?.map((c) => c.name)).toContain('চা');
-    expect(home.data.productGrids.newest1?.map((p) => p.id)).toContain(productId);
+    const categories = home.data.categories.featcats1;
+    expect(categories?.map((c) => c.name)).toContain('চা');
+    // The first tab of each tab section comes with the page (newest first).
+    expect(home.data.tabs.tabs1?.map((p) => p.id)).toContain(productId);
+    // Top brands shows only brands with a logo: this store's have none.
+    expect(home.data.brands.brands1).toEqual([]);
     expect(home.tags).toEqual(
       expect.arrayContaining([storeTag(store), listsTag(store), productTag(store, productId)]),
     );

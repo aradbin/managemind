@@ -4,10 +4,11 @@ import { env } from 'cloudflare:workers';
 // the API for its data and the layout, then the store's theme renders it.
 // The page marks itself cacheable with its cache tags (lib/cache.ts) unless
 // it is a preview. Old slugs answer a 301 to the current one, cached too.
-import type { ShopFacts, StoreProduct } from '@managemind/core';
+import type { ShopFacts, StoreBrand, StoreImage, StoreProduct } from '@managemind/core';
 import { parseStorePath } from '@managemind/shared/storefront/urls';
 import StoreMessage from '../layouts/StoreMessage.astro';
 import {
+  type BrandPage,
   type CategoryPage,
   type CollectionPage,
   fetchPage,
@@ -18,6 +19,7 @@ import {
 } from '../lib/api';
 import { CACHE_TAGS_HEADER } from '../lib/cache';
 import { pageContext } from '../lib/page';
+import { requestScope } from '../lib/request-scope';
 import { apiPath, redirectTarget } from '../lib/store-page';
 import { THEMES } from '../themes/index';
 
@@ -99,6 +101,8 @@ const ctx =
       })
     : null;
 const theme = ctx ? THEMES[ctx.theme.name] : null;
+// The theme's data modules read these while it renders (lib/request-scope.ts).
+if (ctx) Object.assign(requestScope(), { ctx, page: body?.page });
 const noindex = !body?.layout.storefront.indexing || Boolean(previewToken);
 // The account page exists only where the store turned accounts on (§3.11).
 const accountOff = route?.kind === 'account' && !body?.layout.shop.accounts;
@@ -118,6 +122,8 @@ const page = body?.page;
   if (route?.kind === 'track') return <theme.Track ctx={ctx} />;
   if (route?.kind === 'confirm') return <theme.Confirm ctx={ctx} />;
   if (route?.kind === 'metaCheckout') return <theme.MetaCheckout ctx={ctx} />;
+  if (route?.kind === 'compare') return <theme.Compare ctx={ctx} />;
+  if (route?.kind === 'contact') return <theme.Contact ctx={ctx} noindex={noindex} />;
   if (route?.kind === 'account') return accountOff ? <theme.NotFound ctx={ctx} /> : <theme.Account ctx={ctx} />;
   if (!route || ok?.status === 404 || page === null || page === undefined) {
     if (route?.kind === 'search') {
@@ -132,16 +138,24 @@ const page = body?.page;
       return <theme.Product ctx={ctx} data={page as ProductPageData & { product: StoreProduct }} noindex={noindex} />;
     case 'category': {
       const p = page as CategoryPage;
-      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} category={p.entity} listing={p.listing} query={p.query} noindex={noindex} />;
+      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} category={p.entity} listing={p.listing} query={p.query} latest={p.latest} noindex={noindex} />;
     }
     case 'collection': {
       const p = page as CollectionPage;
-      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} listing={p.listing} query={p.query} noindex={noindex} />;
+      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} description={p.entity.description} slugs={p.entity.slugs} listing={p.listing} query={p.query} latest={p.latest} noindex={noindex} />;
     }
     case 'search': {
       const p = page as SearchPage;
-      return <theme.Listing ctx={ctx} route={route} title="" listing={p.listing} query={p.query} suggestion={p.suggestion ?? null} noindex />;
+      return <theme.Listing ctx={ctx} route={route} title="" listing={p.listing} query={p.query} suggestion={p.suggestion ?? null} latest={p.latest} noindex />;
     }
+    case 'brand': {
+      const p = page as BrandPage;
+      return <theme.Listing ctx={ctx} route={route} title={p.entity.name} slugs={p.entity.slugs} brand={p.entity} listing={p.listing} query={p.query} latest={p.latest} noindex={noindex} />;
+    }
+    case 'categories':
+      return <theme.Categories ctx={ctx} images={page as Record<string, StoreImage | null>} noindex={noindex} />;
+    case 'brands':
+      return <theme.Brands ctx={ctx} brands={page as StoreBrand[]} noindex={noindex} />;
     case 'page':
       return <theme.StaticPage ctx={ctx} page={page as StorePage} noindex={noindex} />;
   }

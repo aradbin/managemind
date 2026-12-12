@@ -1,0 +1,24 @@
+---
+// products/show/related_products.blade.php
+import SectionTitle from "../SectionTitle.astro";
+import ProductSlider from "../product/ProductSlider.astro";
+import ProductSlide from "../product/ProductSlide.astro";
+import ProductCard from "../product/ProductCard.astro";
+import { trans, jsonEncode } from "../../lib/trans";
+
+const { products } = Astro.props;
+---
+<section class="mt-9.25 -mx-2.5 -mb-12.5 overflow-hidden px-2.5 pb-12.5 max-lg:-mx-3.75 max-lg:mt-5 max-lg:border-t-8 max-lg:border-neutral-100 max-lg:px-3.75 max-lg:pt-5">
+    <SectionTitle
+        title={trans("storefront::product.related_products")}
+        class="items-center gap-4 border-b-0"
+    />
+
+    <ProductSlider navigation>
+        {products.map((product: any) => (
+            <ProductSlide narrow>
+                <ProductCard data={jsonEncode(product)} />
+            </ProductSlide>
+        ))}
+    </ProductSlider>
+</section>

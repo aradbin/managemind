@@ -1,0 +1,24 @@
+---
+// <x-storefront::banner>
+import { cx } from "../lib/cx";
+import { url } from "../lib/route";
+
+const { banner, fill = false, class: className } = Astro.props;
+// Ours: a banner that goes nowhere is no link (an empty link fails screen readers).
+const linked = banner.url !== "#";
+const Tag = linked ? "a" : "div";
+---
+<Tag
+    href={linked ? url(banner.url) : undefined}
+    target={linked ? (banner.target === "_blank" ? "_blank" : "_self") : undefined}
+    class={cx(["banner", { "bg-black/4": fill }], className)}
+>
+    {banner.image && (
+        <img
+            src={url(banner.image)}
+            alt="Banner"
+            loading="lazy"
+            class={fill ? "absolute top-0 inset-s-0" : undefined}
+        />
+    )}
+</Tag>

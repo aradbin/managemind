@@ -1,0 +1,131 @@
+---
+// checkout/create/order_summary.blade.php (with cart_items_skeleton and
+// order_summary_total_skeleton). Ours: under a line, its price before and now
+// after a price change, and why it can't be ordered as it is.
+import Icon from "../Icon.astro";
+import Coupon from "./Coupon.astro";
+import Totals from "./Totals.astro";
+import { trans } from "../../lib/trans";
+---
+<aside class="border-b border-neutral-200 bg-neutral-50 lg:order-2 lg:border-s lg:border-b-0">
+    <button
+        type="button"
+        class="flex h-15 w-full cursor-pointer items-center justify-between gap-4 px-4 sm:px-6 lg:hidden"
+        :aria-expanded="summaryOpen"
+        @click="summaryOpen = !summaryOpen"
+    >
+        <span class="flex min-w-0 items-center gap-2 text-sm font-medium text-primary">
+            <Icon name="shopping-cart" class="size-5 shrink-0" />
+
+            <span class="truncate" x-text={`summaryOpen ? '${trans("storefront::checkout.hide_order_summary")}' : '${trans("storefront::checkout.show_order_summary")}'`}>
+                {trans("storefront::checkout.show_order_summary")}
+            </span>
+
+            <Icon name="chevron-down" class="size-4 shrink-0 transition-transform duration-300" :class="summaryOpen && 'rotate-180'" />
+        </span>
+
+        <span x-show="!cartFetched" class="skeleton shrink-0 rounded-md bg-neutral-200! text-lg font-semibold text-transparent tabular-nums">$00,000.00</span>
+        <span x-cloak x-show="cartFetched" class="shrink-0 text-lg font-semibold text-neutral-900" x-text="formatCurrency($store.cart.total)"></span>
+    </button>
+
+    <div class="grid grid-rows-[0fr] transition-[grid-template-rows] duration-300 ease-out lg:block lg:h-full" :class="summaryOpen && 'grid-rows-[1fr]!'">
+        <div class="min-h-0 overflow-hidden lg:h-full lg:overflow-visible">
+            <div class="border-t border-neutral-200 px-4 pt-5 pb-6 sm:px-6 [&_.skeleton]:bg-neutral-200 lg:sticky lg:top-0 lg:max-w-130 lg:border-t-0 lg:px-11 lg:pt-7 lg:pb-10">
+                <ul class="cart-items-skeleton flex flex-col gap-4">
+                    {[1, 2].map(() => (
+                        <li class="flex items-center gap-4">
+                            <div class="skeleton size-16 shrink-0 rounded-xl"></div>
+
+                            <div class="min-w-0 grow">
+                                <div class="skeleton mb-1.5 h-3.75 rounded"></div>
+                                <div class="skeleton h-3.75 w-2/3 rounded"></div>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+
+                <template x-if="cartFetched">
+                    <ul class="flex flex-col gap-4">
+                        <template x-for="cartItem in cart.items" :key="cartItem.id">
+                            <li x-data="CartItem(cartItem)" class="flex items-center gap-4">
+                                <a :href="productUrl" tabindex="-1" aria-hidden="true" class="relative flex size-16 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white">
+                                    <template x-if="hasBaseImage">
+                                        <img :src="baseImage" :alt="productName" class="size-full rounded-xl object-contain" />
+                                    </template>
+
+                                    <template x-if="!hasBaseImage">
+                                        <Icon name="image" class="size-8 text-neutral-300" />
+                                    </template>
+
+                                    <span class="absolute -top-2 -inset-e-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-600 px-1.5 text-xs font-medium text-white" x-text="digits(cartItem.qty)"></span>
+                                </a>
+
+                                <div class="min-w-0 grow">
+                                    <a
+                                        :href="productUrl"
+                                        class="line-clamp-2 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:text-primary"
+                                        :title="productName"
+                                        x-text="productName"
+                                    ></a>
+
+                                    <template x-if="hasAnyVariation">
+                                        <p class="mt-0.5 truncate text-xs leading-4.5">
+                                            <template x-for="(variation, index) in Object.values(cartItem.variations)" :key="variation.id">
+                                                <span>
+                                                    <span x-show="index > 0" class="text-neutral-300">·</span>
+                                                    <span class="text-neutral-400" x-text="`${variation.name}:`"></span>
+                                                    <span class="font-medium text-neutral-700" x-text="variation.values[0].label"></span>
+                                                </span>
+                                            </template>
+                                        </p>
+                                    </template>
+
+                                    <template x-if="hasAnyOption">
+                                        <p class="mt-0.5 truncate text-xs leading-4.5">
+                                            <template x-for="(option, index) in Object.values(cartItem.options)" :key="option.id">
+                                                <span>
+                                                    <span x-show="index > 0" class="text-neutral-300">·</span>
+                                                    <span class="text-neutral-400" x-text="`${option.name}:`"></span>
+                                                    <span class="font-medium text-neutral-700" x-text="optionValues(option)"></span>
+                                                </span>
+                                            </template>
+                                        </p>
+                                    </template>
+
+                                    <template x-if="priceWas[cartItem.id]">
+                                        <p class="mt-0.5 text-xs leading-4.5 font-medium text-primary" x-text="priceWas[cartItem.id]"></p>
+                                    </template>
+
+                                    <template x-if="cartItem.problem_message">
+                                        <p class="mt-0.5 text-xs leading-4.5 font-medium text-red-600" x-text="cartItem.problem_message"></p>
+                                    </template>
+                                </div>
+
+                                <span class="shrink-0 text-sm font-medium text-neutral-900" x-text="formatCurrency(lineTotal(cartItem.qty))"></span>
+                            </li>
+                        </template>
+                    </ul>
+                </template>
+
+                <Coupon />
+
+                <div class="mt-6">
+                    <div class="order-summary-total-skeleton flex flex-col gap-3">
+                        {[1, 2].map(() => (
+                            <div class="flex justify-between">
+                                <div class="skeleton h-4.5 w-17.5 rounded-md"></div>
+                                <div class="skeleton h-4.5 w-20 rounded-md"></div>
+                            </div>
+                        ))}
+
+                        <div class="mt-2 flex justify-between">
+                            <div class="skeleton h-6 w-20 rounded-md"></div>
+                            <div class="skeleton h-6 w-24 rounded-md"></div>
+                        </div>
+                    </div>
+                    <Totals />
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>

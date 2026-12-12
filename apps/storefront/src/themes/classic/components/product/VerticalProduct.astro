@@ -1,0 +1,40 @@
+---
+// partials/vertical_products.blade.php
+import Icon from "../Icon.astro";
+import ProductRating from "./ProductRating.astro";
+
+const { data = "product" } = Astro.props;
+---
+<div x-data={`ProductCard(${data})`} class="group/card relative mb-4 flex items-center gap-3.5 last:mb-0">
+    <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-neutral-50 max-sm:size-17.5">
+        <template x-if="hasBaseImage">
+            <img
+                :src="baseImage"
+                :srcset="baseImageSrcset"
+                sizes="80px"
+                :alt="productName"
+                loading="lazy"
+                class="max-h-[85%] max-w-[85%] object-contain mix-blend-multiply transition-transform duration-300 group-hover/card:scale-105 max-lg:group-hover/card:scale-100"
+            />
+        </template>
+
+        <template x-if="!hasBaseImage">
+            <Icon name="image" class="size-1/3 text-neutral-300" />
+        </template>
+    </div>
+
+    <div class="flex min-w-0 grow flex-col gap-1">
+        <a
+            :href="productUrl"
+            class="line-clamp-2 text-sm leading-5 font-medium text-neutral-800 transition-colors duration-150 after:absolute after:inset-0 hover:text-primary"
+            x-text="productName"
+        ></a>
+
+        <ProductRating />
+
+        <div
+            class="flex flex-wrap items-baseline gap-x-1.5 text-[15px] leading-5.5 font-medium text-neutral-900 [&_.previous-price]:text-xs [&_.previous-price]:font-normal [&_.previous-price]:text-neutral-400 [&_.previous-price]:line-through [&_.special-price]:text-red-500"
+            x-html="productPrice"
+        ></div>
+    </div>
+</div>

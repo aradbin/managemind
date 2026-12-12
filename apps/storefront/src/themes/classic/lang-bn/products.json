@@ -1,0 +1,20 @@
+{
+    "browse_categories": "ক্যাটাগরি দেখুন",
+    "categories": "ক্যাটাগরি",
+    "price": "দাম",
+    "filters": "ফিল্টার",
+    "latest_products": "নতুন পণ্য",
+    "search_results_for": "খোঁজার ফলাফল:",
+    "shop": "শপ",
+    "grid_view": "গ্রিড ভিউ",
+    "list_view": "লিস্ট ভিউ",
+    "sort_options": {
+        "featured": "বাছাই করা",
+        "newest": "নতুন",
+        "best_selling": "বেশি বিক্রিত",
+        "price_asc": "দাম: কম থেকে বেশি",
+        "price_desc": "দাম: বেশি থেকে কম"
+    },
+    "no_products_found": "দুঃখিত! কোনো পণ্য পাওয়া যায়নি।",
+    "showing_results": ":total-এর মধ্যে :from-:to দেখানো হচ্ছে"
+}

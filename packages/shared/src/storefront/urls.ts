@@ -11,10 +11,28 @@ export type StoreRoute =
   | { kind: 'category'; slug: string }
   | { kind: 'collection'; slug: string }
   | { kind: 'page'; slug: string }
+  | { kind: 'brand'; slug: string }
   | { kind: 'search' }
+  | { kind: IndexKind }
   | { kind: ShellKind };
 export type RouteKind = StoreRoute['kind'];
-export type SlugRouteKind = Exclude<RouteKind, 'home' | 'search' | ShellKind>;
+export type SlugRouteKind = Exclude<RouteKind, 'home' | 'search' | IndexKind | ShellKind>;
+
+/**
+ * Store pages with no slug that are cached and indexed like the others
+ * (theme-replacement-plan D5): every category, every brand, the contact page.
+ */
+export const INDEX_PATHS = {
+  categories: 'categories',
+  brands: 'brands',
+  contact: 'contact',
+} as const;
+export type IndexKind = keyof typeof INDEX_PATHS;
+const INDEX_BY_PATH = Object.fromEntries(
+  Object.entries(INDEX_PATHS).map(([kind, path]) => [path, kind]),
+) as Record<string, IndexKind>;
+export const isIndex = (route: StoreRoute): route is { kind: IndexKind } =>
+  route.kind in INDEX_PATHS;
 
 /**
  * Shopper pages (phase-4-plan §3.16): cached shells with no personal data,
@@ -30,8 +48,31 @@ export const SHELL_PATHS = {
   confirm: 'c',
   /** Meta Shops' checkout URL (phase-9-plan §3.1.5): the cart in the query, then checkout. */
   metaCheckout: 'checkout/meta',
+  /** The products a shopper compares, kept in their browser (theme-replacement-plan D4). */
+  compare: 'compare',
 } as const;
 export type ShellKind = keyof typeof SHELL_PATHS;
+
+/**
+ * The account's pages (theme-replacement-plan D5): /account/<tab>, and one of
+ * the shopper's orders at /account/orders/<number>. All are the account
+ * shell; its script reads the tab from the path.
+ */
+/** The account's pages after /account; sign-in is the signed-out shopper's screen. */
+export const ACCOUNT_TABS = ['orders', 'addresses', 'profile', 'wishlist', 'sign-in'] as const;
+export type AccountTab = 'dashboard' | (typeof ACCOUNT_TABS)[number] | 'order';
+
+/** Which account page a path is (after the language prefix), or null. */
+export function accountTab(pathname: string): AccountTab | null {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments[0] === 'bn' || segments[0] === 'en') segments.shift();
+  if (segments[0] !== SHELL_PATHS.account) return null;
+  const tab = ACCOUNT_TABS.find((t) => t === segments[1]);
+  if (segments.length === 1) return 'dashboard';
+  if (tab && segments.length === 2) return tab;
+  if (tab === 'orders' && segments.length === 3 && segments[2]) return 'order';
+  return null;
+}
 const SHELL_BY_PATH = Object.fromEntries(
   Object.entries(SHELL_PATHS).map(([kind, path]) => [path, kind]),
 ) as Record<string, ShellKind>;
@@ -44,15 +85,16 @@ export const ROUTE_SEGMENTS: Record<SlugRouteKind, string> = {
   category: 'categories',
   collection: 'collections',
   page: 'pages',
+  brand: 'brands',
 };
 const KIND_BY_SEGMENT = Object.fromEntries(
   Object.entries(ROUTE_SEGMENTS).map(([kind, segment]) => [segment, kind]),
 ) as Record<string, SlugRouteKind>;
 
 /** Listing pages: their filters, sort and page are query parameters (§3.3). */
-export const LISTING_KINDS: readonly RouteKind[] = ['category', 'collection', 'search'];
+export const LISTING_KINDS: readonly RouteKind[] = ['category', 'collection', 'brand', 'search'];
 
-export const SITEMAP_PARTS = ['products', 'categories', 'collections', 'pages'] as const;
+export const SITEMAP_PARTS = ['products', 'categories', 'collections', 'brands', 'pages'] as const;
 export type SitemapPart = (typeof SITEMAP_PARTS)[number];
 
 export type ParsedPath =
@@ -95,6 +137,13 @@ export function parseStorePath(pathname: string): ParsedPath {
   if (segments.length === 1 && segments[0] === 'search') {
     return { type: 'route', locale, route: { kind: 'search' } };
   }
+  if (segments[0] === SHELL_PATHS.account && segments.length > 1) {
+    return accountTab(pathname)
+      ? { type: 'route', locale, route: { kind: 'account' } }
+      : { type: 'not_found' };
+  }
+  const index = segments.length === 1 ? INDEX_BY_PATH[segments[0] ?? ''] : undefined;
+  if (index) return { type: 'route', locale, route: { kind: index } };
   const shell = SHELL_BY_PATH[segments.join('/')];
   if (shell) return { type: 'route', locale, route: { kind: shell } };
   const kind = KIND_BY_SEGMENT[segments[0] ?? ''];
@@ -119,7 +168,12 @@ function withPrefix(route: StoreRoute, prefix: string): string {
     case 'account':
     case 'confirm':
     case 'metaCheckout':
+    case 'compare':
       return `${prefix}/${SHELL_PATHS[route.kind]}`;
+    case 'categories':
+    case 'brands':
+    case 'contact':
+      return `${prefix}/${INDEX_PATHS[route.kind]}`;
     default:
       return `${prefix}/${ROUTE_SEGMENTS[route.kind]}/${encodeURIComponent(route.slug)}`;
   }

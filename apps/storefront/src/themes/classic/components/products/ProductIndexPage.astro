@@ -1,0 +1,159 @@
+---
+// products/index.blade.php, for the category, collection and search pages
+// (templates/Listing.astro). The products come with the page as data (D3);
+// the browser draws them and asks the bridge for other filters, sorts and pages.
+import Layout from "../../layouts/Layout.astro";
+import SidebarTitle from "../SidebarTitle.astro";
+import Icon from "../Icon.astro";
+import BrowseSubCategories from "./BrowseSubCategories.astro";
+import Filter from "./Filter.astro";
+import LatestProducts from "./LatestProducts.astro";
+import SearchResult from "./SearchResult.astro";
+import { trans } from "../../lib/trans";
+import { LISTING_LIMITS } from "@managemind/shared/storefront/listing";
+import type { Head } from "../../../../lib/seo";
+import type { ListingSeed, TreeNode } from "../../bridge/server/catalog";
+import "../../legacy/css/pages/products/index/main.css";
+
+interface Props {
+    route: string;
+    head: Head;
+    category?: { name: string; slug: string; banner: { path?: string | null } | never[] | null } | null;
+    brand?: { name: string; slug: string; banner: string } | null;
+    tag?: { name: string; slug: string } | null;
+    /** The page's own listing parameters and first products (bridge/routes/listing.ts). */
+    seed: ListingSeed;
+    categories: TreeNode[];
+    latestProducts: unknown[];
+    /** A collection's or a search's name where FleetCart has none. */
+    title?: string | null;
+    /** "Did you mean": the store's own spelling, when a search found nothing. */
+    suggestion?: string | null;
+}
+
+const { route, head, category = null, brand = null, tag = null, seed, categories, latestProducts, title = null, suggestion = null } = Astro.props;
+// The page's name: the category, brand or collection, or what was searched.
+const heading =
+    category?.name ??
+    brand?.name ??
+    title ??
+    (seed.query.q ? `${trans("storefront::products.search_results_for")} ${seed.query.q}` : trans("storefront::products.shop"));
+
+const searchParams = {
+    query: seed.query.q ?? "",
+    brand: brand?.slug ?? "",
+    category: category?.slug ?? seed.query.category ?? "",
+    tag: tag?.slug ?? "",
+    sort: seed.query.sort,
+    viewMode: "grid",
+    page: seed.query.page,
+    perPage: seed.query.perPage ?? LISTING_LIMITS.pageSize,
+};
+
+// categoryAncestorIds(): the categories to open in the tree, by slug.
+function ancestors(nodes: any[], slug: string): string[] | null {
+    for (const node of nodes) {
+        if (node.slug === slug) return [];
+
+        const found = ancestors(node.items, slug);
+
+        if (found !== null) return [node.slug, ...found];
+    }
+
+    return null;
+}
+
+const expanded = ancestors(categories, searchParams.category) ?? [];
+
+const data = {
+    initialQuery: searchParams.query,
+    initialBrandName: brand?.name ?? "",
+    initialBrandBanner: brand?.banner ?? "",
+    initialBrandSlug: searchParams.brand,
+    initialCategoryName: category?.name ?? "",
+    initialCategoryBanner: (category?.banner && "path" in category.banner ? category.banner.path : null) ?? "",
+    initialCategorySlug: searchParams.category,
+    initialTagName: tag?.name ?? "",
+    initialTagSlug: searchParams.tag,
+    initialAttribute: {},
+    initialSort: searchParams.sort,
+    initialPage: searchParams.page,
+    initialPerPage: searchParams.perPage,
+    initialViewMode: searchParams.viewMode,
+    initialInStock: seed.query.inStock,
+    initialOnSale: seed.query.onSale ?? false,
+    initialTitle: title ?? "",
+    mm: seed,
+};
+
+const langs = {
+    "storefront::products.showing_results": trans("storefront::products.showing_results"),
+    // For the page title of search results, set in the browser.
+    "storefront::products.search_results_for": trans("storefront::products.search_results_for"),
+};
+---
+<Layout route={route} head={head} data={data} langs={langs}>
+    {/* The page's one heading, for screen readers and search engines: the template's page has none. */}
+    <h1 class="sr-only">{heading}</h1>
+    <section x-data="ProductIndex" class="mt-12.5 max-lg:mt-6">
+        <div class="container">
+            <div class="flex max-lg:flex-col-reverse">
+                <div class="-mt-1.5 me-7.5 w-65.75 min-w-65.75 max-2xl:w-61.5 max-2xl:min-w-61.5 max-lg:m-0 max-lg:w-full max-lg:min-w-0">
+                    <div
+                        class="outline-none max-lg:invisible max-lg:fixed max-lg:inset-y-0 max-lg:-inset-s-75 max-lg:z-200 max-lg:flex max-lg:w-75 max-lg:flex-col max-lg:bg-white max-lg:opacity-0 max-lg:shadow-[2.5px_4.33px_40px_5px_rgba(12,31,46,0.1)] max-lg:transition-all max-lg:duration-200"
+                        :class="$store.layout.isOpenSidebarFilter && 'max-lg:visible! max-lg:inset-s-0! max-lg:opacity-100!'"
+                    >
+                        <div class="flex items-center justify-between border-b border-neutral-200 bg-white px-5 py-3 lg:hidden">
+                            <h4 class="text-lg">{trans("storefront::products.filters")}</h4>
+
+                            <button
+                                type="button"
+                                class="cursor-pointer text-neutral-900 transition-colors duration-150 hover:text-primary"
+                                aria-label={trans("storefront::layouts.close")}
+                                @click="$store.layout.closeSidebarFilter()"
+                            >
+                                <Icon name="x" class="size-4.5" />
+                            </button>
+                        </div>
+
+                        <div class="max-lg:min-h-0 max-lg:grow max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:p-5">
+                            {categories.length > 0 && (
+                                <div class="mb-7.5">
+                                    <SidebarTitle title={trans("storefront::products.browse_categories")} class="mb-6 max-lg:hidden" />
+
+                                    <h6 class="mb-3.75 text-base lg:hidden">{trans("storefront::products.categories")}</h6>
+
+                                    <ul class="-mt-1.75">
+                                        <BrowseSubCategories subCategories={categories} expanded={expanded} current={searchParams.category} />
+                                    </ul>
+                                </div>
+                            )}
+
+                            <Filter />
+                        </div>
+                    </div>
+
+                    <LatestProducts products={latestProducts} />
+                </div>
+
+                <div class="min-w-0 grow max-lg:mt-2.5">
+                    <template x-if="brandBanner || categoryBanner">
+                        <img
+                            :src="brandBanner || categoryBanner"
+                            :alt="brandBanner ? 'Brand banner' : 'Category banner'"
+                            class="mb-10 hidden w-full rounded-default lg:block"
+                        />
+                    </template>
+
+                    <SearchResult searchParams={searchParams} title={title} suggestion={suggestion} skeletons={seed.first.products.data.length} />
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../legacy/js/pages/products/index/main";
+        </script>
+    </Fragment>
+</Layout>

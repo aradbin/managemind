@@ -1,0 +1,83 @@
+---
+// layouts/notification_bell.blade.php (@auth): src/mock/request.ts removes it
+// for guests.
+import Icon from "../Icon.astro";
+import { route } from "../../lib/route";
+import { trans } from "../../lib/trans";
+---
+<div
+        data-auth="user"
+        class="relative flex items-center max-lg:hidden"
+        x-data
+        @click.outside="$store.notification.close()"
+        @keydown.escape.window="$store.notification.close()"
+    >
+        <a
+            href={route("account.notifications.index")}
+            class="relative flex cursor-pointer items-center text-neutral-900 transition-colors duration-150 hover:text-primary"
+            aria-label={trans("storefront::account.notifications.title")}
+            aria-haspopup="true"
+            :aria-expanded="$store.notification.open"
+            @click.prevent="$store.notification.toggle()"
+        >
+            <Icon name="bell" class="size-6.5" />
+
+            <span
+                class="absolute -inset-e-1.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 text-white"
+                x-cloak
+                x-show="$store.notification.unreadCount > 0"
+                x-text="$store.notification.unreadCount > 99 ? '99+' : $store.notification.unreadCount"
+            ></span>
+        </a>
+
+        <div
+            class="absolute top-full z-50 mt-3 w-90 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-lg ltr:right-0 rtl:left-0"
+            x-cloak
+            x-show="$store.notification.open"
+            x-transition.opacity
+        >
+            <div class="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
+                <strong class="text-sm font-semibold text-neutral-900">{trans("storefront::account.notifications.title")}</strong>
+
+                <button
+                    type="button"
+                    class="cursor-pointer text-xs font-medium text-primary hover:underline"
+                    x-show="$store.notification.unreadCount > 0"
+                    @click="$store.notification.markAllAsRead()"
+                >
+                    {trans("storefront::account.notifications.mark_all_as_read")}
+                </button>
+            </div>
+
+            <template x-if="$store.notification.items.length === 0">
+                <p class="px-4 py-6 text-center text-sm text-neutral-500">{trans("storefront::account.notifications.empty")}</p>
+            </template>
+
+            <ul class="max-h-90 overflow-y-auto">
+                <template x-for="item in $store.notification.items" :key="item.id">
+                    <li class="border-b border-neutral-100 last:border-b-0" :class="!item.read && 'bg-black/3'">
+                        <a
+                            class="flex flex-col gap-1 px-4 py-3 transition-colors duration-150 hover:bg-neutral-50"
+                            :href={`item.url || '${route("account.notifications.index")}'`}
+                            @click="$store.notification.markAsRead(item)"
+                        >
+                            <span
+                                class="text-sm text-neutral-900"
+                                :class="{ 'font-semibold': !item.read, 'text-neutral-400 line-through': !item.available }"
+                                x-text="item.message"
+                            ></span>
+                            <small class="text-xs text-red-500" x-show="item.unavailable_message" x-text="item.unavailable_message"></small>
+                            <small class="text-xs text-neutral-500" x-text="item.time"></small>
+                        </a>
+                    </li>
+                </template>
+            </ul>
+
+            <a
+                class="block border-t border-neutral-200 px-4 py-2.5 text-center text-sm font-medium text-primary hover:bg-neutral-50"
+                href={route("account.notifications.index")}
+            >
+                {trans("storefront::account.notifications.view_all")}
+            </a>
+        </div>
+    </div>

@@ -79,7 +79,7 @@ async function store(accounts = true) {
         async () => {},
       ),
     );
-  return { id, host: `${slug}.${env.STORE_DOMAIN}`, variant, withSms };
+  return { id, host: `${slug}.${env.STORE_DOMAIN}`, variant, product: product.id, withSms };
 }
 
 function shopper(host: string) {
@@ -244,6 +244,42 @@ describe('shopper accounts', () => {
     expect((await replay.call('GET', '/v1/store/account')).res.status).toBe(401);
   });
 
+  it('keeps a wishlist per shopper: save, list as cards, remove; signed out gets 401', async () => {
+    const s = await store();
+    const guest = shopper(s.host);
+    expect((await guest.call('PUT', `/v1/store/account/wishlist/${s.product}`)).res.status).toBe(
+      401,
+    );
+    const b = shopper(s.host);
+    await signIn(b, `saver${Date.now()}@example.test`);
+    expect(await (await b.call('GET', '/v1/store/account/wishlist')).json()).toEqual({ ids: [] });
+    expect((await b.call('PUT', `/v1/store/account/wishlist/${s.product}`)).res.status).toBe(204);
+    // Saving again changes nothing; an unknown product is refused.
+    expect((await b.call('PUT', `/v1/store/account/wishlist/${s.product}`)).res.status).toBe(204);
+    expect(
+      (await b.call('PUT', '/v1/store/account/wishlist/0199d000-0000-7000-8000-000000000000')).res
+        .status,
+    ).toBe(404);
+    expect(await (await b.call('GET', '/v1/store/account/wishlist')).json()).toEqual({
+      ids: [s.product],
+    });
+    const page = await (
+      await b.call('GET', '/v1/store/account/wishlist/products?locale=en')
+    ).json();
+    expect(page).toMatchObject({ total: 1, page: 1, pageCount: 1 });
+    expect(page.items[0]).toMatchObject({ id: s.product, title: 'Saree' });
+    // Another shopper's list is their own.
+    const other = shopper(s.host);
+    await signIn(other, `other${Date.now()}@example.test`);
+    expect(await (await other.call('GET', '/v1/store/account/wishlist')).json()).toEqual({
+      ids: [],
+    });
+    expect((await b.call('DELETE', `/v1/store/account/wishlist/${s.product}`)).res.status).toBe(
+      204,
+    );
+    expect(await (await b.call('GET', '/v1/store/account/wishlist')).json()).toEqual({ ids: [] });
+  });
+
   it('merges the guest cart on sign-in, links orders, saves details, and drops the cart on sign-out', async () => {
     const s = await store();
     const b = shopper(s.host);
@@ -269,6 +305,14 @@ describe('shopper accounts', () => {
     const orders = await (await b.call('GET', '/v1/store/account/orders')).json();
     expect(orders).toHaveLength(1);
 
+    // One order by number, with a token that cancels as tracking's does; not another shopper's.
+    const one = await b.call('GET', `/v1/store/account/orders/${orders[0].number}`);
+    expect(one.res.status).toBe(200);
+    const shown = await one.json();
+    expect(shown.order).toMatchObject({ displayNumber: orders[0].displayNumber });
+    expect(typeof shown.token).toBe('string');
+    expect((await b.call('GET', '/v1/store/account/orders/999999')).res.status).toBe(404);
+
     // Order again: the items back in the (now empty) cart; another shopper can't.
     const again = await b.call(
       'POST',
@@ -281,6 +325,9 @@ describe('shopper accounts', () => {
     await signIn(other, `other${Date.now()}@example.test`);
     expect(
       (await other.call('POST', `/v1/store/account/orders/${orders[0].id}/reorder`, {})).res.status,
+    ).toBe(404);
+    expect(
+      (await other.call('GET', `/v1/store/account/orders/${orders[0].number}`)).res.status,
     ).toBe(404);
     await b.call('DELETE', `/v1/store/cart/lines/${s.variant}`);
     const account = await (await b.call('GET', '/v1/store/account')).json();

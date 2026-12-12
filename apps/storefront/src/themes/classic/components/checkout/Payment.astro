@@ -1,0 +1,69 @@
+---
+// checkout/create/payment.blade.php. The Stripe card form is not rendered:
+// this build loads no payment gateway SDK.
+import Radio from "../form/Radio.astro";
+import { trans } from "../../lib/trans";
+
+const { gateways } = Astro.props as { gateways: Record<string, unknown> };
+const skeletons = Array.from({ length: Math.min(Object.keys(gateways).length, 4) });
+---
+<section class="mt-8">
+    <h2 class="text-xl font-medium text-neutral-900">{trans("storefront::checkout.payment")}</h2>
+
+    <p class="mt-1 mb-4 text-sm text-neutral-500">{trans("storefront::checkout.all_transactions_are_secure_and_encrypted")}</p>
+
+    {skeletons.length > 0 && (
+        <div class="payment-methods-skeleton overflow-hidden rounded-xl border border-neutral-300">
+            {skeletons.map(() => (
+                <div class="flex items-center gap-3 border-b border-neutral-200 px-4 py-4 last:border-b-0">
+                    <div class="skeleton size-4.5 shrink-0 rounded-full"></div>
+                    <div class="skeleton h-4 w-36 rounded"></div>
+                    <div class="skeleton ms-auto h-6 w-9.5 rounded"></div>
+                </div>
+            ))}
+        </div>
+    )}
+
+    <template x-if="hasNoPaymentMethod">
+        <div class="rounded-xl border border-neutral-300 px-4 py-4 text-sm text-red-500">
+            {trans("storefront::checkout.no_payment_method")}
+        </div>
+    </template>
+
+    <template x-if="!hasNoPaymentMethod">
+        <div x-show="cartFetched" class="overflow-hidden rounded-xl border border-neutral-300">
+            <template x-for="(gateway, name) in gateways" :key="name">
+                <div class="border-b border-neutral-200 last:border-b-0">
+                    <label class="flex cursor-pointer items-center gap-3 px-4 py-4">
+                        <Radio
+                            name="payment_method"
+                            class="mt-0! checked:border-primary"
+                            :value="name"
+                            x-model="form.payment_method"
+                        />
+
+                        <span class="min-w-0 grow text-sm font-medium text-neutral-900" x-text="gateway.label"></span>
+
+                        <span class="flex shrink-0 items-center gap-1">
+                            <template x-for="(logo, index) in gatewayLogos(name)" :key="logo">
+                                <img :src="logo" alt="" class="h-6 w-9.5" :class="index > 2 && 'max-sm:hidden'" loading="lazy">
+                            </template>
+                        </span>
+                    </label>
+
+                    <div x-show="form.payment_method === name && hasPaymentDetails(name)" x-collapse>
+                        <div class="px-4 pb-4 text-sm leading-6 text-neutral-600">
+                            <template x-if="gateway.description">
+                                <p x-text="gateway.description"></p>
+                            </template>
+
+                            <template x-if="shouldShowPaymentInstructions">
+                                <div class="mt-3 rounded-xl border border-neutral-200 bg-neutral-100 px-4 py-3" x-html="paymentInstructions"></div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </template>
+</section>

@@ -1,0 +1,21 @@
+---
+// home/sections/product_tabs_one.blade.php
+import Tabs from "../Tabs.astro";
+import ProductSlider from "../product/ProductSlider.astro";
+import { jsonEncode } from "../../lib/trans";
+
+const { tabs, id } = Astro.props;
+---
+<section x-data={`ProductTabsOne(${jsonEncode(tabs)})`} data-section={id} class="mt-12.5 max-md:mt-8">
+    <div class="container">
+        <div class="-mx-2.5 -mb-12.5 overflow-hidden px-2.5 pb-12.5">
+            <Tabs tabs={tabs} />
+
+            <ProductSlider
+                navigation
+                pagination="mobile"
+                class="landscape-left-tab-products max-md:pt-2.5"
+            />
+        </div>
+    </div>
+</section>

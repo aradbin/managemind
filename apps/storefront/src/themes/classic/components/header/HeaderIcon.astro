@@ -1,0 +1,24 @@
+---
+// <x-storefront::header.icon>
+import Icon from "../Icon.astro";
+import { cx } from "../../lib/cx";
+
+const { icon, href, label, count = null, fallback = 0, class: className, ...attributes } = Astro.props;
+---
+<a
+    href={href}
+    aria-label={label}
+    class={cx("relative flex cursor-pointer items-center text-neutral-900 transition-colors duration-150 hover:text-primary max-lg:hidden", className)}
+    {...attributes}
+>
+    <Icon name={icon} class="size-6.5" />
+
+    {count && (
+        <span
+            class="absolute -inset-e-1.5 top-0 flex size-4 items-center justify-center rounded-full bg-red-500 text-center text-[10px] leading-4 text-white"
+            x-show={`${count} > 0`}
+            x-text={`digits(${count})`}
+            style={fallback ? undefined : "display: none"}
+        >{fallback}</span>
+    )}
+</a>

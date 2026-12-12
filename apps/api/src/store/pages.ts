@@ -7,24 +7,32 @@
 // stable URLs, an ETag (If-None-Match answers 304) and max-age=60.
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import {
+  brandPage,
+  brandsPage,
+  categoriesPage,
   categoryPage,
   collectionPage,
+  compareProducts,
   homePage,
+  MAX_COMPARE,
   type PageResult,
   productPage,
   resolveHost,
   searchPage,
+  searchSuggestions,
   shopFacts,
   sitemapPart,
   staticPage,
+  storeLang,
   storeLayout,
   type TenantTx,
+  tabProducts,
   withTenant,
 } from '@managemind/core';
 import { createDb } from '@managemind/db';
 import { AppError } from '@managemind/shared';
 import type { Locale } from '@managemind/shared/i18n';
-import { verifyPreviewToken } from '@managemind/shared/storefront';
+import { type TabSource, verifyPreviewToken } from '@managemind/shared/storefront';
 import { cacheTagHeader, legalTag } from '@managemind/shared/storefront/cache';
 import { parseListingQuery } from '@managemind/shared/storefront/listing';
 import { parseStorePath, SITEMAP_PARTS, type StoreRoute } from '@managemind/shared/storefront/urls';
@@ -61,6 +69,39 @@ const StoreSitemap = z
     entries: z.array(z.object({ slugs: z.record(z.string(), z.string()), updatedAt: z.string() })),
   })
   .openapi('StoreSitemap');
+
+/** A tab's source: newest, best_selling, on_sale, or a category or collection by ID. */
+const TAB_SOURCE =
+  /^(newest|best_selling|on_sale|(category|collection):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const StoreTab = z
+  .object({
+    items: z.array(z.record(z.string(), z.unknown())).openapi({ description: 'Product cards' }),
+  })
+  .openapi('StoreTab');
+
+function tabSourceOf(raw: string): TabSource {
+  const [type, id] = raw.split(':') as [string, string | undefined];
+  if (type === 'category' || type === 'collection') return { type, id: id as string };
+  return { type: type as 'newest' | 'best_selling' | 'on_sale' };
+}
+
+const StoreListing = z
+  .object({
+    listing: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .openapi({ description: 'Products, counts and facets' }),
+    query: z.record(z.string(), z.unknown()),
+  })
+  .openapi('StoreListing');
+
+const StoreSuggestions = z
+  .object({
+    categories: z.array(z.record(z.string(), z.unknown())),
+    products: z.array(z.record(z.string(), z.unknown())).openapi({ description: 'Product cards' }),
+    remaining: z.int(),
+  })
+  .openapi('StoreSuggestions');
 
 const pageResponses = {
   200: {
@@ -128,12 +169,114 @@ export const STORE_PAGE_ROUTES = {
     request: { headers: Host, query: Listing },
     responses: pageResponses,
   }),
+  categories: r({
+    method: 'get',
+    path: '/v1/store/pages/categories',
+    summary: 'Every category, with a picture per top-level category',
+    request: { headers: Host, query: LocaleQuery },
+    responses: pageResponses,
+  }),
+  brands: r({
+    method: 'get',
+    path: '/v1/store/pages/brands',
+    summary: 'Every brand with products, with its logo',
+    request: { headers: Host, query: LocaleQuery },
+    responses: pageResponses,
+  }),
+  brand: r({
+    method: 'get',
+    path: '/v1/store/pages/brands/{slug}',
+    summary: 'A brand with a page of products and facets, or a redirect for an old slug',
+    request: { headers: Host, params: Slug, query: Listing },
+    responses: pageResponses,
+  }),
+  contact: r({
+    method: 'get',
+    path: '/v1/store/pages/contact',
+    summary: 'The layout, for the contact page (its details are in the layout)',
+    request: { headers: Host, query: LocaleQuery },
+    responses: pageResponses,
+  }),
   page: r({
     method: 'get',
     path: '/v1/store/pages/pages/{slug}',
     summary: 'A static page',
     request: { headers: Host, params: Slug, query: LocaleQuery },
     responses: pageResponses,
+  }),
+  tab: r({
+    method: 'get',
+    path: '/v1/store/tabs',
+    summary: 'A homepage product tab’s products, for a tab opened in the browser',
+    request: {
+      headers: Host,
+      query: LocaleQuery.extend({
+        source: z
+          .string()
+          .regex(TAB_SOURCE)
+          .openapi({ example: 'category:0b9a5ef0-6d1a-4c0e-9d8e-2f1f4f6f9a11' }),
+      }),
+    },
+    responses: {
+      200: { content: { 'application/json': { schema: StoreTab } }, description: 'The products' },
+      304: { description: 'Not modified (If-None-Match)' },
+    },
+  }),
+  listing: r({
+    method: 'get',
+    path: '/v1/store/listings/{kind}',
+    summary:
+      'A category, collection or search listing without the layout, for filters, sorts and pages changed in the browser',
+    request: {
+      headers: Host,
+      params: z.object({ kind: z.enum(['category', 'collection', 'brand', 'search']) }),
+      query: Listing.extend({ slug: z.string().min(1).max(400).optional() }),
+    },
+    responses: {
+      200: {
+        content: { 'application/json': { schema: StoreListing } },
+        description: 'The listing',
+      },
+      304: { description: 'Not modified (If-None-Match)' },
+      404: { description: 'No such category, collection or brand' },
+    },
+  }),
+  compare: r({
+    method: 'get',
+    path: '/v1/store/compare',
+    summary: 'The products a shopper compares (kept in their browser): cards and specifications',
+    request: {
+      headers: Host,
+      query: LocaleQuery.extend({
+        ids: z
+          .string()
+          .max(4 * 37)
+          .openapi({
+            example: '0199d000-0000-7000-8000-000000000001,0199d000-0000-7000-8000-000000000002',
+          }),
+      }),
+    },
+    responses: {
+      200: {
+        content: { 'application/json': { schema: z.object({ items: z.array(z.unknown()) }) } },
+        description: 'The products that are still for sale, in the order asked',
+      },
+      304: { description: 'Not modified (If-None-Match)' },
+    },
+  }),
+  suggestions: r({
+    method: 'get',
+    path: '/v1/store/suggestions',
+    summary:
+      'Search suggestions under the search field: matching categories and the first products (30 misses a minute per shopper)',
+    request: { headers: Host, query: Listing },
+    responses: {
+      200: {
+        content: { 'application/json': { schema: StoreSuggestions } },
+        description: 'Categories and products',
+      },
+      304: { description: 'Not modified (If-None-Match)' },
+    },
   }),
   sitemap: r({
     method: 'get',
@@ -275,6 +418,17 @@ async function render(
     case 'page':
       result = await staticPage(tx, lang, route.slug, c.var.config.PLATFORM_NAME);
       break;
+    case 'brand':
+      result = await brandPage(tx, lang, route.slug, parseListingQuery(params, 'brand'));
+      break;
+    case 'brands':
+      result = await brandsPage(tx, lang);
+      break;
+    case 'categories':
+      result = await categoriesPage(tx, lang);
+      break;
+    case 'contact':
+      break;
   }
   const tags = [...layout.tags, ...(result?.tags ?? [])];
   if (!result)
@@ -299,6 +453,7 @@ async function render(
   return respond(c, { layout: layout.data, page: null, redirect: null }, 404, tags, which);
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const searchParams = (c: Context<AppEnv>) => new URL(c.req.url).searchParams;
 const localeOf = (c: Context<AppEnv>): Locale | null => {
   const l = c.req.query('locale');
@@ -334,6 +489,68 @@ export function registerStorePages(app: OpenAPIHono<AppEnv>): void {
     R.page,
     page((c) => ({ kind: 'page', slug: slugOf(c.req.param('slug') ?? '') })) as never,
   );
+  app.openapi(R.categories, page(() => ({ kind: 'categories' })) as never);
+  app.openapi(R.brands, page(() => ({ kind: 'brands' })) as never);
+  app.openapi(
+    R.brand,
+    page((c) => ({ kind: 'brand', slug: slugOf(c.req.param('slug') ?? '') })) as never,
+  );
+  app.openapi(R.contact, page(() => ({ kind: 'contact' })) as never);
+
+  app.openapi(R.tab, (async (c: Context<AppEnv>) => {
+    const source = tabSourceOf(c.req.query('source') ?? '');
+    return inHostStore(c, async (tx) => {
+      const lang = await storeLang(tx, localeOf(c));
+      const result = await tabProducts(tx, lang, source);
+      return respond(c, { items: result?.data ?? [] }, 200, result?.tags ?? [], 'published');
+    });
+  }) as never);
+
+  app.openapi(R.listing, (async (c: Context<AppEnv>) =>
+    inHostStore(c, async (tx) => {
+      const kind = c.req.param('kind') as 'category' | 'collection' | 'brand' | 'search';
+      const params = searchParams(c);
+      const lang = await storeLang(tx, localeOf(c));
+      const slug = slugOf(params.get('slug') ?? '');
+      if (kind === 'search') {
+        const query = parseListingQuery(params, 'search');
+        if (query.q) await limitSearch(c);
+        const result = await searchPage(tx, lang, query);
+        const { listing } = result.data;
+        return respond(c, { listing, query }, 200, result.tags, 'published');
+      }
+      const query = parseListingQuery(params, kind);
+      const result =
+        kind === 'category'
+          ? await categoryPage(tx, lang, slug, query)
+          : kind === 'brand'
+            ? await brandPage(tx, lang, slug, query)
+            : await collectionPage(tx, lang, slug, query);
+      const data = result.data;
+      if (!data || !('found' in data)) throw new AppError('not_found');
+      return respond(c, { listing: data.found.listing, query }, 200, result.tags, 'published');
+    })) as never);
+
+  app.openapi(R.compare, (async (c: Context<AppEnv>) => {
+    const ids = (c.req.query('ids') ?? '')
+      .split(',')
+      .filter((id) => UUID.test(id))
+      .slice(0, MAX_COMPARE);
+    return inHostStore(c, async (tx) => {
+      const lang = await storeLang(tx, localeOf(c));
+      const result = await compareProducts(tx, lang, ids);
+      return respond(c, { items: result.data }, 200, result.tags, 'published');
+    });
+  }) as never);
+
+  app.openapi(R.suggestions, (async (c: Context<AppEnv>) =>
+    inHostStore(c, async (tx) => {
+      const params = searchParams(c);
+      if (params.get('q')) await limitSearch(c);
+      const lang = await storeLang(tx, localeOf(c));
+      const result = await searchSuggestions(tx, lang, params);
+      return respond(c, result.data, 200, result.tags, 'published');
+    })) as never);
 
   app.openapi(R.sitemap, (async (c: Context<AppEnv>) => {
     const part = c.req.param('part') as (typeof SITEMAP_PARTS)[number];

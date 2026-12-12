@@ -1,0 +1,10 @@
+---
+// <x-storefront::form.textarea>
+import { cx } from "../../lib/cx";
+
+const { class: className, ...attributes } = Astro.props;
+---
+<textarea
+    class={cx("w-full rounded-xl border border-neutral-200 bg-white px-3.75 py-2.5 text-sm outline-none transition-all duration-150 placeholder:text-neutral-400 focus:border-primary", className)}
+    {...attributes}
+><slot /></textarea>

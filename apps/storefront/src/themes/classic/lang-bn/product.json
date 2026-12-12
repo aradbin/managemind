@@ -1,0 +1,36 @@
+{
+    "left_in_stock": "স্টকে আছে আর :countটি",
+    "in_stock": "স্টকে আছে",
+    "out_of_stock": "স্টকে নেই",
+    "wishlist": "উইশলিস্ট",
+    "compare": "তুলনা",
+    "click_to_select": "বেছে নিতে ক্লিক করুন",
+    "options": {
+        "choose_an_option": "একটি অপশন বেছে নিন"
+    },
+    "quantity": "পরিমাণ",
+    "decrease_quantity": "পরিমাণ কমান",
+    "increase_quantity": "পরিমাণ বাড়ান",
+    "add_to_cart": "কার্টে যোগ করুন",
+    "unavailable": "পাওয়া যাচ্ছে না",
+    "sku": "এসকেইউ",
+    "categories": "ক্যাটাগরি",
+    "tags": "ট্যাগ",
+    "share": "শেয়ার",
+    "you_might_also_like": "আপনার আরও পছন্দ হতে পারে",
+    "description": "বিবরণ",
+    "specification": "বৈশিষ্ট্য",
+    "reviews": "রিভিউ (:count)",
+    "add_a_review": "রিভিউ লিখুন",
+    "review_submitted": "রিভিউ জমা হয়েছে",
+    "review_form": {
+        "your_rating": "আপনার রেটিং",
+        "name": "নাম",
+        "comment": "মন্তব্য",
+        "submit_review": "রিভিউ জমা দিন"
+    },
+    "be_the_first_one_to_review_this_product": "এই পণ্যের প্রথম রিভিউটি আপনিই লিখুন।",
+    "related_products": "সম্পর্কিত পণ্য",
+    "show_more": "আরও দেখুন",
+    "show_less": "কম দেখুন"
+}

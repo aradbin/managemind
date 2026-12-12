@@ -1,0 +1,28 @@
+---
+// partials/landscape_products.blade.php
+import SectionTitle from "../SectionTitle.astro";
+import ProductSlider from "./ProductSlider.astro";
+
+const { title, url, watchState } = Astro.props;
+---
+<section
+    x-data={`
+        LandscapeProducts({
+            url: '${url}',
+            watchState: '${watchState}'
+        })
+    `}
+    class="mt-11.25"
+    x-ref="landscapeProductsWrap"
+>
+    <div class="container">
+        <div class="-mx-2.5 -mb-12.5 overflow-hidden px-2.5 pb-12.5">
+            <SectionTitle title={title} />
+
+            <ProductSlider
+                navigation
+                class="landscape-products [&_.product-card]:min-h-60"
+            />
+        </div>
+    </div>
+</section>

@@ -1,6 +1,6 @@
 # ADR 0035: The storefront follows the general-store redesign boards
 
-- Status: Proposed. Steps 1–7 are built on the branch `ccr-5ed5b400-cybnlp` (Nov 20). What still differs from the boards is listed under each step and waits on the platform work in DECISIONS.md.
+- Status: Superseded by [ADR 0036](0036-storefront-template.md): the theme was replaced with the FleetCart template, and the boards were deleted. Proposed. Steps 1–7 are built on the branch `ccr-5ed5b400-cybnlp` (Nov 20). What still differs from the boards is listed under each step and waits on the platform work in DECISIONS.md.
 - Date: 2026-11-20
 - Design: the canvas in `design/storefront-redesign/canvas/project/` (desktop and phone boards for every shopper page, in English and Bangla, on the `classic` theme's `general` preset), with its reasons in [DECISIONS.md](../../design/storefront-redesign/DECISIONS.md). Code: `apps/storefront/src/themes/classic/`
 

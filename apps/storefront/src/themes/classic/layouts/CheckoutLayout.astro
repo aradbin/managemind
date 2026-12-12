@@ -1,0 +1,124 @@
+---
+// checkout/layout.blade.php: the checkout and order complete pages, without the
+// storefront's header, navigation and footer. Ours as in Layout.astro: our
+// head tags and self-hosted fonts (components/mm/Head.astro), and the
+// #mm-shop JSON and tags (components/mm/BodyEnd.astro), without the chat buttons.
+import "../legacy/css/vendors/line-awesome.css";
+import "../legacy/css/vendors/toastify.css";
+import "../legacy/css/app.css";
+import type { ShopFacts } from "@managemind/core";
+import type { StoreMessageKey } from "../../../i18n";
+import type { Head } from "../../../lib/seo";
+import MmHead from "../components/mm/Head.astro";
+import BodyEnd from "../components/mm/BodyEnd.astro";
+import { safeJson } from "../bridge/server/shop";
+import { site } from "../lib/data";
+import { route, url } from "../lib/route";
+import { trans } from "../lib/trans";
+
+interface Props {
+    /** The Laravel route name of the page. */
+    route: string;
+    head: Head;
+    /** Extra entries for FleetCart.langs (the page's @push('globals') translations). */
+    langs?: Record<string, string>;
+    /** Extra FleetCart settings set by the page's @push('globals'). */
+    settings?: Record<string, unknown>;
+    /** Extra entries for FleetCart.data. */
+    data?: Record<string, unknown>;
+    /** Messages the page's scripts use (#mm-shop). */
+    keys?: StoreMessageKey[];
+    facts?: ShopFacts | null;
+}
+
+const { route: routeName, head, langs = {}, settings = {}, data = {}, keys = [], facts = null } = Astro.props;
+
+(Astro.locals as any).route = routeName;
+
+const fleetCart = {
+    baseUrl: route("home"),
+    rtl: false,
+    storeName: site.storeName,
+    storeLogo: url(site.logo),
+    currency: site.currency,
+    locale: site.locale,
+    supportedLocales: site.locales,
+    loggedIn: false,
+    compareCount: 0,
+    cartQuantity: 0,
+    wishlistCount: 0,
+    csrfToken: "static",
+    data,
+    langs: {
+        "storefront::storefront.something_went_wrong": trans("storefront::storefront.something_went_wrong"),
+        ...langs,
+    },
+    ...settings,
+};
+---
+<!DOCTYPE html>
+<html lang={site.locale} dir="ltr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
+        <title>{head.title}</title>
+
+        {/* With no cart (its count cookie, set by the cart API), straight to the cart page, before the
+            stylesheet and scripts load. The page is cached for everyone, so this cannot be done on the server.
+            bridge/checkout.ts still sends a stale count there once the API answers. */}
+        {routeName === "checkout.create" && (
+            <script is:inline set:html={`if(!/(?:^|; )mm_cart_n=[1-9]/.test(document.cookie))location.replace(${safeJson(route("cart.index"))});`} />
+        )}
+
+        <MmHead head={head} />
+
+        <style is:inline set:html={`
+    :root {
+        --color-primary: var(--theme-primary);
+
+        --font-light: 300;
+        --font-normal: 400;
+        --font-medium: 500;
+        --font-semibold: 600;
+        --font-bold: 700;
+        --font-extrabold: 800;
+
+        --radius-default: 8px;
+        --radius-full: 50%;
+
+        --transition-100: 100ms ease-in-out;
+        --transition-150: 150ms ease-in-out;
+        --transition-200: 200ms ease-in-out;
+        --transition-250: 250ms ease-in-out;
+    }
+`} />
+
+        <script is:inline set:html={`window.FleetCart = ${safeJson(fleetCart)};`} />
+    </head>
+
+    <body class="page-template bg-white" data-theme-color={site.themeColor}>
+        <div x-data="App" class="wrapper flex min-h-dvh flex-col" @keydown.escape.window="hideOverlay()">
+            <slot name="header" />
+
+            <slot />
+        </div>
+
+        <BodyEnd keys={keys} facts={facts} chat={false} />
+
+        <script>
+            // See Layout.astro: app.ts first, as its own entry.
+            import "../legacy/js/app";
+        </script>
+
+        <script>
+            import "../bridge/main";
+            import "../legacy/js/main";
+        </script>
+
+        <slot name="scripts" />
+
+        <script is:inline type="module">
+            Alpine.start();
+        </script>
+    </body>
+</html>

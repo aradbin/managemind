@@ -17,7 +17,7 @@ import { effectivePriceSql } from '../orders/variants';
 import type { TenantTx } from '../tenant';
 import { rulesSql } from './collections';
 import type { Locale } from './common';
-import { resolveRedirect } from './slugs';
+import { resolveRedirect, type SlugKind } from './slugs';
 
 /** The shopper's language and the store's default, which fills any gap. */
 export interface Lang {
@@ -189,6 +189,7 @@ export type ListingScope =
   | { type: 'all' }
   | { type: 'category'; categoryId: string }
   | { type: 'collection'; collectionId: string }
+  | { type: 'brand'; valueId: string }
   | { type: 'search'; q: string };
 
 export interface FacetValue {
@@ -292,6 +293,9 @@ async function scopeSql(tx: TenantTx, scope: ListingScope): Promise<SQL> {
       }
       return rulesSql(collectionRules.parse(row.rules));
     }
+    case 'brand':
+      return sql`exists (select 1 from store.product_attributes pa
+        where pa.product_id = p.id and pa.value_id = ${scope.valueId})`;
     case 'search':
       return searchMatch(scope.q);
   }
@@ -385,7 +389,7 @@ export async function listPublishedProducts(
   query: ListingQuery,
   options: { pageSize?: number; facets?: boolean } = {},
 ): Promise<Listing> {
-  const pageSize = options.pageSize ?? LISTING_LIMITS.pageSize;
+  const pageSize = options.pageSize ?? query.perPage ?? LISTING_LIMITS.pageSize;
   const cap = scope.type === 'search' ? LISTING_LIMITS.searchResults : Number.POSITIVE_INFINITY;
   const page = Math.max(1, Math.min(query.page, LISTING_LIMITS.maxPage));
   const offset = (page - 1) * pageSize;
@@ -704,7 +708,7 @@ export type BySlug<T> = { found: T } | { redirect: string } | null;
  */
 async function idBySlug(
   tx: TenantTx,
-  table: 'product' | 'category' | 'collection' | 'page',
+  table: SlugKind,
   lang: Lang,
   slug: string,
 ): Promise<{ id: string; locale: Locale } | { redirectTo: string } | null> {
@@ -713,6 +717,7 @@ async function idBySlug(
     category: { table: 'store.category_translations', column: 'category_id' },
     collection: { table: 'store.collection_translations', column: 'collection_id' },
     page: { table: 'store.page_translations', column: 'page_id' },
+    brand: { table: 'store.attribute_value_translations', column: 'value_id' },
   }[table];
   const { rows } = await tx.db.execute<{ id: string; locale: Locale }>(sql`
     select ${sql.raw(t.column)} as id, locale from ${sql.raw(t.table)}
@@ -730,7 +735,7 @@ async function idBySlug(
 /** The current slug of an entity in the shopper's language (else the default's). */
 async function currentSlug(
   tx: TenantTx,
-  table: 'product' | 'category' | 'collection' | 'page',
+  table: SlugKind,
   lang: Lang,
   id: string,
 ): Promise<string | null> {
@@ -739,10 +744,11 @@ async function currentSlug(
     category: ['store.category_translations', 'category_id'],
     collection: ['store.collection_translations', 'collection_id'],
     page: ['store.page_translations', 'page_id'],
+    brand: ['store.attribute_value_translations', 'value_id'],
   }[table] as [string, string];
   const { rows } = await tx.db.execute<{ slug: string }>(sql`
     select slug from ${sql.raw(t[0])} where ${sql.raw(t[1])} = ${id}
-       and locale in (${lang.locale}, ${lang.fallback})
+       and slug is not null and locale in (${lang.locale}, ${lang.fallback})
      order by (locale = ${lang.locale}) desc limit 1`);
   return rows[0]?.slug ?? null;
 }
@@ -750,7 +756,7 @@ async function currentSlug(
 /** Resolves a slug for a published entity: found, a redirect to the current slug, or nothing. */
 export async function resolveStoreSlug(
   tx: TenantTx,
-  kind: 'product' | 'category' | 'collection' | 'page',
+  kind: SlugKind,
   lang: Lang,
   slug: string,
   isPublished: (id: string) => Promise<boolean>,
@@ -978,6 +984,54 @@ export async function publishedCategoryBySlug(
   if (!hit || 'redirect' in hit) return hit;
   const category = (await storeCategories(tx, lang)).find((c) => c.id === hit.found);
   return category ? { found: category } : null;
+}
+
+/** A brand (theme-replacement-plan D5): a value of the built-in brand attribute. */
+export interface StoreBrand {
+  id: string;
+  slug: string;
+  slugs: Partial<Record<Locale, string>>;
+  name: string;
+  logo: StoreImage | null;
+}
+
+/**
+ * The store's brands that have active products, in the brand attribute's
+ * order; none while the brand attribute is hidden. At most 500.
+ */
+export async function storeBrands(tx: TenantTx, lang: Lang, only?: string): Promise<StoreBrand[]> {
+  const { rows } = await tx.db.execute<{
+    brand: Omit<StoreBrand, 'logo'> & { logo: RawImage | null };
+  }>(sql`
+    select json_build_object('id', v.id,
+      'slug', coalesce(tl.slug, td.slug),
+      'slugs', (select json_object_agg(t.locale, t.slug) from store.attribute_value_translations t
+                 where t.value_id = v.id and t.slug is not null),
+      'name', coalesce(tl.label, td.label),
+      'logo', (select ${imageJson(sql`md`, lang)} from store.media md where md.id = v.media_id)) as brand
+      from store.attribute_values v
+      join store.attributes a on a.id = v.attribute_id and a.key = 'brand' and a.visible
+      left join store.attribute_value_translations tl on tl.value_id = v.id and tl.locale = ${lang.locale}
+      left join store.attribute_value_translations td on td.value_id = v.id and td.locale = ${lang.fallback}
+     where coalesce(tl.slug, td.slug) is not null
+       ${only ? sql`and v.id = ${only}` : sql``}
+       and exists (select 1 from store.product_attributes pa
+                     join store.products p on p.id = pa.product_id and p.status = 'active'
+                    where pa.value_id = v.id)
+     order by v.position, v.id limit 500`);
+  return rows.map((r) => ({ ...r.brand, slugs: r.brand.slugs ?? {}, logo: toImage(r.brand.logo) }));
+}
+
+/** A brand with active products by slug, or a redirect for an old slug. */
+export async function publishedBrandBySlug(
+  tx: TenantTx,
+  lang: Lang,
+  slug: string,
+): Promise<BySlug<StoreBrand>> {
+  const hit = await resolveStoreSlug(tx, 'brand', lang, slug, async () => true);
+  if (!hit || 'redirect' in hit) return hit;
+  const [brand] = await storeBrands(tx, lang, hit.found);
+  return brand ? { found: brand } : null;
 }
 
 /** Published collections, by ID or all of them, newest first. */

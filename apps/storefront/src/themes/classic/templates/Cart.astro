@@ -1,81 +1,66 @@
 ---
-import type { ShopFacts } from '@managemind/core';
-import type { StoreMessageKey } from '../../../i18n';
-import type { PageContext } from '../../../lib/page';
-import ShopPage from '../ShopPage.astro';
+// cart/index.blade.php. The page is the same for every shopper, so it can be
+// cached; the cart itself comes from /api/cart in the browser ($store.cart),
+// with the template's skeleton until it arrives. Ours (theme-replacement-plan
+// §2.2): a line's problem under its name, and the delivery, cash on delivery
+// and returns box under the lines.
+import type { ShopFacts } from "@managemind/core";
+import type { PageContext } from "../../../lib/page";
+import Layout from "../layouts/Layout.astro";
+import Skeleton from "../components/cart-page/Skeleton.astro";
+import Header from "../components/cart-page/Header.astro";
+import CartItems from "../components/cart-page/CartItems.astro";
+import CartSummary from "../components/cart-page/CartSummary.astro";
+import MobileCheckoutBar from "../components/cart-page/MobileCheckoutBar.astro";
+import EmptyCart from "../components/cart-page/EmptyCart.astro";
+import ProductFacts from "../components/mm/ProductFacts.astro";
+import { pageHead } from "../bridge/server/head";
+import { trans } from "../lib/trans";
 
 interface Props {
-  ctx: PageContext;
-  facts?: ShopFacts | null;
+    ctx: PageContext;
+    facts?: ShopFacts | null;
 }
-const { ctx, facts = null } = Astro.props;
-const { t } = ctx;
-const keys: StoreMessageKey[] = [
-  'cart.empty',
-  'cart.continue',
-  'cart.error',
-  'cart.quantity',
-  'cart.decrease',
-  'cart.increase',
-  'cart.remove',
-  'cart.unavailable',
-  'cart.insufficient',
-  'cart.overLimit',
-  'cart.code',
-  'cart.apply',
-  'cart.removeCode',
-  'cart.codeApplied',
-  'cart.code.not_found',
-  'cart.code.inactive',
-  'cart.code.used_up',
-  'cart.code.min_subtotal',
-  'cart.code.better_offer',
-  'cart.code.other',
-  'cart.subtotal',
-  'cart.discount',
-  'cart.delivery',
-  'cart.deliveryFrom',
-  'cart.free',
-  'cart.vatIncluded',
-  'cart.vat',
-  'cart.rounding',
-  'cart.total',
-  'cart.freeDelivery',
-  'cart.checkout',
-  'cart.orderWhatsapp',
-  'cart.orderWhatsappIntro',
-  'cart.fix',
-  'product.regular',
-  'cart.items',
-  'cart.subtotalCount',
-  'cart.summary',
-  'cart.atCheckout',
-  'cart.promo',
-  'cart.each',
-  'cart.removeShort',
-  'cart.emptyText',
-  'cart.start',
-  'cart.deliveryNote',
-  'cart.checkoutShort',
-  'trust.cod',
-  'trust.returns',
-  'trust.online',
-];
----
 
-<ShopPage ctx={ctx} facts={facts} kind="cart" title={t('cart.title')} keys={keys}>
-  <div class="listing-head">
-    <h1>{t('cart.title')}</h1>
-    <p class="count" data-cart-items></p>
-  </div>
-  <div class="shop" data-cart aria-live="polite">
-    <div class="skeleton" data-loading role="status">
-      <span class="visually-hidden">{t('cart.loading')}</span>
-      {[1, 2].map(() => (
-        <div class="skeleton-row" aria-hidden="true"><span class="skeleton-box" /><span class="skeleton-lines"><span /><span /></span></div>
-      ))}
+const { ctx, facts = null } = Astro.props;
+const head = pageHead(ctx, { title: trans("storefront::cart.cart"), noindex: true });
+---
+<Layout route="cart.index" head={head} facts={facts}>
+    <div x-data="Cart">
+        <section class="mt-12.5 max-lg:mt-7.5">
+            <div class="container max-w-400!">
+                <Skeleton />
+
+                <template x-if="!cartIsEmpty">
+                    <div>
+                        <div class="flex items-start gap-8 max-lg:flex-col max-lg:items-stretch max-lg:gap-6 xl:gap-10">
+                            <div class="min-w-0 grow">
+                                <Header />
+
+                                <CartItems />
+
+                                {facts && <ProductFacts facts={facts} class="mt-6 flex flex-col gap-2.5" />}
+                            </div>
+
+                            <CartSummary />
+                        </div>
+
+                        <MobileCheckoutBar />
+                    </div>
+                </template>
+
+                <template x-cloak x-if="$store.cart.fetched && cartIsEmpty">
+                    <EmptyCart />
+                </template>
+            </div>
+        </section>
+
+        {/* The template's cross-sells (LandscapeProducts) show only when there are some: none yet (D4). */}
     </div>
-    <noscript><p>{t('cart.noscript')}</p></noscript>
-  </div>
-  <script src="../scripts/cart.ts"></script>
-</ShopPage>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../legacy/js/pages/cart/main";
+        </script>
+    </Fragment>
+</Layout>

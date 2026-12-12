@@ -6,21 +6,29 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   addShopperAddress,
+  addToWishlist,
   deleteShopperAddress,
   type OrderSettings,
   orderSettings,
+  removeFromWishlist,
   reorderToCart,
   shopperAddresses,
+  shopperOrderId,
   shopperOrders,
+  shopperOrderView,
   shopperProfile,
   signInCart,
+  storeLang,
   type TenantTx,
   updateShopperAddress,
   updateShopperProfile,
+  wishlistIds,
+  wishlistPage,
 } from '@managemind/core';
 import { shopperSignInCodeEmail } from '@managemind/providers/email';
 import { AppError } from '@managemind/shared';
 import type { Locale } from '@managemind/shared/i18n';
+import { signOrderToken } from '@managemind/shared/orders';
 import type { Context } from 'hono';
 import { createShopperMailer, shopperEmailReady } from '../auth/email';
 import type { AppEnv } from '../env';
@@ -124,7 +132,7 @@ export async function currentShopper(
 /** Runs `fn` for the signed-in shopper, in one store transaction; 401 when signed out. */
 const asShopper = <T>(
   c: Context<AppEnv>,
-  fn: (tx: TenantTx, userId: string) => Promise<T>,
+  fn: (tx: TenantTx, userId: string, tenantId: string) => Promise<T>,
 ): Promise<T> =>
   inShopStore(c, async (tx, tenantId) => {
     const settings = await orderSettings(tx);
@@ -139,7 +147,7 @@ const asShopper = <T>(
           phoneSignIn: (await smsGatewayFor(tx, c.env)) !== null,
         },
       });
-    return fn(tx, userId);
+    return fn(tx, userId, tenantId);
   });
 
 async function bodyPhone(request: Request): Promise<string | undefined> {
@@ -232,6 +240,17 @@ export const ACCOUNT_ROUTES = {
       'Orders',
     ),
   }),
+  accountOrder: r({
+    method: 'get',
+    path: '/account/orders/{number}',
+    summary:
+      'One of the orders placed while signed in, by number, with the token that cancels, pays and returns (as tracking gives)',
+    request: { headers: Host, params: z.object({ number: z.coerce.number().int().positive() }) },
+    responses: json(
+      z.object({ order: z.record(z.string(), z.unknown()), token: z.string() }),
+      'The order',
+    ),
+  }),
   reorder: r({
     method: 'post',
     path: '/account/orders/{id}/reorder',
@@ -246,6 +265,48 @@ export const ACCOUNT_ROUTES = {
       }),
       'The cart',
     ),
+  }),
+  wishlist: r({
+    method: 'get',
+    path: '/account/wishlist',
+    summary: 'The IDs of the products the shopper saved, newest first',
+    request: { headers: Host },
+    responses: json(z.object({ ids: z.array(z.uuid()) }), 'The saved products’ IDs'),
+  }),
+  wishlistProducts: r({
+    method: 'get',
+    path: '/account/wishlist/products',
+    summary: 'One page of the saved products as cards (products no longer sold are left out)',
+    request: {
+      headers: Host,
+      query: z.object({
+        page: z.coerce.number().int().positive().max(1000).optional(),
+        locale: z.enum(['bn', 'en']).optional(),
+      }),
+    },
+    responses: json(
+      z.object({
+        items: z.array(z.record(z.string(), z.unknown())).openapi({ description: 'Product cards' }),
+        total: z.number().int(),
+        page: z.number().int(),
+        pageCount: z.number().int(),
+      }),
+      'The saved products',
+    ),
+  }),
+  saveToWishlist: r({
+    method: 'put',
+    path: '/account/wishlist/{productId}',
+    summary: 'Save a product to the wishlist (again: no change)',
+    request: { headers: Host, params: z.object({ productId: z.uuid() }) },
+    responses: { 204: { description: 'Saved' } },
+  }),
+  removeFromWishlist: r({
+    method: 'delete',
+    path: '/account/wishlist/{productId}',
+    summary: 'Take a product off the wishlist',
+    request: { headers: Host, params: z.object({ productId: z.uuid() }) },
+    responses: { 204: { description: 'Removed' } },
   }),
   addAddress: r({
     method: 'post',
@@ -388,6 +449,20 @@ export function registerAccount(app: OpenAPIHono<AppEnv>): void {
     c.header('Cache-Control', 'no-store');
     return c.json(await asShopper(c, (tx, userId) => shopperOrders(tx, userId)), 200);
   }) as never);
+  app.openapi(R.accountOrder, (async (c: Context<AppEnv>) => {
+    const number = Number(c.req.param('number'));
+    const out = await asShopper(c, async (tx, userId, tenantId) => {
+      const id = await shopperOrderId(tx, userId, number);
+      const order = id ? await shopperOrderView(tx, id) : null;
+      if (!id || !order) throw new AppError('not_found');
+      return {
+        order,
+        token: await signOrderToken('track', tenantId, id, c.var.config.AUTH_SECRET),
+      };
+    });
+    c.header('Cache-Control', 'no-store');
+    return c.json(out, 200);
+  }) as never);
   app.openapi(R.reorder, (async (c: Context<AppEnv>) => {
     await limiterFor(c).check('cart:ip', shopperIp(c));
     const locale = c.req.query('locale') === 'en' ? 'en' : 'bn';
@@ -405,6 +480,36 @@ export function registerAccount(app: OpenAPIHono<AppEnv>): void {
   app.openapi(R.addAddress, (async (c: Context<AppEnv>) => {
     const input = await c.req.json();
     return c.json(await asShopper(c, (tx, userId) => addShopperAddress(tx, userId, input)), 201);
+  }) as never);
+  app.openapi(R.wishlist, (async (c: Context<AppEnv>) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ ids: await asShopper(c, (tx, userId) => wishlistIds(tx, userId)) }, 200);
+  }) as never);
+  app.openapi(R.wishlistProducts, (async (c: Context<AppEnv>) => {
+    c.header('Cache-Control', 'no-store');
+    const page = Number(c.req.query('page') ?? 1);
+    const locale = c.req.query('locale');
+    return c.json(
+      await asShopper(c, async (tx, userId) =>
+        wishlistPage(
+          tx,
+          await storeLang(tx, locale === 'bn' || locale === 'en' ? locale : null),
+          userId,
+          page,
+        ),
+      ),
+      200,
+    );
+  }) as never);
+  app.openapi(R.saveToWishlist, (async (c: Context<AppEnv>) => {
+    const id = c.req.param('productId') ?? '';
+    await asShopper(c, (tx, userId) => addToWishlist(tx, userId, id));
+    return c.body(null, 204);
+  }) as never);
+  app.openapi(R.removeFromWishlist, (async (c: Context<AppEnv>) => {
+    const id = c.req.param('productId') ?? '';
+    await asShopper(c, (tx, userId) => removeFromWishlist(tx, userId, id));
+    return c.body(null, 204);
   }) as never);
   app.openapi(R.updateAddress, (async (c: Context<AppEnv>) => {
     const input = await c.req.json();

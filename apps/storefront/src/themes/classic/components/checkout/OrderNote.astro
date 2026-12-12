@@ -1,0 +1,28 @@
+---
+// checkout/create/order_note.blade.php
+import Icon from "../Icon.astro";
+import { trans } from "../../lib/trans";
+---
+<div x-data="{ open: false }" class="mt-6">
+    <button
+        type="button"
+        class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-primary transition-colors duration-150 hover:text-primary-hover"
+        :aria-expanded="open"
+        @click="open = !open; open && $nextTick(() => $refs.note.focus({ preventScroll: true }))"
+    >
+        <Icon name="plus" class="size-4 transition-transform duration-200" :class="open && 'rotate-45'" />
+
+        {trans("storefront::checkout.add_a_note_to_your_order")}
+    </button>
+
+    <div x-cloak x-show="open" x-collapse>
+        <textarea
+            id="order-note"
+            x-ref="note"
+            rows="3"
+            aria-label={trans("checkout::attributes.order_note")}
+            class="mt-3 block w-full resize-y rounded-xl border border-neutral-200 bg-white px-3.75 py-2.5 text-sm outline-none transition-all duration-150 placeholder:text-neutral-400 focus:border-primary"
+            x-model="form.order_note"
+        ></textarea>
+    </div>
+</div>

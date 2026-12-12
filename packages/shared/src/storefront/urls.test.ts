@@ -16,7 +16,7 @@ import {
   priceRanges,
   withListing,
 } from './listing';
-import { canonicalPath, parseStorePath, storePath } from './urls';
+import { accountTab, canonicalPath, parseStorePath, storePath } from './urls';
 
 const SAREE = 'লাল-শাড়ি';
 const SAREE_PATH = encodeURIComponent(SAREE);
@@ -53,6 +53,27 @@ describe('parseStorePath', () => {
     expect(parseStorePath('/categories/c')).toMatchObject({ route: { kind: 'category' } });
   });
 
+  it("reads the account's pages as the account shell (theme-replacement-plan D5)", () => {
+    for (const path of [
+      '/account',
+      '/account/orders',
+      '/en/account/addresses',
+      '/account/profile',
+      '/account/wishlist',
+      '/account/orders/1002',
+    ]) {
+      expect(parseStorePath(path)).toMatchObject({ type: 'route', route: { kind: 'account' } });
+    }
+    expect(accountTab('/account')).toBe('dashboard');
+    expect(accountTab('/en/account/addresses')).toBe('addresses');
+    expect(accountTab('/account/orders/1002')).toBe('order');
+    expect(accountTab('/bn/account/sign-in')).toBe('sign-in');
+    for (const path of ['/account/x', '/account/profile/x', '/account/orders/1/2']) {
+      expect(parseStorePath(path)).toEqual({ type: 'not_found' });
+      expect(accountTab(path)).toBeNull();
+    }
+  });
+
   it('reads sitemaps and robots', () => {
     expect(parseStorePath('/robots.txt')).toEqual({ type: 'robots' });
     expect(parseStorePath('/sitemap.xml')).toEqual({ type: 'sitemap', part: null });
@@ -70,6 +91,31 @@ describe('parseStorePath', () => {
     ]) {
       expect(parseStorePath(path)).toEqual({ type: 'not_found' });
     }
+  });
+});
+
+describe('the template’s pages (theme-replacement-plan D5)', () => {
+  it('reads the categories, brands, contact and compare pages and brand listings', () => {
+    expect(parseStorePath('/categories')).toMatchObject({ route: { kind: 'categories' } });
+    expect(parseStorePath('/en/brands')).toMatchObject({ locale: 'en', route: { kind: 'brands' } });
+    expect(parseStorePath('/brands/Aarong')).toMatchObject({
+      route: { kind: 'brand', slug: 'aarong' },
+    });
+    expect(parseStorePath('/contact')).toMatchObject({ route: { kind: 'contact' } });
+    expect(parseStorePath('/bn/compare')).toMatchObject({
+      locale: 'bn',
+      route: { kind: 'compare' },
+    });
+    expect(parseStorePath('/contact/us')).toEqual({ type: 'not_found' });
+  });
+
+  it('writes their paths', () => {
+    expect(storePath({ kind: 'categories' }, 'en', 'bn')).toBe('/en/categories');
+    expect(storePath({ kind: 'brand', slug: 'আড়ং' }, 'bn', 'bn')).toBe(
+      `/brands/${encodeURIComponent('আড়ং')}`,
+    );
+    expect(storePath({ kind: 'contact' }, 'bn', 'bn')).toBe('/contact');
+    expect(storePath({ kind: 'compare' }, 'en', 'bn')).toBe('/en/compare');
   });
 });
 
@@ -152,6 +198,13 @@ describe('listing parameters', () => {
     expect(isFiltered(q)).toBe(true);
     expect(listingQueryString(q)).toBe('?sale=1&stock=1');
     expect(parse('sale=yes').onSale).toBeUndefined();
+  });
+
+  it('reads a page size the shopper picked, and leaves out the default', () => {
+    expect(parse('per_page=40').perPage).toBe(40);
+    expect(listingQueryString(parse('per_page=40'))).toBe('?per_page=40');
+    expect(parse('per_page=20').perPage).toBeUndefined();
+    expect(parse('per_page=1000').perPage).toBeUndefined();
   });
 
   it('offers four round price ranges, or none for a narrow listing', () => {

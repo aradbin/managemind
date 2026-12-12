@@ -1,239 +1,216 @@
 ---
-import type { ShopFacts } from '@managemind/core';
-import type { StoreMessageKey } from '../../../i18n';
-import { href } from '../../../lib/links';
-import type { PageContext } from '../../../lib/page';
-import AreaField from '../AreaField.astro';
-import ShopPage from '../ShopPage.astro';
+// checkout/create.blade.php. The page is the same for every shopper (the cart,
+// the account and the store's checkout settings come from /api/checkout in the
+// browser: bridge/checkout.ts), noindex and never cached for a shopper's data.
+// The payment choices start as the store's facts say, for the skeleton; the
+// API answer sets them. Ours (theme-replacement-plan §2.2), in the template's
+// parts: the phone code dialog, the Turnstile check, a notice for our
+// refusals (with WhatsApp and call links), the terms checkbox a store can ask
+// for, and a panel in the empty cart's style when the store can't take orders.
+import type { ShopFacts } from "@managemind/core";
+import type { StoreMessageKey } from "../../../i18n";
+import type { PageContext } from "../../../lib/page";
+import { pageHead } from "../bridge/server/head";
+import { shopConfig } from "../bridge/server/shop";
+import CheckoutLayout from "../layouts/CheckoutLayout.astro";
+import CreateHeader from "../components/checkout/CreateHeader.astro";
+import OrderSummary from "../components/checkout/OrderSummary.astro";
+import Contact from "../components/checkout/Contact.astro";
+import Delivery from "../components/checkout/Delivery.astro";
+import Shipping from "../components/checkout/Shipping.astro";
+import Payment from "../components/checkout/Payment.astro";
+import OrderNote from "../components/checkout/OrderNote.astro";
+import Checkbox from "../components/checkout/Checkbox.astro";
+import OtpDialog from "../components/mm/OtpDialog.astro";
+import Icon from "../components/Icon.astro";
+import { jsonEncode, trans } from "../lib/trans";
 
 interface Props {
-  ctx: PageContext;
-  facts?: ShopFacts | null;
+    ctx: PageContext;
+    facts?: ShopFacts | null;
 }
-const { ctx, facts = null } = Astro.props;
-const { t, layout } = ctx;
-const email = layout.shop.email;
-const terms = layout.pages.find((p) => p.kind === 'terms');
-const keys: StoreMessageKey[] = [
-  'checkout.saveStopped',
-  'cart.subtotal',
-  'cart.discount',
-  'cart.delivery',
-  'cart.deliveryFrom',
-  'cart.free',
-  'cart.vatIncluded',
-  'cart.vat',
-  'cart.rounding',
-  'cart.total',
-  'cart.freeDelivery',
-  'cart.empty',
-  'cart.continue',
-  'cart.error',
-  'cart.unavailable',
-  'cart.insufficient',
-  'cart.overLimit',
-  'cart.fix',
-  'checkout.choose',
-  'checkout.estimate',
-  'checkout.chooseArea',
-  'checkout.paused',
-  'checkout.codUnavailable',
-  'checkout.priceChanged',
-  'checkout.stock',
-  'checkout.limited',
-  'checkout.invalid',
-  'checkout.required',
-  'checkout.badPhone',
-  'checkout.badEmail',
-  'checkout.noDelivery',
-  'checkout.place',
-  'checkout.placing',
-  'checkout.backToCart',
-  'checkout.check',
-  'checkout.saveDetails',
-  'checkout.savedAddress',
-  'checkout.newAddress',
-  'checkout.signIn',
-  'checkout.advanceHint',
-  'checkout.advanceRequired',
-  'checkout.otpNeeded',
-  'checkout.otpLabel',
-  'checkout.otpVerify',
-  'checkout.otpResend',
-  'checkout.otpSent',
-  'checkout.otpWrong',
-  'checkout.otpExpired',
-  'checkout.otpTooMany',
-  'checkout.redirecting',
-  'checkout.payLater',
-  'checkout.areaPick',
-  'checkout.areaNone',
-  'checkout.showSummary',
-  'checkout.totalBefore',
-  'checkout.payOnDelivery',
-  'checkout.payNow',
-  'checkout.payNowFee',
-  'checkout.trustDetails',
-  'checkout.trustReturns',
-  'checkout.trustHelp',
-  'checkout.guest',
-  'checkout.errorsTitle',
-  'checkout.name',
-  'checkout.phone',
-  'checkout.email',
-  'checkout.area',
-  'checkout.line',
-  'checkout.terms',
-  'cart.deliveryNote',
-  'cart.subtotalCount',
-  'cart.emptyText',
-  'cart.start',
-  'cart.promo',
-  'cart.code',
-  'cart.apply',
-  'cart.removeCode',
-  'cart.codeApplied',
-  'cart.code.not_found',
-  'cart.code.inactive',
-  'cart.code.used_up',
-  'cart.code.min_subtotal',
-  'cart.code.better_offer',
-  'cart.code.other',
-  'help.whatsapp',
-  'checkout.otpTitle',
-  'checkout.otpSentTo',
-  'checkout.changeNumber',
-  'checkout.otpAuto',
-  'checkout.otpWait',
-  'checkout.close',
-  'checkout.pausedNext',
-  'checkout.noPayNext',
-  'checkout.whatsapp',
-  'checkout.call',
-  'checkout.askDelivery',
-  'checkout.notAvailable',
-  'checkout.wasNow',
-];
----
 
-<ShopPage ctx={ctx} facts={facts} kind="checkout" title={t('checkout.title')} keys={keys} chrome="checkout">
-  <h1>{t('checkout.title')}</h1>
-  <noscript><p>{t('cart.noscript')}</p></noscript>
-  {/* When the store can't take this order (paused, no way to pay) or the cart is empty: the form's place. */}
-  <section class="checkout-block" data-block hidden></section>
-  <form class="checkout" data-checkout novalidate hidden>
-    <div class="checkout-main">
-      <div class="checkout-notice" data-notice tabindex="-1" hidden>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.5" /></svg>
-        <span><strong data-notice-text></strong><span class="notice-links" data-notice-links hidden></span></span>
-      </div>
-      <div class="error-summary" data-error-summary role="alert" tabindex="-1" hidden>
-        <h2>{t('checkout.errorsTitle')}</h2>
-        <ul data-error-list></ul>
-      </div>
-      <fieldset class="checkout-card">
-        <legend>{t('checkout.contact')}</legend>
-        <div class="field-row">
-          <div class="field">
-            <label for="c-phone">{t('checkout.phone')}</label>
-            <input id="c-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="01712-345678" aria-describedby="c-phone-h c-phone-s c-phone-e" />
-            <p class="hint" id="c-phone-h">{t('checkout.phoneHint')}</p>
-            {/* Saved as typed, for the store to call if the order isn't finished (phase-6-plan §3.2). */}
-            <p class="hint" id="c-phone-s" data-recovery hidden><span data-recovery-text>{t('checkout.saveNotice', { store: ctx.layout.store.name })}</span> <button type="button" class="link" data-dont-save>{t('checkout.dontSave')}</button></p>
-            <p class="field-error" id="c-phone-e"></p>
-          </div>
-          <div class="field">
-            <label for="c-name">{t('checkout.name')}</label>
-            <input id="c-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="c-name-e" />
-            <p class="field-error" id="c-name-e"></p>
-          </div>
-        </div>
-        {email !== 'hidden' && (
-          <div class="field narrow-field">
-            <label for="c-email">{t('checkout.email')} {email === 'optional' && <span class="muted">{t('checkout.optional')}</span>}</label>
-            <input id="c-email" name="email" type="email" autocomplete="email" maxlength="254" required={email === 'required'} aria-describedby="c-email-e" />
-            <p class="field-error" id="c-email-e"></p>
-          </div>
-        )}
-      </fieldset>
-      <fieldset class="checkout-card">
-        <legend>{t('checkout.address')}</legend>
-        <AreaField ctx={ctx} prefix="c" class="narrow-field" />
-        <div class="field">
-          <label for="c-line">{t('checkout.line')}</label>
-          <textarea id="c-line" name="line" rows="3" maxlength="250" autocomplete="street-address" required aria-describedby="c-line-e"></textarea>
-          <p class="field-error" id="c-line-e"></p>
-        </div>
-        <p class="delivery-note" data-delivery-note hidden>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v9H2zM13 10h4l3 3v3h-7zM6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" /></svg>
-          <span data-delivery-text></span>
-        </p>
-        <details class="note-field">
-          <summary>{t('checkout.noteAsk')}</summary>
-          <div class="field">
-            <label for="c-note">{t('checkout.note')} <span class="muted">{t('checkout.optional')}</span></label>
-            <textarea id="c-note" name="note" rows="2" maxlength="500"></textarea>
-          </div>
-        </details>
-      </fieldset>
-      <fieldset class="checkout-card">
-        <legend>{t('checkout.payment')}</legend>
-        <label class="choice pay-choice" data-pay="cod"><input type="radio" name="payment" value="cod" checked /> <span><strong>{t('checkout.cod')}</strong><span class="hint">{t('checkout.codHint')}</span></span></label>
-        <label class="choice pay-choice" data-pay="online" hidden><input type="radio" name="payment" value="online" /> <span><strong>{t('checkout.online')}</strong><span class="hint">{t('checkout.onlineHint')}</span></span></label>
-        <label class="choice pay-choice" data-pay="cod_with_advance" hidden><input type="radio" name="payment" value="cod_with_advance" /> <span><strong>{t('checkout.advance')}</strong><span class="hint" data-advance-hint></span></span></label>
-        {layout.shop.termsCheckbox && (
-          <div class="field terms-field">
-            <label class="choice">
-              <input type="checkbox" name="acceptTerms" id="c-terms" required aria-describedby="c-terms-e" />
-              <span>{terms ? <a href={href(ctx.link, { kind: 'page', slug: terms.slug })} target="_blank" rel="noopener">{t('checkout.terms')}</a> : t('checkout.terms')}</span>
-            </label>
-            <p class="field-error" id="c-terms-e"></p>
-          </div>
-        )}
-      </fieldset>
-      <div data-turnstile></div>
+const { ctx, facts = null } = Astro.props;
+const { t } = ctx;
+const head = pageHead(ctx, { title: trans("storefront::checkout.checkout"), noindex: true });
+const termsUrl = shopConfig(ctx, []).links.terms;
+
+const gateways: Record<string, { label: string; description: string }> = {};
+if (facts?.cod !== false) gateways.cod = { label: t("checkout.cod"), description: t("checkout.codHint") };
+if (facts?.online) gateways.sslcommerz = { label: t("checkout.online"), description: t("checkout.onlineHint") };
+
+const keys: StoreMessageKey[] = [
+    "checkout.cod",
+    "checkout.codHint",
+    "checkout.advance",
+    "checkout.advanceHint",
+    "checkout.online",
+    "checkout.onlineHint",
+    "checkout.payNow",
+    "checkout.payNowFee",
+    "checkout.payOnDelivery",
+    "checkout.call",
+    "checkout.required",
+    "checkout.badPhone",
+    "checkout.badEmail",
+    "checkout.areaPick",
+    "checkout.noDelivery",
+    "checkout.redirecting",
+    "checkout.wasNow",
+    "checkout.priceChanged",
+    "checkout.stock",
+    "checkout.advanceRequired",
+    "checkout.codUnavailable",
+    "checkout.limited",
+    "checkout.check",
+    "checkout.invalid",
+    "checkout.otpSent",
+    "checkout.otpTooMany",
+    "checkout.otpWrong",
+    "checkout.otpExpired",
+    "checkout.otpResend",
+    "checkout.otpWait",
+];
+
+const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+const termsLink = termsUrl
+    ? `<a href="${escape(termsUrl)}" target="_blank" rel="noreferrer" class="font-medium text-primary underline-offset-2 hover:underline">${escape(trans("storefront::checkout.terms_&_conditions"))}</a>`
+    : "";
+const terms = termsUrl ? trans("storefront::checkout.place_order_terms", { terms: termsLink }) : "";
+const quote = (text: string) => JSON.stringify(text);
+---
+<CheckoutLayout route="checkout.create" head={head} keys={keys} facts={facts}>
+    <CreateHeader slot="header" />
+    {/* The page's one heading, for screen readers and search engines: the template's page has none. */}
+    <h1 class="sr-only">{trans("storefront::checkout.checkout")}</h1>
+
+    <div
+        x-data={`
+            Checkout({
+                customerEmail: '',
+                customerPhone: '',
+                addresses: [],
+                defaultAddress: [],
+                gateways: ${jsonEncode(gateways)}
+            })
+        `}
+        class="flex grow flex-col"
+    >
+        <template x-if="blocked">
+            <div class="flex w-full grow flex-col items-center justify-center px-4 py-16 text-center max-md:py-12">
+                <span class="mb-6 flex size-24 items-center justify-center rounded-full bg-primary/8 text-primary">
+                    <Icon name="shopping-bag" class="size-11" />
+                </span>
+
+                <h2
+                    class="text-2xl leading-8 font-semibold text-neutral-900 max-md:text-xl max-md:leading-7"
+                    x-text={`blocked.kind === 'paused' ? ${quote(t("checkout.paused"))} : blocked.kind === 'nopay' ? ${quote(trans("storefront::checkout.no_payment_method"))} : ${quote(t("cart.error"))}`}
+                ></h2>
+
+                <p
+                    class="mt-2 max-w-100 text-[15px] leading-6 text-neutral-500"
+                    x-text={`blocked.message || (blocked.kind === 'paused' ? ${quote(t("checkout.pausedNext"))} : blocked.kind === 'nopay' ? ${quote(t("checkout.noPayNext"))} : '')`}
+                ></p>
+
+                <template x-if="whatsappHref()">
+                    <a
+                        :href="whatsappHref()"
+                        target="_blank"
+                        rel="noopener"
+                        class="mt-7 flex h-12 items-center justify-center rounded-full bg-primary px-8 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-primary-hover"
+                    >
+                        {t("checkout.whatsapp")}
+                    </a>
+                </template>
+
+                <a href={shopConfig(ctx, []).links.cart} class="mt-5 text-sm font-medium text-primary underline-offset-2 hover:underline">{t("checkout.backToCart")}</a>
+            </div>
+        </template>
+
+        <form x-show="!blocked" class="flex grow flex-col lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" @submit.prevent>
+            <OrderSummary />
+
+            <div class="lg:order-1">
+                <div class="mx-auto w-full max-w-160 px-4 pt-5 pb-10 sm:px-6 lg:ms-auto lg:me-0 lg:px-11 lg:pt-7">
+                    <Contact />
+                    <Delivery />
+                    <Shipping />
+                    <Payment gateways={gateways} />
+                    <OrderNote />
+
+                    <template x-if="account">
+                        <div class="mt-6">
+                            <Checkbox id="save-details" x-model="form.save_details">{t("checkout.saveDetails")}</Checkbox>
+                        </div>
+                    </template>
+
+                    <div class="mt-6">
+                        <template x-if="termsCheckbox">
+                            <div class="mb-4">
+                                <Checkbox id="accept-terms" x-model="form.accept_terms" @change="errors.clear('accept_terms')">
+                                    {t("checkout.terms")}
+                                    <Fragment slot="after">
+                                        {termsUrl && (
+                                            <a href={termsUrl} target="_blank" rel="noreferrer" class="text-sm font-medium text-primary underline-offset-2 hover:underline">({trans("storefront::checkout.terms_&_conditions")})</a>
+                                        )}
+                                    </Fragment>
+                                </Checkbox>
+
+                                <template x-if="errors.has('accept_terms')">
+                                    <span data-checkout-error class="mt-1.5 block text-[13px] leading-5 text-red-500" x-text="errors.get('accept_terms')"></span>
+                                </template>
+                            </div>
+                        </template>
+
+                        <div x-ref="turnstile" class="mb-4 empty:hidden"></div>
+
+                        <template x-if="notice">
+                            <div
+                                x-ref="notice"
+                                role="alert"
+                                class="mb-4 rounded-xl border px-4 py-4 text-sm leading-6"
+                                :class="notice.kind === 'error' ? 'border-neutral-300 text-red-500' : 'border-neutral-200 bg-neutral-100 text-neutral-700'"
+                            >
+                                <p x-text="notice.text"></p>
+
+                                <template x-if="notice.contact && (whatsappHref() || callHref())">
+                                    <p class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                                        <template x-if="whatsappHref()">
+                                            <a :href="whatsappHref()" target="_blank" rel="noopener" class="font-medium text-primary underline-offset-2 hover:underline">{t("checkout.whatsapp")}</a>
+                                        </template>
+
+                                        <template x-if="callHref()">
+                                            <a :href="callHref()" class="font-medium text-primary underline-offset-2 hover:underline" x-text="callLabel()"></a>
+                                        </template>
+                                    </p>
+                                </template>
+                            </div>
+                        </template>
+
+                        <button
+                            type="button"
+                            class="relative flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+                            :class="{ 'btn-loading': placingOrder }"
+                            :disabled="placingOrder || !cartFetched || !ready"
+                            disabled
+                            @click="placeOrder"
+                        >
+                            {trans("storefront::checkout.place_order")}
+                        </button>
+
+                        {terms && <p x-show="!termsCheckbox" class="mt-3 text-center text-[13px] leading-5 text-neutral-500" set:html={terms} />}
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <OtpDialog />
     </div>
-    <aside class="checkout-side">
-      <details class="summary-fold" data-summary-fold>
-        <summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11h11.2L21 7H7" /></svg><span data-fold-label>{t('checkout.summary')}</span><strong data-fold-total></strong></summary>
-        <div class="summary">
-          <div class="summary-head">
-            <h2>{t('checkout.summary')}</h2>
-            <a href={href(ctx.link, { kind: 'cart' })}>{t('checkout.editCart')}</a>
-          </div>
-          <div data-summary aria-live="polite"></div>
-        </div>
-      </details>
-      <div class="place-box">
-        <p class="pay-row"><span data-pay-label>{t('checkout.payOnDelivery')}</span><strong data-pay-amount></strong></p>
-        <button type="submit" class="button wide" data-place>{t('checkout.place')}</button>
-        <ul class="trust checkout-trust" role="list" data-trust></ul>
-        <p class="trust-short"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V8a6 6 0 0 1 12 0v2M5 10h14v11H5z" /></svg>{t('checkout.trustShort')}</p>
-      </div>
-    </aside>
-  </form>
-  {/* The store asks this phone for a code by SMS first (phase-5a-plan §3.14): a dialog, a bottom sheet on phones. */}
-  <dialog class="sheet-dialog otp-dialog" data-otp aria-labelledby="otp-title">
-    <div class="sheet-head">
-      <h2 id="otp-title">{t('checkout.otpTitle')}</h2>
-      <button type="button" class="sheet-close" data-otp-close aria-label={t('checkout.close')}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
-    </div>
-    <p>{t('checkout.otpNeeded')}</p>
-    <p class="otp-to">{t('checkout.otpSentTo')} <strong data-otp-phone></strong> <button type="button" class="link" data-otp-change>{t('checkout.changeNumber')}</button></p>
-    <div class="field">
-      <label for="c-otp">{t('checkout.otpLabel')}</label>
-      <input id="c-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="c-otp-h c-otp-s" />
-      <p class="hint" id="c-otp-h">{t('checkout.otpAuto')}</p>
-      <p class="otp-status" id="c-otp-s" role="status" data-otp-status></p>
-    </div>
-    <button type="button" class="button wide" data-otp-verify>{t('checkout.otpVerify')}</button>
-    <button type="button" class="link otp-resend" data-otp-resend disabled></button>
-  </dialog>
-  <script is:inline>
-    // Desktop shows the order summary beside the form; phones start with it folded.
-    (function(){var d=document.querySelector('[data-summary-fold]');if(d&&matchMedia('(min-width: 900px)').matches)d.open=true;})();
-  </script>
-  <script src="../scripts/checkout.ts"></script>
-</ShopPage>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../bridge/checkout";
+            import "../legacy/js/pages/checkout/create/main";
+        </script>
+    </Fragment>
+</CheckoutLayout>

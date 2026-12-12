@@ -206,61 +206,83 @@ test('orders, promotions and accounts', async ({
   let number = '';
   await test.step('a shopper adds two products, applies the code and places a COD order', async () => {
     const shopper = await shopperPage();
-    for (const item of products) {
-      await shopper.goto(store(`/products/${item.slug}`));
-      await shopper.getByRole('button', { name: s('cart.add'), exact: true }).click();
+    const [first, second] = products as [(typeof products)[0], (typeof products)[0]];
+    const addToCart = async (slug: string) => {
+      await shopper.goto(store(`/products/${slug}`));
+      await shopper
+        .locator('button[type=submit]', { hasText: 'কার্টে যোগ করুন' })
+        .locator('visible=true')
+        .click();
       await expectAddedToCart(shopper);
-    }
-    await shopper.goto(store('/cart'));
-    await expect(shopper.getByRole('heading', { name: s('cart.title'), level: 1 })).toBeVisible();
-    // A store with tracking tags shows a cookie banner, which covers the phone's pinned bars.
+    };
+    await addToCart(first.slug);
+    // Checkout's Area field sets the cart's delivery area (a delivery charge).
+    await shopper.goto(store('/checkout'));
     await answerConsent(shopper);
-    await expect(shopper.getByText(products[0]?.title as string)).toBeVisible();
-    // The code field folds under "Have a promo code?" (design/storefront-redesign: Cart).
-    await shopper.getByText(s('cart.promo'), { exact: true }).click();
-    await shopper.getByLabel(s('cart.code')).fill(code.toLowerCase());
-    await shopper.getByRole('button', { name: s('cart.apply') }).click();
-    await expect(shopper.getByText(s('cart.codeApplied', { code }))).toBeVisible();
+    await pickArea(shopper, { name: 'Dhanmondi', id: DHAKA.area });
+    await expect(shopper.getByRole('radio', { name: /^ঢাকার ভেতরে/ })).toBeChecked();
+    // With the area, the side cart counts down to free delivery over ৳1,500:
+    // ৳1,050 so far, ৳450 to go.
+    await addToCart(second.slug);
+    await expect(
+      shopper
+        .getByRole('complementary', { name: 'আমার কার্ট' })
+        .getByText(/^ফ্রি ডেলিভারি পেতে আর .*৪৫০/),
+    ).toBeVisible();
+    await shopper.goto(store('/cart'));
+    await expect(shopper.getByRole('heading', { name: 'আমার কার্ট', level: 1 })).toBeVisible();
+    // A store with tracking tags shows a cookie banner, which covers the phone's bottom bar.
+    await answerConsent(shopper);
+    await expect(
+      shopper.getByRole('link', { name: products[0]?.title as string, exact: true }).first(),
+    ).toBeVisible();
     await expectAccessible(shopper, 'cart');
     await expectScriptBudget(shopper, 'the cart');
 
-    // The summary's link on desktops, the pinned bar's shorter one on phones.
+    // The summary's link on desktops, the bottom bar's on phones.
     await shopper
-      .getByRole('link', {
-        name: new RegExp(`^(${s('cart.checkout')}|${s('cart.checkoutShort')})$`),
-      })
+      .getByRole('link', { name: /^চেকআউট/ })
+      .locator('visible=true')
       .first()
       .click();
+    await expect(shopper.getByRole('heading', { name: 'চেকআউট', level: 1 })).toBeVisible();
+    // Phones fold the order summary, which holds the code field (the template's checkout).
+    const summary = shopper.getByRole('button', { name: 'অর্ডারের হিসাব দেখুন' });
+    if (await summary.isVisible()) await summary.click();
+    await shopper.getByLabel('কুপন কোড').locator('visible=true').fill(code.toLowerCase());
+    await shopper.getByRole('button', { name: 'প্রয়োগ করুন' }).locator('visible=true').click();
+    // The code is applied, upper-cased: ৳50 off in the summary.
     await expect(
-      shopper.getByRole('heading', { name: s('checkout.title'), level: 1 }),
+      shopper.getByText(code, { exact: true }).locator('visible=true').first(),
     ).toBeVisible();
-    await shopper.locator('#c-phone').fill(phone);
-    await shopper.locator('#c-name').fill('ই২ই ক্রেতা');
-    // Dhanmondi, in Dhaka.
-    await pickArea(shopper, { name: 'Dhanmondi', id: DHAKA.area });
-    await shopper.locator('#c-line').fill('বাড়ি ১, সড়ক ২');
-    await expect(shopper.getByText(s('checkout.chooseArea'))).toBeHidden();
-    // Phones fold the order summary at the top: open it.
-    const fold = shopper.locator('[data-summary-fold] > summary');
-    if (await fold.isVisible()) await fold.click();
-    // ৳1,050 of ৳1,500, now that the area gives a delivery charge.
-    await expect(shopper.getByText(pattern(s('cart.freeDelivery')))).toBeVisible();
+    await expect(
+      shopper.getByText('-৫০৳', { exact: true }).locator('visible=true').first(),
+    ).toBeVisible();
+    await shopper.locator('#customer-phone').fill(phone);
+    await shopper.locator('#name').fill('ই২ই ক্রেতা');
+    // Dhanmondi, in Dhaka, kept from before; chosen again if the field is empty.
+    if (!(await shopper.locator('#area').inputValue()))
+      await pickArea(shopper, { name: 'Dhanmondi', id: DHAKA.area });
+    await shopper.locator('#line').fill('বাড়ি ১, সড়ক ২');
+    await expect(shopper.getByRole('radio', { name: /^ঢাকার ভেতরে/ })).toBeChecked();
     await expectAccessible(shopper, 'checkout');
     await expectScriptBudget(shopper, 'checkout');
-    await shopper.getByRole('button', { name: s('checkout.place') }).click();
+    await shopper.getByRole('button', { name: 'অর্ডার করুন' }).locator('visible=true').click();
 
-    await expect(shopper.getByRole('heading', { name: s('thanks.title'), level: 1 })).toBeVisible();
-    const head = shopper.locator('.order-number strong');
-    await expect(head).toHaveText(/\S/);
-    number = (await head.textContent())?.trim() ?? '';
-    await expect(shopper.getByText(pattern(s('thanks.cod')))).toBeVisible();
+    await expect(shopper.getByRole('heading', { name: /^ধন্যবাদ/, level: 1 })).toBeVisible();
+    const head = shopper.getByText(/^অর্ডার #\S+ নিশ্চিত হয়েছে$/);
+    await expect(head).toBeVisible();
+    number = /#(\S+)/.exec((await head.textContent()) ?? '')?.[1] ?? '';
+    expect(number).not.toBe('');
+    // ৳450 + ৳600 − ৳50 + ৳70 delivery, ready for the courier.
+    await expect(shopper.getByText(/^কুরিয়ারের জন্য .+ প্রস্তুত রাখুন।$/)).toBeVisible();
     await expectAccessible(shopper, 'order confirmation');
 
     await shopper.goto(store('/track'));
-    await shopper.getByLabel(s('track.number')).fill(number);
-    await shopper.getByLabel(s('track.phone')).fill(phone);
+    await shopper.getByLabel('অর্ডার নম্বর').fill(number);
+    await shopper.getByLabel('মোবাইল নম্বর').fill(phone);
     await shopper.getByRole('button', { name: s('track.submit') }).click();
-    await expect(shopper.locator('.order-head')).toContainText(number);
+    await expect(shopper.getByText(`#${number}`).first()).toBeVisible();
     await expectAccessible(shopper, 'order tracking');
     shopper.once('dialog', (d) => void d.accept());
     await shopper.getByRole('button', { name: s('track.cancel') }).click();
@@ -491,32 +513,31 @@ test('orders, promotions and accounts', async ({
     await shopper.getByRole('button', { name: s('account.sendCode') }).click();
     const mail = await nextMail(email, before);
     const otp = /\b(\d{6})\b/.exec(mail.text)?.[1] ?? '';
-    await shopper.getByLabel(s('account.code')).fill(otp);
+    await shopper.getByLabel(s('account.codeLabel')).fill(otp);
     await shopper.getByRole('button', { name: s('account.signIn'), exact: true }).click();
-    await expect(shopper.getByText(s('account.hello', { email }))).toBeVisible();
+    // The template's dashboard welcomes them back.
+    await expect(shopper.getByText(s('account.welcomeBack'))).toBeVisible();
     await expectAccessible(shopper, 'account');
 
-    // A saved address, with checkout's searchable Area field; Delete offers Undo.
-    await shopper.getByRole('link', { name: s('account.addresses') }).click();
-    await shopper.getByRole('button', { name: s('account.addAddress') }).click();
-    const form = shopper.locator('form[data-address]');
-    await form.getByLabel(s('account.name'), { exact: true }).fill('E2E Shopper');
-    await form.getByLabel(s('account.phone'), { exact: true }).fill('01711000123');
-    await pickArea(shopper, { name: 'Dhanm', id: 513 }, 'ad');
-    await form.getByLabel(s('checkout.line'), { exact: true }).fill('House 1, Road 2');
+    // A saved address, with checkout's searchable Area field; Delete asks first.
+    await shopper.goto(store('/account/addresses'));
+    await shopper.getByRole('button', { name: 'নতুন ঠিকানা যোগ করুন' }).click();
+    const form = shopper.getByRole('dialog', { name: 'নতুন ঠিকানা' });
+    await form.locator('#address-name').fill('E2E Shopper');
+    await form.locator('#address-phone').fill('01711000123');
+    await pickArea(shopper, { name: 'Dhanm', id: 513 }, 'address-area');
+    await form.locator('#address-line').fill('House 1, Road 2');
     await expectAccessible(shopper, 'account address form');
-    await form.getByRole('button', { name: s('account.save') }).click();
-    const card = shopper.locator('.address-card');
+    await form.getByRole('button', { name: 'ঠিকানা সেভ করুন' }).click();
+    await expect(form).toBeHidden();
+    const card = shopper.locator('address', { hasText: 'E2E Shopper' });
     await expect(card).toHaveCount(1);
-    await card
-      .getByRole('button', { name: s('account.deleteLabel', { label: 'E2E Shopper' }) })
-      .click();
+    await card.getByRole('button', { name: 'মুছুন' }).click();
+    const confirm = shopper.getByRole('dialog', { name: 'ঠিকানা মুছুন' });
+    await expect(confirm).toBeVisible();
+    await expectAccessible(shopper, 'deleting an address');
+    await confirm.getByRole('button', { name: 'মুছুন' }).click();
     await expect(card).toHaveCount(0);
-    await shopper
-      .getByRole('status')
-      .getByRole('button', { name: s('account.undo') })
-      .click();
-    await expect(card).toHaveCount(1);
     await shopper.context().close();
   });
 });

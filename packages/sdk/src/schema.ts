@@ -584,6 +584,434 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/pages/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every category, with a picture per top-level category */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page, or a redirect */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not found; the layout is still there for the 404 page */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/pages/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every brand with products, with its logo */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page, or a redirect */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not found; the layout is still there for the 404 page */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/pages/brands/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A brand with a page of products and facets, or a redirect for an old slug */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page, or a redirect */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not found; the layout is still there for the 404 page */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/pages/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The layout, for the contact page (its details are in the layout) */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page, or a redirect */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not found; the layout is still there for the 404 page */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/tabs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A homepage product tab’s products, for a tab opened in the browser */
+        get: {
+            parameters: {
+                query: {
+                    locale?: "bn" | "en";
+                    source: string;
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreTab"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/listings/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A category, collection or search listing without the layout, for filters, sorts and pages changed in the browser */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                    slug?: string;
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path: {
+                    kind: "category" | "collection" | "brand" | "search";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The listing */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreListing"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such category, collection or brand */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The products a shopper compares (kept in their browser): cards and specifications */
+        get: {
+            parameters: {
+                query: {
+                    locale?: "bn" | "en";
+                    ids: string;
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The products that are still for sale, in the order asked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: unknown[];
+                        };
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search suggestions under the search field: matching categories and the first products (30 misses a minute per shopper) */
+        get: {
+            parameters: {
+                query?: {
+                    locale?: "bn" | "en";
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Categories and products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreSuggestions"];
+                    };
+                };
+                /** @description Not modified (If-None-Match) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/sitemap/{part}": {
         parameters: {
             query?: never;
@@ -599,7 +1027,7 @@ export interface paths {
                     "x-forwarded-host": string;
                 };
                 path: {
-                    part: "products" | "categories" | "collections" | "pages";
+                    part: "products" | "categories" | "collections" | "brands" | "pages";
                 };
                 cookie?: never;
             };
@@ -1471,6 +1899,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the contact form can be sent, and the Turnstile site key it needs */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The form’s options */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            open: boolean;
+                            turnstileSiteKey: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Send the store a message from its contact page */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        subject: string;
+                        message: string;
+                        turnstileToken?: string;
+                        my_name?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The message is on its way */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            sent: true;
+                        };
+                    };
+                };
+                /** @description The store has no contact email */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A field is invalid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Too many messages */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/checkout/draft": {
         parameters: {
             query?: never;
@@ -2036,6 +2562,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/account/orders/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the orders placed while signed in, by number, with the token that cancels, pays and returns (as tracking gives) */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path: {
+                    number: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            order: {
+                                [key: string]: unknown;
+                            };
+                            token: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/account/orders/{id}/reorder": {
         parameters: {
             query?: never;
@@ -2119,6 +2690,155 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/account/wishlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The IDs of the products the shopper saved, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The saved products’ IDs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ids: string[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/account/wishlist/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of the saved products as cards (products no longer sold are left out) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    locale?: "bn" | "en";
+                };
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The saved products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Product cards */
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                            total: number;
+                            page: number;
+                            pageCount: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/account/wishlist/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save a product to the wishlist (again: no change) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path: {
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Take a product off the wishlist */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-forwarded-host": string;
+                };
+                path: {
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4662,6 +5382,8 @@ export interface paths {
                             bn?: string;
                             en?: string;
                         };
+                        /** Format: uuid */
+                        mediaId?: string | null;
                     }[];
                 };
             };
@@ -6177,35 +6899,19 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {number} */
-                        version: 1;
+                        version: 2;
                         /** @enum {string} */
                         name: "classic";
                         /** @enum {string} */
-                        preset: "fashion" | "grocery" | "general";
+                        preset: "general";
                         tokens: {
-                            colors: {
-                                primary: string;
-                                onPrimary: string;
-                                background: string;
-                                surface: string;
-                                text: string;
-                                accent: string;
-                                sale: string;
-                            };
+                            primary: string;
                             /** @enum {string} */
-                            font: "system" | "hind-siliguri";
-                            /** @enum {string} */
-                            radius: "none" | "small" | "large";
+                            font: "poppins" | "system";
                             /** Format: uuid */
                             logoMediaId: string | null;
                             /** Format: uuid */
                             faviconMediaId: string | null;
-                            card: {
-                                /** @enum {string} */
-                                imageRatio: "1:1" | "3:4";
-                                showCompareAt: boolean;
-                                showBrand: boolean;
-                            };
                         };
                         announcement: {
                             text: {
@@ -6243,198 +6949,15 @@ export interface paths {
                                 url: string;
                             } | null;
                         } | null;
-                        sections: ({
-                            /** @enum {string} */
-                            type: "hero";
-                            id: string;
-                            /** @enum {string} */
-                            size: "large" | "compact";
-                            slides: {
+                        menus: {
+                            categories: {
                                 /** Format: uuid */
-                                mediaId: string | null;
-                                eyebrow?: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                heading: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                subheading: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                button: {
-                                    label: {
-                                        bn?: string;
-                                        en?: string;
-                                    };
-                                    link: {
-                                        /** @enum {string} */
-                                        type: "category";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "collection";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "product";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "page";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "search";
-                                        q: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "url";
-                                        /** Format: uri */
-                                        url: string;
-                                    };
-                                } | null;
-                                secondaryButton?: {
-                                    label: {
-                                        bn?: string;
-                                        en?: string;
-                                    };
-                                    link: {
-                                        /** @enum {string} */
-                                        type: "category";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "collection";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "product";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "page";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "search";
-                                        q: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "url";
-                                        /** Format: uri */
-                                        url: string;
-                                    };
-                                } | null;
-                            }[];
-                            tiles?: {
+                                id: string;
+                                icon: string | null;
                                 /** Format: uuid */
-                                mediaId: string | null;
-                                heading: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                text: {
-                                    bn?: string;
-                                    en?: string;
-                                };
-                                button: {
-                                    label: {
-                                        bn?: string;
-                                        en?: string;
-                                    };
-                                    link: {
-                                        /** @enum {string} */
-                                        type: "category";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "collection";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "product";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "page";
-                                        /** Format: uuid */
-                                        id: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "search";
-                                        q: string;
-                                    } | {
-                                        /** @enum {string} */
-                                        type: "url";
-                                        /** Format: uri */
-                                        url: string;
-                                    };
-                                } | null;
+                                panelMediaId: string | null;
                             }[];
-                        } | {
-                            /** @enum {string} */
-                            type: "category_grid";
-                            id: string;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            categoryIds: string[];
-                        } | {
-                            /** @enum {string} */
-                            type: "collection_carousel";
-                            id: string;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            collectionIds: string[];
-                        } | {
-                            /** @enum {string} */
-                            type: "product_grid";
-                            id: string;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            subheading?: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            /** Format: uuid */
-                            collectionId: string | null;
-                            limit: number;
-                            /** @enum {string} */
-                            layout: "grid" | "carousel";
-                        } | {
-                            /** @enum {string} */
-                            type: "image_with_text";
-                            id: string;
-                            /** Format: uuid */
-                            mediaId: string | null;
-                            heading: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            text: {
-                                bn?: string;
-                                en?: string;
-                            };
-                            button: {
+                            primary: {
                                 label: {
                                     bn?: string;
                                     en?: string;
@@ -6469,63 +6992,302 @@ export interface paths {
                                     /** Format: uri */
                                     url: string;
                                 };
-                            } | null;
-                            /** @enum {string} */
-                            imagePosition: "start" | "end";
-                        } | {
-                            /** @enum {string} */
-                            type: "rich_text";
-                            id: string;
-                            heading: {
+                            }[];
+                        };
+                        footer: {
+                            tagline: {
                                 bn?: string;
                                 en?: string;
                             };
-                            body: {
-                                bn?: components["schemas"]["RichTextDoc"];
-                                en?: components["schemas"]["RichTextDoc"];
-                            };
+                            social: {
+                                /** @enum {string} */
+                                network: "facebook" | "instagram" | "youtube" | "tiktok" | "twitter" | "linkedin" | "pinterest";
+                                /** Format: uri */
+                                url: string;
+                            }[];
+                        };
+                        sections: ({
+                            /** @enum {string} */
+                            type: "slider";
+                            id: string;
+                            slides: {
+                                /** Format: uuid */
+                                mediaId: string | null;
+                                caption1: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                caption2: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                link: {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "product";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "page";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "search";
+                                    q: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "url";
+                                    /** Format: uri */
+                                    url: string;
+                                } | null;
+                                /** @enum {string} */
+                                direction: "left" | "right";
+                            }[];
+                            banners: {
+                                /** Format: uuid */
+                                mediaId: string | null;
+                                link: {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "product";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "page";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "search";
+                                    q: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "url";
+                                    /** Format: uri */
+                                    url: string;
+                                } | null;
+                                newTab: boolean;
+                            }[];
+                            speed: number;
+                            autoplay: boolean;
+                            autoplaySpeed: number;
+                            dots: boolean;
+                            arrows: boolean;
                         } | {
                             /** @enum {string} */
-                            type: "trust_badges";
+                            type: "features";
                             id: string;
                             items: {
-                                /** @enum {string} */
-                                icon: "cod" | "delivery" | "returns" | "secure" | "support";
+                                icon: string;
                                 title: {
                                     bn?: string;
                                     en?: string;
                                 };
-                                text: {
+                                subtitle: {
                                     bn?: string;
                                     en?: string;
                                 };
                             }[];
                         } | {
                             /** @enum {string} */
-                            type: "help_strip";
+                            type: "featured_categories";
                             id: string;
-                            heading: {
+                            title: {
                                 bn?: string;
                                 en?: string;
                             };
-                            text: {
+                            subtitle: {
                                 bn?: string;
                                 en?: string;
                             };
+                            categories: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                mediaId: string | null;
+                            }[];
                         } | {
                             /** @enum {string} */
-                            type: "recently_viewed";
+                            type: "banners";
                             id: string;
-                            heading: {
+                            /** @enum {string} */
+                            style: "full_width_3" | "columns_2" | "columns_3" | "columns_1";
+                            /** Format: uuid */
+                            backgroundMediaId: string | null;
+                            banners: {
+                                /** Format: uuid */
+                                mediaId: string | null;
+                                link: {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "product";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "page";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "search";
+                                    q: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "url";
+                                    /** Format: uri */
+                                    url: string;
+                                } | null;
+                                newTab: boolean;
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "product_tabs";
+                            id: string;
+                            /** @enum {string} */
+                            style: "above" | "right";
+                            title: {
                                 bn?: string;
                                 en?: string;
                             };
+                            tabs: {
+                                title: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                source: {
+                                    /** @enum {string} */
+                                    type: "newest";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "best_selling";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "on_sale";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "recently_viewed";
+                                };
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "product_grid";
+                            id: string;
+                            tabs: {
+                                title: {
+                                    bn?: string;
+                                    en?: string;
+                                };
+                                source: {
+                                    /** @enum {string} */
+                                    type: "newest";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "best_selling";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "on_sale";
+                                } | {
+                                    /** @enum {string} */
+                                    type: "collection";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "category";
+                                    /** Format: uuid */
+                                    id: string;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "recently_viewed";
+                                };
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "top_brands";
+                            id: string;
+                            brandIds: string[];
                         })[];
                         pages: {
                             product: {
                                 showRelated: boolean;
                                 /** @enum {string} */
                                 specifications: "table" | "list";
+                                banner: {
+                                    /** Format: uuid */
+                                    mediaId: string | null;
+                                    link: {
+                                        /** @enum {string} */
+                                        type: "category";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "collection";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "product";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "page";
+                                        /** Format: uuid */
+                                        id: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "search";
+                                        q: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        type: "url";
+                                        /** Format: uri */
+                                        url: string;
+                                    } | null;
+                                    newTab: boolean;
+                                } | null;
                             };
                         };
                     };
@@ -6565,7 +7327,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    name: "fashion" | "grocery" | "general";
+                    name: "general";
                 };
                 cookie?: never;
             };
@@ -14666,7 +15428,7 @@ export interface paths {
                         /** @enum {string} */
                         kind?: "client" | "demo" | "test";
                         /** @enum {string} */
-                        preset?: "fashion" | "grocery" | "general";
+                        preset?: "general";
                         subscription?: {
                             /** Format: uuid */
                             planId: string;
@@ -16525,6 +17287,31 @@ export interface components {
             /** @description The current slug, for an old one (301) */
             redirect: string | null;
         };
+        StoreTab: {
+            /** @description Product cards */
+            items: {
+                [key: string]: unknown;
+            }[];
+        };
+        StoreListing: {
+            /** @description Products, counts and facets */
+            listing: {
+                [key: string]: unknown;
+            } | null;
+            query: {
+                [key: string]: unknown;
+            };
+        };
+        StoreSuggestions: {
+            categories: {
+                [key: string]: unknown;
+            }[];
+            /** @description Product cards */
+            products: {
+                [key: string]: unknown;
+            }[];
+            remaining: number;
+        };
         StoreSitemap: {
             /** @enum {string} */
             defaultLocale: "bn" | "en";
@@ -16554,6 +17341,10 @@ export interface components {
                     en?: string;
                 };
                 optionLabels: {
+                    bn?: string;
+                    en?: string;
+                }[];
+                optionNames: {
                     bn?: string;
                     en?: string;
                 }[];
@@ -18401,35 +19192,19 @@ export interface components {
         };
         Theme: {
             /** @enum {number} */
-            version: 1;
+            version: 2;
             /** @enum {string} */
             name: "classic";
             /** @enum {string} */
-            preset: "fashion" | "grocery" | "general";
+            preset: "general";
             tokens: {
-                colors: {
-                    primary: string;
-                    onPrimary: string;
-                    background: string;
-                    surface: string;
-                    text: string;
-                    accent: string;
-                    sale: string;
-                };
+                primary: string;
                 /** @enum {string} */
-                font: "system" | "hind-siliguri";
-                /** @enum {string} */
-                radius: "none" | "small" | "large";
+                font: "poppins" | "system";
                 /** Format: uuid */
                 logoMediaId: string | null;
                 /** Format: uuid */
                 faviconMediaId: string | null;
-                card: {
-                    /** @enum {string} */
-                    imageRatio: "1:1" | "3:4";
-                    showCompareAt: boolean;
-                    showBrand: boolean;
-                };
             };
             announcement: {
                 text: {
@@ -18467,198 +19242,15 @@ export interface components {
                     url: string;
                 } | null;
             } | null;
-            sections: ({
-                /** @enum {string} */
-                type: "hero";
-                id: string;
-                /** @enum {string} */
-                size: "large" | "compact";
-                slides: {
+            menus: {
+                categories: {
                     /** Format: uuid */
-                    mediaId: string | null;
-                    eyebrow?: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    heading: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    subheading: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    button: {
-                        label: {
-                            bn?: string;
-                            en?: string;
-                        };
-                        link: {
-                            /** @enum {string} */
-                            type: "category";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "collection";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "product";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "page";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "search";
-                            q: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "url";
-                            /** Format: uri */
-                            url: string;
-                        };
-                    } | null;
-                    secondaryButton?: {
-                        label: {
-                            bn?: string;
-                            en?: string;
-                        };
-                        link: {
-                            /** @enum {string} */
-                            type: "category";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "collection";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "product";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "page";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "search";
-                            q: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "url";
-                            /** Format: uri */
-                            url: string;
-                        };
-                    } | null;
-                }[];
-                tiles?: {
+                    id: string;
+                    icon: string | null;
                     /** Format: uuid */
-                    mediaId: string | null;
-                    heading: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    text: {
-                        bn?: string;
-                        en?: string;
-                    };
-                    button: {
-                        label: {
-                            bn?: string;
-                            en?: string;
-                        };
-                        link: {
-                            /** @enum {string} */
-                            type: "category";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "collection";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "product";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "page";
-                            /** Format: uuid */
-                            id: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "search";
-                            q: string;
-                        } | {
-                            /** @enum {string} */
-                            type: "url";
-                            /** Format: uri */
-                            url: string;
-                        };
-                    } | null;
+                    panelMediaId: string | null;
                 }[];
-            } | {
-                /** @enum {string} */
-                type: "category_grid";
-                id: string;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                categoryIds: string[];
-            } | {
-                /** @enum {string} */
-                type: "collection_carousel";
-                id: string;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                collectionIds: string[];
-            } | {
-                /** @enum {string} */
-                type: "product_grid";
-                id: string;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                subheading?: {
-                    bn?: string;
-                    en?: string;
-                };
-                /** Format: uuid */
-                collectionId: string | null;
-                limit: number;
-                /** @enum {string} */
-                layout: "grid" | "carousel";
-            } | {
-                /** @enum {string} */
-                type: "image_with_text";
-                id: string;
-                /** Format: uuid */
-                mediaId: string | null;
-                heading: {
-                    bn?: string;
-                    en?: string;
-                };
-                text: {
-                    bn?: string;
-                    en?: string;
-                };
-                button: {
+                primary: {
                     label: {
                         bn?: string;
                         en?: string;
@@ -18693,63 +19285,302 @@ export interface components {
                         /** Format: uri */
                         url: string;
                     };
-                } | null;
-                /** @enum {string} */
-                imagePosition: "start" | "end";
-            } | {
-                /** @enum {string} */
-                type: "rich_text";
-                id: string;
-                heading: {
+                }[];
+            };
+            footer: {
+                tagline: {
                     bn?: string;
                     en?: string;
                 };
-                body: {
-                    bn?: components["schemas"]["RichTextDoc"];
-                    en?: components["schemas"]["RichTextDoc"];
-                };
+                social: {
+                    /** @enum {string} */
+                    network: "facebook" | "instagram" | "youtube" | "tiktok" | "twitter" | "linkedin" | "pinterest";
+                    /** Format: uri */
+                    url: string;
+                }[];
+            };
+            sections: ({
+                /** @enum {string} */
+                type: "slider";
+                id: string;
+                slides: {
+                    /** Format: uuid */
+                    mediaId: string | null;
+                    caption1: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    caption2: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    link: {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "product";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "page";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "search";
+                        q: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "url";
+                        /** Format: uri */
+                        url: string;
+                    } | null;
+                    /** @enum {string} */
+                    direction: "left" | "right";
+                }[];
+                banners: {
+                    /** Format: uuid */
+                    mediaId: string | null;
+                    link: {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "product";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "page";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "search";
+                        q: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "url";
+                        /** Format: uri */
+                        url: string;
+                    } | null;
+                    newTab: boolean;
+                }[];
+                speed: number;
+                autoplay: boolean;
+                autoplaySpeed: number;
+                dots: boolean;
+                arrows: boolean;
             } | {
                 /** @enum {string} */
-                type: "trust_badges";
+                type: "features";
                 id: string;
                 items: {
-                    /** @enum {string} */
-                    icon: "cod" | "delivery" | "returns" | "secure" | "support";
+                    icon: string;
                     title: {
                         bn?: string;
                         en?: string;
                     };
-                    text: {
+                    subtitle: {
                         bn?: string;
                         en?: string;
                     };
                 }[];
             } | {
                 /** @enum {string} */
-                type: "help_strip";
+                type: "featured_categories";
                 id: string;
-                heading: {
+                title: {
                     bn?: string;
                     en?: string;
                 };
-                text: {
+                subtitle: {
                     bn?: string;
                     en?: string;
                 };
+                categories: {
+                    /** Format: uuid */
+                    id: string;
+                    /** Format: uuid */
+                    mediaId: string | null;
+                }[];
             } | {
                 /** @enum {string} */
-                type: "recently_viewed";
+                type: "banners";
                 id: string;
-                heading: {
+                /** @enum {string} */
+                style: "full_width_3" | "columns_2" | "columns_3" | "columns_1";
+                /** Format: uuid */
+                backgroundMediaId: string | null;
+                banners: {
+                    /** Format: uuid */
+                    mediaId: string | null;
+                    link: {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "product";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "page";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "search";
+                        q: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "url";
+                        /** Format: uri */
+                        url: string;
+                    } | null;
+                    newTab: boolean;
+                }[];
+            } | {
+                /** @enum {string} */
+                type: "product_tabs";
+                id: string;
+                /** @enum {string} */
+                style: "above" | "right";
+                title: {
                     bn?: string;
                     en?: string;
                 };
+                tabs: {
+                    title: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    source: {
+                        /** @enum {string} */
+                        type: "newest";
+                    } | {
+                        /** @enum {string} */
+                        type: "best_selling";
+                    } | {
+                        /** @enum {string} */
+                        type: "on_sale";
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "recently_viewed";
+                    };
+                }[];
+            } | {
+                /** @enum {string} */
+                type: "product_grid";
+                id: string;
+                tabs: {
+                    title: {
+                        bn?: string;
+                        en?: string;
+                    };
+                    source: {
+                        /** @enum {string} */
+                        type: "newest";
+                    } | {
+                        /** @enum {string} */
+                        type: "best_selling";
+                    } | {
+                        /** @enum {string} */
+                        type: "on_sale";
+                    } | {
+                        /** @enum {string} */
+                        type: "collection";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "category";
+                        /** Format: uuid */
+                        id: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "recently_viewed";
+                    };
+                }[];
+            } | {
+                /** @enum {string} */
+                type: "top_brands";
+                id: string;
+                brandIds: string[];
             })[];
             pages: {
                 product: {
                     showRelated: boolean;
                     /** @enum {string} */
                     specifications: "table" | "list";
+                    banner: {
+                        /** Format: uuid */
+                        mediaId: string | null;
+                        link: {
+                            /** @enum {string} */
+                            type: "category";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "collection";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "product";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "page";
+                            /** Format: uuid */
+                            id: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "search";
+                            q: string;
+                        } | {
+                            /** @enum {string} */
+                            type: "url";
+                            /** Format: uri */
+                            url: string;
+                        } | null;
+                        newTab: boolean;
+                    } | null;
                 };
             };
         };

@@ -77,7 +77,7 @@ describe('plans', () => {
 describe('onboarding', () => {
   it('creates the store with its plan, preset, zones and legal drafts in one go', async () => {
     const created = await newStore({
-      preset: 'grocery',
+      preset: 'general',
       subscription: {
         planId: plan('starter').id,
         billingDay: 5,
@@ -92,7 +92,7 @@ describe('onboarding', () => {
       settings: { theme: { preset: string } };
     }>('select kind, entitlements, settings from platform.tenants where id = $1', [created.id]);
     expect(tenant?.kind).toBe('client');
-    expect(tenant?.settings.theme.preset).toBe('grocery');
+    expect(tenant?.settings.theme.preset).toBe('general');
     expect(tenant?.entitlements.limits).toMatchObject({ staff: 5, products: 300 });
     const sub = await withTenant(app, created.id, (tx) => getSubscription(tx, created.id));
     expect(sub).toMatchObject({ billingDay: 5, priceOverride: 1_200_00, status: 'active' });

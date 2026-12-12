@@ -35,6 +35,8 @@ export const ShopperCart = z
         title: Localized,
         slugs: Localized,
         optionLabels: z.array(Localized),
+        /** The options' names, in optionLabels' order. */
+        optionNames: z.array(Localized),
         sku: z.string().nullable(),
         image: Image,
         unitPrice: z.number().int(),

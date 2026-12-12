@@ -1,0 +1,142 @@
+---
+// products/index/search_result.blade.php
+import Icon from "../Icon.astro";
+import DropdownSelect from "../dropdown/DropdownSelect.astro";
+import PaginationClient from "../pagination/PaginationClient.astro";
+import GridViewProducts from "./GridViewProducts.astro";
+import ListViewProducts from "./ListViewProducts.astro";
+import emptyResultsLogo from "./empty-results-logo.svg?raw";
+import { trans } from "../../lib/trans";
+
+import { href } from "../../../../lib/links";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { searchParams, title = null, suggestion = null, skeletons = 0 } = Astro.props;
+const ctx = pageCtx();
+const suggestionUrl = suggestion ? `${href(ctx.link, { kind: "search" })}?q=${encodeURIComponent(suggestion)}` : null;
+---
+<div>
+    <div class="mb-5 flex items-center justify-between max-lg:flex-col max-lg:items-stretch">
+        <div class="pe-7.5 max-lg:pe-0">
+            <template x-if="queryParams.query">
+                <h4 class="font-normal text-neutral-500">
+                    {trans("storefront::products.search_results_for")}
+
+                    <span class="font-medium text-neutral-900" x-text="queryParams.query"></span>
+                </h4>
+            </template>
+
+            <template x-if="!queryParams.query && queryParams.brand">
+                <h4 x-text="initialBrandName"></h4>
+            </template>
+
+            <template x-if="!queryParams.query && !queryParams.brand && queryParams.category">
+                <h4 x-text="categoryName"></h4>
+            </template>
+
+            <template x-if="!queryParams.query && !queryParams.brand && !queryParams.category && queryParams.tag">
+                <h4 x-text="initialTagName"></h4>
+            </template>
+
+            <template x-if="!queryParams.query && !queryParams.brand && !queryParams.category && !queryParams.tag">
+                <h4>{title || trans("storefront::products.shop")}</h4>
+            </template>
+        </div>
+
+        <div class="flex items-center max-lg:mt-3.25 max-lg:rounded-default max-lg:bg-neutral-50 max-lg:px-3.75 max-lg:py-2.5 max-lg:flex-wrap max-lg:gap-x-3.75 max-lg:gap-y-3 max-[550px]:p-3">
+            <button
+                type="button"
+                class="group me-auto flex cursor-pointer items-center text-[15px] leading-none text-neutral-900 transition-colors duration-150 hover:text-primary lg:hidden max-[480px]:me-0 max-[480px]:w-full max-[480px]:justify-center"
+                @click.stop="$store.layout.openSidebarFilter()"
+            >
+                <Icon name="funnel" class="me-1.25 size-4 text-neutral-500 transition-colors duration-150 group-hover:text-primary" />
+
+                {trans("storefront::products.filters")}
+            </button>
+
+            <div class="flex items-center max-[480px]:w-full max-[480px]:justify-center">
+                <div class="me-3.75 flex items-center gap-3.25">
+                    <button
+                        type="button"
+                        class="flex cursor-pointer text-neutral-500 transition-colors duration-150 hover:text-primary aria-pressed:text-primary"
+                        aria-pressed={searchParams.viewMode === "grid" ? "true" : "false"}
+                        :aria-pressed="viewMode === 'grid'"
+                        aria-label={trans("storefront::products.grid_view")}
+                        title={trans("storefront::products.grid_view")}
+                        @click="viewMode = 'grid'"
+                    >
+                        <Icon name="layout-grid" class="size-5.5" />
+                    </button>
+
+                    <button
+                        type="button"
+                        class="flex cursor-pointer text-neutral-500 transition-colors duration-150 hover:text-primary aria-pressed:text-primary"
+                        aria-pressed={searchParams.viewMode === "list" ? "true" : "false"}
+                        :aria-pressed="viewMode === 'list'"
+                        aria-label={trans("storefront::products.list_view")}
+                        title={trans("storefront::products.list_view")}
+                        @click="viewMode = 'list'"
+                    >
+                        <Icon name="list" class="size-5.5" />
+                    </button>
+                </div>
+
+                <div class="flex gap-3.75 max-[550px]:gap-2.5">
+                    <DropdownSelect
+                        options={trans("storefront::products.sort_options")}
+                        selected={searchParams.sort}
+                        onChange="changeSort"
+                    />
+
+                    <DropdownSelect
+                        options={trans("storefront::products.per_page_options")}
+                        selected={searchParams.perPage}
+                        onChange="changePerPage"
+                    />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div
+        class="relative"
+        :class="{
+            'flex min-h-75 flex-col items-center justify-center max-lg:min-h-57.5': emptyProducts,
+            'loading-overlay after:size-10!': fetchingProducts
+        }"
+    >
+        <GridViewProducts skeletons={skeletons} />
+
+        <template x-if="!emptyProducts && viewMode === 'grid'">
+            <GridViewProducts />
+        </template>
+
+        <template x-if="!emptyProducts && viewMode === 'list'">
+            <ListViewProducts />
+        </template>
+
+        <template x-if="!fetchingProducts && emptyProducts">
+            <div class="flex flex-col items-center py-10 text-center">
+                <div class="mb-5.75 fill-primary [&_svg]:h-17.5 [&_svg]:w-25" set:html={emptyResultsLogo} />
+
+                <h2 class="text-2xl">{trans("storefront::products.no_products_found")}</h2>
+
+                {suggestionUrl && (
+                    <p class="mt-2.5 text-neutral-500" x-show={`queryParams.query === ${JSON.stringify(searchParams.query)}`}>
+                        {ctx.t("search.didYouMean")} <a href={suggestionUrl} class="font-medium text-primary hover:underline">{suggestion}</a>
+                    </p>
+                )}
+            </div>
+        </template>
+    </div>
+
+    <template x-if="!emptyProducts">
+        <div class="mt-5 flex items-center justify-between max-lg:flex-col max-lg:gap-2.5">
+            <span class="leading-9.75 text-neutral-500" x-text="showingResults"></span>
+
+            <template x-if="products.total > queryParams.perPage">
+                <PaginationClient />
+            </template>
+        </div>
+    </template>
+</div>

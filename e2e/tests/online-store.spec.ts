@@ -44,13 +44,20 @@ test('online store flows', async ({ page, context }, info) => {
   await test.step('they change the main colour and the preview follows', async () => {
     await page.getByRole('link', { name: new RegExp(ot('theme.title')) }).click();
     await expect(page.getByRole('heading', { name: ot('theme.title'), level: 1 })).toBeVisible();
-    await expectAccessible(page, 'theme editor');
     const iframe = page.locator(`iframe[title="${ot('theme.previewTitle')}"]`);
     // On phones the preview opens full screen from the Preview button (ADR 0034).
     if (phone) await page.getByRole('button', { name: ot('theme.preview'), exact: true }).click();
     // The preview shows the draft, marked as such.
-    await expect(page.frameLocator('iframe').locator('.preview-bar').last()).toBeVisible();
+    await expect(
+      page
+        .frameLocator('iframe')
+        .getByRole('note')
+        .filter({ hasText: /^(Preview of unpublished changes|অপ্রকাশিত পরিবর্তনের প্রিভিউ)$/ }),
+    ).toBeVisible();
+    // Checked once the preview has drawn, so its own fades have ended.
+    if (!phone) await expectAccessible(page, 'theme editor');
     if (phone) await page.getByRole('button', { name: ot('theme.closePreview') }).click();
+    if (phone) await expectAccessible(page, 'theme editor');
 
     const field = page
       .getByRole('textbox', { name: ot('theme.color.primary') })
@@ -61,7 +68,7 @@ test('online store flows', async ({ page, context }, info) => {
     await expect
       .poll(async () =>
         preview?.evaluate(() =>
-          getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim(),
+          getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim(),
         ),
       )
       .toBe(primary);
@@ -80,7 +87,7 @@ test('online store flows', async ({ page, context }, info) => {
 
     const shopper = await context.newPage();
     await shopper.goto(store());
-    expect(await cssVar(shopper, '--c-primary')).toBe(primary);
+    expect(await cssVar(shopper, '--theme-primary')).toBe(primary);
     await expectAccessible(shopper, 'store with the new theme');
     await shopper.close();
   });
@@ -128,7 +135,7 @@ test('online store flows', async ({ page, context }, info) => {
     await expectAccessible(shopper, 'store with the consent banner');
     await shopper.waitForTimeout(1000);
     expect(asked, 'no tag requests before consent').toEqual([]);
-    await banner.getByRole('button', { name: 'গ্রহণ করুন' }).click();
+    await banner.getByRole('button', { name: 'মেনে নিন' }).click();
     await expect(banner).toBeHidden();
     await expect.poll(() => asked.length).toBeGreaterThan(0);
     await shopper.close();

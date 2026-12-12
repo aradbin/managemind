@@ -1,0 +1,32 @@
+---
+// products/show/price.blade.php: rendered with the same values Alpine computes,
+// then kept in sync by x-show / x-text.
+import { cx } from "../../lib/cx";
+import { digits, formatMoney } from "../../lib/money";
+
+const { regularPrice, specialPrice, hasSpecialPrice, discountPercent } = Astro.props;
+---
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <span
+        x-show="hasSpecialPrice"
+        style={hasSpecialPrice ? "" : "display: none;"}
+        class="truncate text-[28px] leading-9 font-semibold tracking-tight text-primary max-lg:text-2xl max-lg:leading-8"
+        x-text="formatCurrency(specialPrice)"
+    >{formatMoney(specialPrice)}</span>
+
+    <span
+        class={cx({
+            "text-[28px] leading-9 font-semibold tracking-tight text-primary max-lg:text-2xl max-lg:leading-8": true,
+            "text-base! leading-6! font-normal! tracking-normal! text-neutral-400! line-through": hasSpecialPrice,
+        })}
+        :class="{ 'text-base! leading-6! font-normal! tracking-normal! text-neutral-400! line-through': hasSpecialPrice }"
+        x-text="formatCurrency(regularPrice)"
+    >{formatMoney(regularPrice)}</span>
+
+    <span
+        x-show="discountPercent > 0"
+        style={discountPercent <= 0 ? "display: none;" : ""}
+        class="rounded-full bg-red-50 px-2 py-0.5 text-xs leading-5 font-semibold text-red-600"
+        x-text="`-${digits(discountPercent)}%`"
+    >-{digits(discountPercent)}%</span>
+</div>

@@ -28,6 +28,8 @@ import {
   storeCatalogContext,
   type Translated,
 } from './common';
+import { refreshUsage } from './media';
+import { chooseSlug, dropRedirects, recordSlugChange } from './slugs';
 
 const a = schema.attributes;
 const at = schema.attributeTranslations;
@@ -47,7 +49,14 @@ export type Attribute = {
   position: number;
   name: Translated<string>;
   unit: Translated<string>;
-  values: { id: string; position: number; label: Translated<string> }[];
+  values: {
+    id: string;
+    position: number;
+    label: Translated<string>;
+    /** Brand values only: the logo and the brand page's slug per language. */
+    mediaId: string | null;
+    slug: Translated<string>;
+  }[];
   /** Products that have a value for it. */
   productCount: number;
 };
@@ -60,7 +69,11 @@ const attributeSql = (where = sql`true`) => sql`
                where t.attribute_id = a.id and t.unit is not null), '{}'::json) as unit,
     coalesce((select json_agg(json_build_object('id', v.id, 'position', v.position,
                'label', coalesce((select json_object_agg(vt.locale, vt.label)
-                 from store.attribute_value_translations vt where vt.value_id = v.id), '{}'::json))
+                 from store.attribute_value_translations vt where vt.value_id = v.id), '{}'::json),
+               'mediaId', v.media_id,
+               'slug', coalesce((select json_object_agg(vt.locale, vt.slug)
+                 from store.attribute_value_translations vt
+                where vt.value_id = v.id and vt.slug is not null), '{}'::json))
                order by v.position, v.id)
                from store.attribute_values v where v.attribute_id = a.id), '[]'::json) as values,
     (select count(distinct pa.product_id)::int from store.product_attributes pa
@@ -276,12 +289,25 @@ export async function setAttributeValues(
     if (used.length)
       throw new AppError('in_use', { detail: 'A value used by products can’t be removed' });
     await tx.db.delete(av).where(inArray(av.id, removed));
+    if (before.key === BRAND_ATTRIBUTE_KEY)
+      for (const id of removed) await dropRedirects(tx, 'brand', id);
   }
+  const brand = before.key === BRAND_ATTRIBUTE_KEY;
+  const mediaIds = list.flatMap((v) => (v.mediaId ? [v.mediaId] : []));
+  if (mediaIds.length && !brand) throw invalid('0.mediaId', 'only brands have a logo');
   // Labels are unique per attribute, so clear them before writing the new set.
+  const previous = brand ? await brandLabels(tx, ids) : new Map<string, BrandLabel>();
   if (ids.length) await tx.db.delete(avt).where(inArray(avt.valueId, ids));
+  const oldMedia = before.values.flatMap((v) => (v.mediaId ? [v.mediaId] : []));
   for (const [i, id] of ids.entries()) {
-    if (existing.has(id)) await tx.db.update(av).set({ position: i }).where(eq(av.id, id));
-    else await tx.db.insert(av).values({ id, attributeId, position: i });
+    const mediaId = list[i]?.mediaId;
+    const media = mediaId === undefined ? {} : { mediaId };
+    if (existing.has(id))
+      await tx.db
+        .update(av)
+        .set({ position: i, ...media })
+        .where(eq(av.id, id));
+    else await tx.db.insert(av).values({ id, attributeId, position: i, ...media });
   }
   const labels = list.flatMap((value, i) =>
     Object.entries(value.label).map(([locale, label]) => ({
@@ -293,6 +319,14 @@ export async function setAttributeValues(
     })),
   );
   if (labels.length) await catalogWrite(() => tx.db.insert(avt).values(labels));
+  if (brand) {
+    // Labels that keep their slug first, so a renamed brand never takes one still in use.
+    const kept = (l: (typeof labels)[number]) =>
+      previous.get(`${l.valueId}:${l.locale}`)?.labelKey === l.labelKey ? 0 : 1;
+    for (const label of [...labels].sort((x, y) => kept(x) - kept(y)))
+      await assignBrandSlug(tx, label, previous);
+    await catalogWrite(() => refreshUsage(tx, [...new Set([...oldMedia, ...mediaIds])]));
+  }
   const after = await getAttribute(tx, actor, attributeId);
   await recordAudit(tx, {
     ...auditActor(actor, 'staff'),
@@ -337,7 +371,53 @@ export async function ensureAttributeValue(
   const id = uuidv7();
   await tx.db.insert(av).values({ id, attributeId, position: count[0]?.n ?? 0 });
   await tx.db.insert(avt).values({ valueId: id, attributeId, locale, label, labelKey: key });
+  const [attribute] = await tx.db.select({ key: a.key }).from(a).where(eq(a.id, attributeId));
+  if (attribute?.key === BRAND_ATTRIBUTE_KEY) {
+    await assignBrandSlug(tx, { valueId: id, locale, label, labelKey: key }, new Map());
+  }
   return id;
+}
+
+type BrandLabel = { labelKey: string; slug: string | null };
+
+/** The brand labels' keys and slugs before a rewrite, by value and language. */
+async function brandLabels(tx: TenantTx, valueIds: string[]): Promise<Map<string, BrandLabel>> {
+  if (!valueIds.length) return new Map();
+  const rows = await tx.db
+    .select({ valueId: avt.valueId, locale: avt.locale, labelKey: avt.labelKey, slug: avt.slug })
+    .from(avt)
+    .where(inArray(avt.valueId, valueIds));
+  return new Map(rows.map((r) => [`${r.valueId}:${r.locale}`, r]));
+}
+
+/**
+ * A brand label's slug (theme-replacement-plan D5): kept while the label
+ * is the same, else made from the new label, the old one left as a redirect.
+ */
+async function assignBrandSlug(
+  tx: TenantTx,
+  label: { valueId: string; locale: Locale; label: string; labelKey: string },
+  previous: Map<string, BrandLabel>,
+): Promise<void> {
+  const before = previous.get(`${label.valueId}:${label.locale}`);
+  const slug = await chooseSlug(tx, 'brand', {
+    locale: label.locale,
+    entityId: label.valueId,
+    current: before?.labelKey === label.labelKey ? (before.slug ?? undefined) : undefined,
+    title: label.label,
+  });
+  await catalogWrite(() =>
+    tx.db
+      .update(avt)
+      .set({ slug })
+      .where(and(eq(avt.valueId, label.valueId), eq(avt.locale, label.locale))),
+  );
+  await recordSlugChange(tx, 'brand', {
+    locale: label.locale,
+    entityId: label.valueId,
+    from: before?.slug ?? undefined,
+    to: slug,
+  });
 }
 
 // ---- Product values and tags -----------------------------------------------------

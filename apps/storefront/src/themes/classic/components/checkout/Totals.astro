@@ -1,0 +1,62 @@
+---
+// checkout/create/totals.blade.php. Ours: a discount without a code (an
+// automatic one) is labelled as a discount, not a coupon; until an area is
+// chosen the total is the total before delivery; and under it, what is paid
+// now or on delivery for the payment method chosen.
+import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
+---
+<template x-if="cartFetched">
+    <div class="flex flex-col gap-2.5 text-sm">
+        <div class="flex justify-between gap-4">
+            <span class="text-neutral-600">{trans("storefront::checkout.subtotal")}</span>
+            <span class="font-medium text-neutral-900" x-text="formatCurrency($store.cart.subTotal)"></span>
+        </div>
+
+        <template x-if="$store.cart.hasCoupon">
+            <div class="flex justify-between gap-4">
+                <span class="min-w-0 truncate text-neutral-600">
+                    <span x-show="cart.coupon.code">{trans("storefront::checkout.coupon")}</span>
+                    <span x-show="!cart.coupon.code">{t("cart.discount")}</span>
+                    <span x-show="cart.coupon.code" class="text-neutral-400 uppercase" x-text="`(${cart.coupon.code})`"></span>
+                </span>
+
+                <span class="font-medium text-primary" x-text="`-${formatCurrency($store.cart.couponValue)}`"></span>
+            </div>
+        </template>
+
+        <template x-if="hasShippingMethod">
+            <div class="flex justify-between gap-4">
+                <span class="text-neutral-600">{trans("storefront::checkout.shipping")}</span>
+
+                <span
+                    class="font-medium text-neutral-900"
+                    :class="{ 'text-primary!': hasFreeShipping }"
+                    x-text={`hasFreeShipping ? '${trans("storefront::checkout.free")}' : formatCurrency($store.cart.shippingCost)`}
+                ></span>
+            </div>
+        </template>
+
+        <template x-for="(tax, index) in cart.taxes" :key="index">
+            <div class="flex justify-between gap-4">
+                <span class="text-neutral-600" x-text="tax.name"></span>
+                <span class="font-medium text-neutral-900" x-text="formatCurrency(tax.amount.inCurrentCurrency.amount)"></span>
+            </div>
+        </template>
+
+        <div class="mt-2 flex items-baseline justify-between gap-4">
+            <span class="text-lg font-medium text-neutral-900" x-text={`hasZone ? ${JSON.stringify(trans("storefront::checkout.total"))} : ${JSON.stringify(t("checkout.totalBefore"))}`}>{trans("storefront::checkout.total")}</span>
+
+            <span class="text-xl font-semibold text-neutral-900" x-text="formatCurrency($store.cart.total)"></span>
+        </div>
+
+        <template x-if="ready && hasZone && form.payment_method !== 'cod'">
+            <div class="flex justify-between gap-4">
+                <span class="text-neutral-600" x-text="dueLabel"></span>
+                <span class="font-medium text-neutral-900" x-text="formatCurrency(dueAmount)"></span>
+            </div>
+        </template>
+    </div>
+</template>

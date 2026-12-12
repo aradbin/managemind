@@ -489,7 +489,7 @@ describe('search', () => {
     for (let i = 0; i < 50; i++) await product(`${marker} item ${i}`);
     const page = await search(marker);
     expect(page.total).toBe(48);
-    expect(page.pageCount).toBe(2);
+    expect(page.pageCount).toBe(3);
     const second = await run((tx) =>
       listPublishedProducts(
         tx,
@@ -498,7 +498,7 @@ describe('search', () => {
         query(`q=${marker}&page=2`, 'search'),
       ),
     );
-    expect(second.items).toHaveLength(24);
+    expect(second.items).toHaveLength(20);
     const third = await run((tx) =>
       listPublishedProducts(
         tx,
@@ -507,7 +507,16 @@ describe('search', () => {
         query(`q=${marker}&page=3`, 'search'),
       ),
     );
-    expect(third.items).toHaveLength(0);
+    expect(third.items).toHaveLength(8);
+    const fourth = await run((tx) =>
+      listPublishedProducts(
+        tx,
+        bn,
+        { type: 'search', q: marker },
+        query(`q=${marker}&page=4`, 'search'),
+      ),
+    );
+    expect(fourth.items).toHaveLength(0);
   });
 });
 

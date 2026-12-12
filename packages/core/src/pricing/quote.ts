@@ -235,6 +235,7 @@ export interface QuoteLine {
   title: Localized;
   slugs: Localized;
   optionLabels: Localized[];
+  optionNames: Localized[];
   sku: string | null;
   image: StoreImage | null;
   unitPrice: number;
@@ -330,6 +331,7 @@ export async function quote(tx: TenantTx, input: QuoteInput): Promise<Quote> {
         title: {},
         slugs: {},
         optionLabels: [],
+        optionNames: [],
         sku: null,
         image: null,
         unitPrice: 0,
@@ -362,6 +364,7 @@ export async function quote(tx: TenantTx, input: QuoteInput): Promise<Quote> {
       title: v.title,
       slugs: v.slugs,
       optionLabels: v.optionLabels,
+      optionNames: v.optionNames,
       sku: v.sku,
       image: v.image,
       unitPrice,

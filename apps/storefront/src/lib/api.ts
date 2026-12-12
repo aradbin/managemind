@@ -6,7 +6,9 @@ import type {
   HomeData,
   Listing,
   ListingPageData,
+  ProductCard,
   ProductPageData,
+  StoreBrand,
   StoreCategory,
   StoreCollection,
   StoreLayout,
@@ -17,11 +19,14 @@ import type { ListingQuery } from '@managemind/shared/storefront/listing';
 export type { HomeData, Listing, ProductPageData, StoreLayout, StorePage };
 export type CategoryPage = ListingPageData<StoreCategory>;
 export type CollectionPage = ListingPageData<StoreCollection>;
+export type BrandPage = ListingPageData<StoreBrand>;
 export type SearchPage = {
   listing: Listing | null;
   query: ListingQuery;
   /** "Did you mean": only on a search that found nothing (an older API sends none). */
   suggestion?: string | null;
+  /** The store's newest products, beside the results. */
+  latest?: ProductCard[];
 };
 
 export interface PageResponse<T> {

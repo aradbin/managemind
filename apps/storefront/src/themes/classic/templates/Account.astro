@@ -1,191 +1,152 @@
 ---
-// The account page (phase-4-plan §3.11, §3.16): a cached shell whose script
-// asks /api/account who is signed in, then shows sign-in by email code, or
-// the shopper's details, orders and saved addresses.
-import type { StoreMessageKey } from '../../../i18n';
-import { href } from '../../../lib/links';
-import type { PageContext } from '../../../lib/page';
-import AreaField from '../AreaField.astro';
-import ShopPage from '../ShopPage.astro';
+// The shopper's account (theme-replacement-plan D5): the template's account
+// pages, one per URL (/account, /account/orders, /account/orders/{number},
+// /account/addresses, /account/profile), and its login page at
+// /account/sign-in with our sign-in by a code. The pages are cached for
+// everyone, so everything about the shopper is filled in by bridge/account.ts
+// and bridge/sign-in.ts. Ours, in the template's patterns: the address form's
+// fields (name, mobile number, the Area field, the address line, a label),
+// Order again, the order page (components/mm/OrderView, as on tracking), and
+// the sign-in steps.
+import { accountTab } from "@managemind/shared/storefront/urls";
+import type { StoreMessageKey } from "../../../i18n";
+import type { PageContext } from "../../../lib/page";
+import { href } from "../../../lib/links";
+import { pageHead } from "../bridge/server/head";
+import SignInPage from "../components/mm/account/SignInPage.astro";
+import OrderPage from "../components/mm/account/OrderPage.astro";
+import TabsPage from "../components/mm/account/TabsPage.astro";
+import { route } from "../lib/route";
+import { trans } from "../lib/trans";
 
 interface Props {
-  ctx: PageContext;
+    ctx: PageContext;
 }
+
 const { ctx } = Astro.props;
 const { t } = ctx;
-const keys: StoreMessageKey[] = [
-  'account.codeSent',
-  'account.codeSentPhone',
-  'account.usePhone',
-  'account.useEmail',
-  'account.otherPhone',
-  'account.otherEmail',
-  'account.phone',
-  'checkout.badPhone',
-  'account.badCode',
-  'account.tooMany',
-  'account.hello',
-  'account.saved',
-  'account.noOrders',
-  'account.ordered',
-  'track.orderNumber',
-  'account.reorder',
-  'account.reorderLabel',
-  'account.reordered',
-  'account.reorderSkipped',
-  'cart.view',
-  'account.default',
-  'account.delete',
-  'account.addAddress',
-  'account.makeDefaultShort',
-  'account.deleteLabel',
-  'account.deleted',
-  'account.undo',
-  'checkout.areaPick',
-  'checkout.areaNone',
-  'checkout.required',
-  'checkout.badPhone',
-  'checkout.badEmail',
-  'checkout.check',
-  'cart.error',
-  'status.pending',
-  'status.confirmed',
-  'status.processing',
-  'status.completed',
-  'status.cancelled',
+const tab = accountTab(Astro.url.pathname) ?? "dashboard";
+const number = tab === "order" ? decodeURIComponent(Astro.url.pathname.split("/").filter(Boolean).at(-1) ?? "") : "";
+const my = trans("storefront::account.pages.my_account");
+const titles = {
+    dashboard: trans("storefront::account.pages.dashboard"),
+    orders: trans("storefront::account.pages.my_orders"),
+    order: trans("storefront::account.view_order.view_order"),
+    addresses: trans("storefront::account.pages.my_addresses"),
+    profile: trans("storefront::account.pages.my_profile"),
+    wishlist: trans("storefront::account.pages.my_wishlist"),
+    "sign-in": t("account.signIn"),
+};
+const title = titles[tab];
+const head = pageHead(ctx, { title, route: () => ({ kind: "account" }), noindex: true });
+const routes = {
+    dashboard: "account.dashboard.index",
+    orders: "account.orders.index",
+    order: "account.orders.show",
+    addresses: "account.addresses.index",
+    profile: "account.profile.edit",
+    wishlist: "account.wishlist.index",
+    "sign-in": "login",
+};
+
+const signInKeys: StoreMessageKey[] = [
+    "checkout.badEmail",
+    "checkout.badPhone",
+    "checkout.check",
+    "account.codeSent",
+    "account.codeSentPhone",
+    "account.badCode",
+    "account.tooMany",
 ];
+const keys: StoreMessageKey[] = [
+    "checkout.required",
+    "checkout.badPhone",
+    "checkout.areaPick",
+    "account.items",
+    "account.welcome",
+    "account.welcomeBack",
+    "account.inProgress",
+    "account.reordered",
+    "account.reorderSkipped",
+    "account.saved",
+    "status.pending",
+    "status.confirmed",
+    "status.processing",
+    "status.completed",
+    "status.cancelled",
+];
+// The order page: the tracking page's messages (templates/Track.astro).
+const orderKeys: StoreMessageKey[] = [
+    "track.notFound",
+    "track.orderNumber",
+    "track.cancelConfirm",
+    "track.cancelled",
+    "track.waiting",
+    "track.expectLater",
+    "track.expected",
+    "track.deliveredOn",
+    "track.payCod",
+    "track.paid",
+    "pay.due",
+    "pay.now",
+    "delivery.not_shipped",
+    "delivery.partially_shipped",
+    "delivery.shipped",
+    "delivery.delivered",
+    "delivery.failed",
+    "shipment.shipped",
+    "shipment.delivered",
+    "shipment.failed",
+    "shipment.returned",
+    "shipment.booked",
+    "shipment.in_transit",
+    "courier.booked",
+    "courier.picked_up",
+    "courier.in_transit",
+    "courier.on_hold",
+    "courier.delivered",
+    "courier.partial_delivered",
+    "courier.returning",
+    "courier.returned",
+    "courier.cancelled",
+    "step.placed",
+    "step.confirmed",
+    "step.confirmedNote",
+    "step.waitingNote",
+    "step.prepared",
+    "step.preparedNote",
+    "step.onTheWay",
+    "step.onTheWayNote",
+    "step.delivered",
+    "step.deliveredNote",
+    "cart.subtotal",
+    "cart.discount",
+    "cart.delivery",
+    "cart.free",
+    "cart.vat",
+    "return.until",
+    "return.notReturnable",
+    "return.pickItems",
+    "return.pickReason",
+    "return.tooManyPhotos",
+    "return.tooMany",
+    "return.uploadFailed",
+    "return.sent",
+];
+
+const breadcrumb = tab === "dashboard"
+    ? [{ label: my }]
+    : tab === "order"
+      ? [
+            { label: my, url: route("account.dashboard.index") },
+            { label: titles.orders, url: route("account.orders.index") },
+            { label: trans("storefront::account.orders.view_order") },
+        ]
+      : [{ label: my, url: route("account.dashboard.index") }, { label: title }];
+
 ---
-
-<ShopPage ctx={ctx} kind="account" title={t('account.title')} keys={keys}>
-  <div class="account-page">
-    <div class="account-head">
-      <div>
-        <h1>{t('account.title')}</h1>
-        <p class="muted" data-hello hidden></p>
-      </div>
-      <button type="button" class="button outline-primary" data-sign-out hidden>{t('account.signOut')}</button>
-    </div>
-    <noscript><p>{t('cart.noscript')}</p></noscript>
-    <p class="notice" data-notice role="alert" hidden></p>
-
-    <div class="signin-grid" data-signin hidden>
-    <section class="track-card">
-      <p class="muted">{t('account.signInIntro')}</p>
-      <form class="track" data-email-form novalidate>
-        <div class="field">
-          <label for="a-email">{t('account.email')}</label>
-          <input id="a-email" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="a-email-e" />
-          <p class="field-error" id="a-email-e"></p>
-        </div>
-        <button type="submit" class="button">{t('account.sendCode')}</button>
-      </form>
-      <form class="track" data-phone-form novalidate hidden>
-        <div class="field">
-          <label for="a-signin-phone">{t('account.phone')}</label>
-          <input id="a-signin-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" aria-describedby="a-signin-phone-e" />
-          <p class="field-error" id="a-signin-phone-e"></p>
-        </div>
-        <button type="submit" class="button">{t('account.sendCode')}</button>
-      </form>
-      <div data-turnstile></div>
-      <p><button type="button" class="link-button" data-switch-signin hidden></button></p>
-      <form class="track" data-code-form novalidate hidden>
-        <p data-code-sent aria-live="polite"></p>
-        <div class="field">
-          <label for="a-code">{t('account.code')}</label>
-          <input id="a-code" name="otp" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" aria-describedby="a-code-e" />
-          <p class="field-error" id="a-code-e"></p>
-        </div>
-        <button type="submit" class="button">{t('account.signIn')}</button>
-        <button type="button" class="link-button" data-other-email>{t('account.otherEmail')}</button>
-      </form>
-    </section>
-    <aside class="why">
-      <h2>{t('account.why')}</h2>
-      <ul class="trust" role="list">
-        {['account.perk1', 'account.perk2', 'account.perk3'].map((k) => (
-          <li>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
-            <span>{t(k as 'account.perk1')}</span>
-          </li>
-        ))}
-      </ul>
-      <p class="guest-box">{t('account.guest')} <a href={href(ctx.link, { kind: 'track' })}>{t('track.title')}</a></p>
-    </aside>
-    </div>
-
-    <div class="account-grid" data-account hidden>
-      <nav class="account-tabs" aria-label={t('account.title')}>
-        <ul role="list">
-          <li><a href="#orders" data-tab="orders" aria-current="true">{t('account.orders')}</a></li>
-          <li><a href="#addresses" data-tab="addresses">{t('account.addresses')}</a></li>
-          <li><a href="#details" data-tab="details">{t('account.profile')}</a></li>
-        </ul>
-      </nav>
-      <div class="account-panels">
-      <section id="orders" data-panel="orders">
-      <h2>{t('account.orders')}</h2>
-      <div data-orders aria-live="polite"></div>
-      <p class="hint">{t('account.guest')} <a href={href(ctx.link, { kind: 'track' })}>{t('track.title')}</a></p>
-      </section>
-
-      <section id="details" data-panel="details">
-      <h2>{t('account.profile')}</h2>
-      <form class="track track-card" data-profile novalidate>
-        <div class="field">
-          <label for="a-name">{t('account.name')}</label>
-          <input id="a-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="a-name-e" />
-          <p class="field-error" id="a-name-e"></p>
-        </div>
-        <div class="field">
-          <label for="a-phone">{t('account.phone')}</label>
-          <input id="a-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="a-phone-e" />
-          <p class="field-error" id="a-phone-e"></p>
-        </div>
-        <button type="submit" class="button">{t('account.save')}</button>
-        <p class="muted small" data-profile-saved role="status"></p>
-      </form>
-      </section>
-
-      <section id="addresses" data-panel="addresses">
-      <h2>{t('account.addresses')}</h2>
-      {/* "Address deleted." with Undo (design/storefront-redesign: Account). */}
-      <div class="undo-bar" data-undo role="status"></div>
-      <ul class="address-cards" role="list" data-addresses></ul>
-      <p class="muted" data-no-addresses hidden>{t('account.noAddresses')}</p>
-      <form class="address-form" data-address novalidate hidden aria-labelledby="ad-title">
-        <h3 id="ad-title">{t('account.addAddress')}</h3>
-        <div class="field-row">
-          <div class="field">
-            <label for="ad-name">{t('account.name')}</label>
-            <input id="ad-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="ad-name-e" />
-            <p class="field-error" id="ad-name-e"></p>
-          </div>
-          <div class="field">
-            <label for="ad-phone">{t('account.phone')}</label>
-            <input id="ad-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required aria-describedby="ad-phone-e" />
-            <p class="field-error" id="ad-phone-e"></p>
-          </div>
-        </div>
-        <AreaField ctx={ctx} prefix="ad" />
-        <div class="field">
-          <label for="ad-line">{t('checkout.line')}</label>
-          <textarea id="ad-line" name="line" rows="2" maxlength="250" autocomplete="street-address" required aria-describedby="ad-line-e"></textarea>
-          <p class="field-error" id="ad-line-e"></p>
-        </div>
-        <div class="field">
-          <label for="ad-label">{t('account.label')} <span class="muted">{t('checkout.optional')}</span></label>
-          <input id="ad-label" name="label" maxlength="40" />
-        </div>
-        <label class="choice"><input type="checkbox" name="isDefault" /> <span>{t('account.makeDefault')}</span></label>
-        <p class="address-actions">
-          <button type="submit" class="button">{t('account.save')}</button>
-          <button type="button" class="button outline" data-address-cancel>{t('account.cancel')}</button>
-        </p>
-      </form>
-      </section>
-      </div>
-    </div>
-  </div>
-  <script src="../scripts/account.ts"></script>
-</ShopPage>
+{tab === "sign-in" && <SignInPage head={head} keys={signInKeys} trackHref={href(ctx.link, { kind: "track" })} />}
+{tab === "order" && <OrderPage head={head} keys={[...keys, ...orderKeys]} number={number} breadcrumb={breadcrumb} />}
+{(tab === "dashboard" || tab === "orders" || tab === "addresses" || tab === "profile" || tab === "wishlist") && (
+    <TabsPage tab={tab} route={routes[tab]} title={title} head={head} keys={keys} breadcrumb={breadcrumb} />
+)}

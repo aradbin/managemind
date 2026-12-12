@@ -1,0 +1,29 @@
+{
+    "billing": {
+        "first_name": "নামের প্রথম অংশ",
+        "last_name": "নামের শেষ অংশ",
+        "address_1": "ঠিকানা",
+        "address_2": "ঠিকানা (ঐচ্ছিক)",
+        "city": "শহর",
+        "zip": "পোস্টকোড",
+        "country": "দেশ",
+        "state": "বিভাগ / জেলা"
+    },
+    "shipping": {
+        "first_name": "নামের প্রথম অংশ",
+        "last_name": "নামের শেষ অংশ",
+        "address_1": "ঠিকানা",
+        "address_2": "ঠিকানা (ঐচ্ছিক)",
+        "city": "শহর",
+        "zip": "পোস্টকোড",
+        "country": "দেশ",
+        "state": "বিভাগ / জেলা"
+    },
+    "street_address": "রাস্তার ঠিকানা",
+    "customer_email": "ইমেইল",
+    "customer_phone": "ফোন",
+    "create_an_account": "অ্যাকাউন্ট খুলবেন?",
+    "password": "পাসওয়ার্ড",
+    "ship_to_a_different_address": "অন্য ঠিকানায় পাঠান",
+    "order_note": "অর্ডার নোট"
+}

@@ -29,6 +29,7 @@ import {
 } from '@managemind/core';
 import { DEMO_TENANTS } from '@managemind/db/seed';
 import { permissionsOf } from '@managemind/shared';
+import type { ThemePreset } from '@managemind/shared/storefront';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 
@@ -46,7 +47,7 @@ interface DemoProduct {
 
 interface DemoStore {
   slug: string;
-  preset: 'fashion' | 'grocery' | 'general';
+  preset: ThemePreset;
   /** Each category's SKU prefix goes on its products' SKUs. */
   categories: (Text & { sku: string })[];
   brands: Text[];

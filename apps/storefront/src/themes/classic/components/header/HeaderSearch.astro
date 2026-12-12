@@ -1,0 +1,301 @@
+---
+// layouts/header/header_search.blade.php
+import Icon from "../Icon.astro";
+import Dropdown from "../dropdown/Dropdown.astro";
+import DropdownItem from "../dropdown/DropdownItem.astro";
+import MostSearched from "./MostSearched.astro";
+import { site } from "../../lib/data";
+import { trans, js, jsonEncode } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+// request('query') and request('category'): the search page's own words.
+const params = pageCtx().url.searchParams;
+const searchQuery = params.get("q") ?? "";
+const searchCategory = params.get("category") ?? "";
+---
+<div
+    x-data={`HeaderSearch({
+        categories: ${jsonEncode(site.searchCategories)},
+        initialQuery: ${js(searchQuery)},
+        initialCategory: ${js(searchCategory)}
+    })`}
+    class="grow px-10 lg:max-w-320 max-lg:ms-auto max-lg:grow-0 max-lg:p-0"
+>
+    <div
+        class="invisible fixed inset-0 z-200 bg-black/50 opacity-0 backdrop-blur-[2px] transition-[opacity,visibility] duration-300 ease-out"
+        :class="(showSuggestions || showMiniSearch) && 'visible! opacity-100!'"
+        @click="showMiniSearch = false"
+    >
+    </div>
+
+    <div
+        class="relative z-202 min-w-0 rounded-default p-1.25 transition-all duration-150 max-lg:static max-lg:ms-auto max-lg:flex max-lg:h-full max-lg:grow-0 max-lg:items-center max-lg:p-0"
+        @click.away="hideSuggestions"
+    >
+        <div class="relative" :class="hasAnySuggestion && 'z-202'">
+            <form autocomplete="on" @submit.prevent="search">
+                <div
+                    class="relative flex h-12.5 items-center rounded-full border border-neutral-200 bg-neutral-50 ps-6 pe-1.25 transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 has-[input:focus]:bg-white max-lg:hidden group-data-[sticky=true]/header:h-11.5"
+                    :class="showSuggestions && 'border-neutral-300 bg-white!'"
+                >
+                    <input
+                        type="text"
+                        name="query"
+                        class="block h-full w-full min-w-0 appearance-none border-0 bg-transparent pe-3 text-[15px] leading-normal text-neutral-900 outline-0 placeholder:text-sm placeholder:text-neutral-400"
+                        autocomplete="on"
+                        placeholder={trans("storefront::layouts.what_are_you_looking_for")}
+                        @focus="showExistingSuggestions"
+                        @keydown.escape="hideSuggestions"
+                        @keydown.down="nextSuggestion"
+                        @keydown.up="prevSuggestion"
+                        x-model="form.query"
+                    />
+
+                    <div class="flex shrink-0 items-center">
+                        <span class="me-1 h-6 w-px bg-neutral-200"></span>
+
+                        <Dropdown
+                            tag="div"
+                            class="z-202"
+                            selectedExpression="getCategoryNameBySlug(initialCategory)"
+                            menuClass="top-10"
+                            triggerClass="h-8 max-w-50 rounded-full px-3 text-sm! text-neutral-700! whitespace-nowrap transition-colors duration-150 hover:bg-neutral-900/5"
+                            triggerAttrs={{ ":class": "skeleton && 'skeleton min-w-36.25'" }}
+                        >
+                            <Fragment slot="trigger">
+                                <span class="truncate leading-5 capitalize" x-text={`selected || '${trans("storefront::layouts.all_categories")}'`}>{trans("storefront::layouts.all_categories")}</span>
+
+                                <Icon name="chevron-down" class="ms-1.5 size-3.5 shrink-0 text-neutral-400" />
+                            </Fragment>
+
+                            <DropdownItem
+                                active="selected === ''"
+                                @click="
+                                    open = false;
+
+                                    if (selected !== '') {
+                                        changeCategory();
+                                    }
+
+                                    selected = '';
+                                "
+                            >
+                                {trans("storefront::layouts.all_categories")}
+                            </DropdownItem>
+
+                            <template x-for="(category, index) in categories" :key="index">
+                                <DropdownItem
+                                    active="category.name === selected"
+                                    @click="
+                                        open = false;
+
+                                        if (selected !== category.name) {
+                                            changeCategory(category.slug);
+                                        }
+
+                                        selected = category.name;
+                                    "
+                                >
+                                    <span x-text="category.name"></span>
+                                </DropdownItem>
+                            </template>
+                        </Dropdown>
+
+                        <button
+                            type="submit"
+                            class="ms-1 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white shadow-sm transition-[background-color,scale] duration-150 hover:bg-primary-hover active:scale-95 xl:px-5 group-data-[sticky=true]/header:h-9"
+                            aria-label={trans("storefront::layouts.search")}
+                        >
+                            <Icon name="search" class="size-4" />
+
+                            <span class="max-xl:hidden">{trans("storefront::layouts.search")}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    class="flex size-9 cursor-pointer items-center justify-center rounded-lg text-neutral-800 transition-colors duration-150 active:bg-neutral-900/5 lg:hidden [-webkit-tap-highlight-color:transparent]"
+                    role="button"
+                    tabindex="0"
+                    aria-label={trans("storefront::layouts.search")}
+                    :class="showMiniSearch && 'invisible'"
+                    @click="showMiniSearch = true"
+                    @keydown.enter.prevent="showMiniSearch = true"
+                    @keydown.space.prevent="showMiniSearch = true"
+                >
+                    <Icon name="search" class="size-5.5" />
+                </div>
+            </form>
+        </div>
+
+        <div
+            class="group/mini-search pointer-events-none absolute inset-0 flex items-center opacity-0 transition-opacity duration-150 lg:hidden"
+            :class="showMiniSearch && 'pointer-events-auto! z-301 opacity-100!'"
+            :data-mini-search="showMiniSearch"
+        >
+            <form autocomplete="on" class="flex w-full items-center gap-1.5" @submit.prevent="search">
+                <button
+                    type="button"
+                    class="flex size-8 shrink-0 -translate-x-3 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-800 opacity-0 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.35)] transition-[background-color,opacity,translate] duration-300 ease-out active:bg-neutral-100 rtl:translate-x-3 rtl:-scale-x-100 group-data-[mini-search=true]/mini-search:translate-x-0 group-data-[mini-search=true]/mini-search:opacity-100 group-data-[mini-search=true]/mini-search:delay-100 motion-reduce:transition-none"
+                    aria-label={trans("storefront::layouts.back")}
+                    @click="showMiniSearch = false"
+                >
+                    <Icon name="arrow-left" class="size-4" />
+                </button>
+
+                <div class="relative flex h-11 min-w-0 grow origin-right translate-x-6 scale-95 items-center rounded-full bg-white ps-4 pe-1 opacity-0 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.35)] transition-[opacity,translate,scale] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] rtl:origin-left rtl:-translate-x-6 group-data-[mini-search=true]/mini-search:translate-x-0 group-data-[mini-search=true]/mini-search:scale-100 group-data-[mini-search=true]/mini-search:opacity-100 motion-reduce:transition-none">
+                    <Icon name="search" class="size-4.5 shrink-0 text-neutral-400" />
+
+                    <input
+                        x-ref="miniSearchInput"
+                        type="search"
+                        enterkeyhint="search"
+                        name="query"
+                        class="block h-full w-full min-w-0 appearance-none border-0 bg-transparent px-2.5 text-[15px] leading-normal text-neutral-900 outline-0 placeholder:text-sm placeholder:text-neutral-400 [&::-webkit-search-cancel-button]:hidden"
+                        autocomplete="on"
+                        placeholder={trans("storefront::layouts.what_are_you_looking_for")}
+                        :value="form.query"
+                        @input="form.query = $event.target.value"
+                        @focus="showExistingSuggestions"
+                        @keydown.escape="hideSuggestions"
+                        @keydown.down="nextSuggestion"
+                        @keydown.up="prevSuggestion"
+                    />
+
+                    <button
+                        type="button"
+                        x-cloak
+                        x-show="form.query"
+                        class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors duration-150 active:bg-neutral-900/5"
+                        aria-label={trans("storefront::layouts.clear")}
+                        @click="form.query = ''; $refs.miniSearchInput.focus()"
+                    >
+                        <Icon name="x" class="size-4" />
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div
+            x-cloak
+            x-show="shouldShowSuggestions"
+            class="absolute inset-x-0 top-[calc(100%+4px)] z-201 overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-[0_20px_48px_-16px_rgba(0,0,0,0.25)] max-lg:top-[calc(100%+2px)] max-lg:z-302"
+            :class="!showMiniSearch && 'max-lg:hidden'"
+        >
+            <div
+                class="custom-scrollbar max-h-106.25 overflow-y-auto p-2 [--scrollbar-size:3px] max-lg:max-h-[calc(100dvh-200px)]"
+                x-ref="searchSuggestionsInner"
+            >
+                <template x-if="hasAnyCategorySuggestion">
+                    <div class="mb-2">
+                        <h6 class="px-3 pt-2 pb-1.5 text-[11px] font-medium tracking-wider text-neutral-400 uppercase">
+                            {trans("storefront::layouts.category_suggestions")}
+                        </h6>
+
+                        <ul class="flex flex-wrap gap-1.5 px-3 pb-1">
+                            <template
+                                x-for="category in suggestions.categories"
+                                :key="category.slug"
+                            >
+                                <li
+                                    :data-slug="category.slug"
+                                    @mouseover="changeActiveSuggestion(category)"
+                                    @mouseleave="clearActiveSuggestion"
+                                >
+                                    <a
+                                        :href="category.url"
+                                        class="block max-w-60 truncate rounded-full border px-3 py-1 text-[13px] leading-5 transition-colors duration-150"
+                                        :class="isActiveSuggestion(category) ? 'border-primary bg-primary/8 text-primary' : 'border-neutral-200 text-neutral-600'"
+                                        x-text="category.name"
+                                        @click="hideSuggestions"
+                                    >
+                                    </a>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+
+                <div>
+                    <h6 class="px-3 pt-2 pb-1.5 text-[11px] font-medium tracking-wider text-neutral-400 uppercase">
+                        {trans("storefront::layouts.product_suggestions")}
+                    </h6>
+
+                    <ul>
+                        <template
+                            x-for="product in suggestions.products"
+                            :key="product.slug"
+                        >
+                            <li
+                                class="rounded-xl transition-colors duration-150"
+                                :class="isActiveSuggestion(product) && 'bg-neutral-100/70'"
+                                :data-slug="product.slug"
+                                @mouseover="changeActiveSuggestion(product)"
+                                @mouseleave="clearActiveSuggestion"
+                            >
+                                <a
+                                    :href="product.url"
+                                    class="relative flex items-center gap-3.5 px-3 py-2"
+                                    @click="hideSuggestions"
+                                >
+                                    <div class="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-white">
+                                        <template x-if="hasBaseImage(product)">
+                                            <img
+                                                :src="baseImage(product)"
+                                                :alt="product.name"
+                                                class="absolute inset-0 m-auto max-h-full max-w-full"
+                                            />
+                                        </template>
+
+                                        <template x-if="!hasBaseImage(product)">
+                                            <Icon name="image" class="size-7.5 text-neutral-300" />
+                                        </template>
+                                    </div>
+
+                                    <div class="min-w-0 grow">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <h6
+                                                class="truncate text-sm leading-5 font-normal text-neutral-800 [&_em]:font-semibold [&_em]:text-neutral-900 [&_em]:not-italic"
+                                                x-html="product.name"
+                                            ></h6>
+
+                                            <template x-if="product.is_out_of_stock">
+                                                <span class="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] leading-4 font-medium text-red-500">
+                                                    {trans("storefront::product_card.out_of_stock")}
+                                                </span>
+                                            </template>
+                                        </div>
+
+                                        <div
+                                            class="mt-0.5 flex items-baseline text-sm leading-5 font-medium text-primary [&_.previous-price]:text-xs [&_.previous-price]:font-normal [&_.previous-price]:text-neutral-400 [&_.previous-price]:line-through [&_.special-price]:me-2"
+                                            x-html="product.formatted_price"
+                                        ></div>
+                                    </div>
+
+                                    <Icon name="chevron-right" class="size-4 shrink-0 text-neutral-400 opacity-0 transition-opacity duration-150 rtl:-scale-x-100" :class="isActiveSuggestion(product) && 'opacity-100'" />
+                                </a>
+                            </li>
+                        </template>
+                    </ul>
+                </div>
+            </div>
+
+            <template x-if="suggestions.remaining !== 0">
+                <a
+                    :href="moreResultsUrl"
+                    class="block border-t border-neutral-100 bg-neutral-50/70 py-2.5 text-center text-[13px] font-medium text-neutral-500 transition-colors duration-150 hover:text-primary"
+                    x-text="
+                        trans('storefront::layouts.more_results', {
+                            count: suggestions.remaining
+                        })
+                    "
+                    @click="hideSuggestions"
+                >
+                </a>
+            </template>
+        </div>
+    </div>
+
+    <MostSearched />
+</div>
+

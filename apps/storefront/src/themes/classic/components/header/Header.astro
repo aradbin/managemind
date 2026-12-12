@@ -1,0 +1,82 @@
+---
+// layouts/header.blade.php
+import Icon from "../Icon.astro";
+import HeaderIcon from "./HeaderIcon.astro";
+import HeaderSearch from "./HeaderSearch.astro";
+import NotificationBell from "./NotificationBell.astro";
+import { site } from "../../lib/data";
+import { route, url, isRoute } from "../../lib/route";
+import { trans } from "../../lib/trans";
+
+const currentRoute: string = (Astro.locals as any).route ?? "";
+const logo = site.logo ? url(site.logo) : null;
+---
+<header x-ref="header" x-data="Header" class="relative z-14 max-lg:sticky max-lg:top-0 max-lg:min-w-80">
+    <div
+        class="group/header max-lg:border-b max-lg:border-neutral-200"
+        :class="isStickyHeader
+            ? 'fixed inset-x-0 top-0 z-180 min-w-80 animate-slide-down border-b border-neutral-200/80 shadow-[0_4px_16px_rgba(0,0,0,0.04)] before:absolute before:inset-0 before:-z-1 before:bg-white/90 before:backdrop-blur-xl before:backdrop-saturate-150'
+            : 'bg-white'"
+        :style="{ '--sticky-height': stickyHeight + 'px' }"
+        :data-sticky="isStickyHeader"
+    >
+        <div class="container py-5.5 max-lg:py-0 group-data-[sticky=true]/header:py-1">
+            <div class="relative flex items-start justify-between max-lg:h-15 max-lg:items-center group-data-[sticky=true]/header:items-center">
+                <div class="flex items-center transition-opacity duration-150 group-has-[[data-mini-search]]/header:invisible group-has-[[data-mini-search]]/header:opacity-0">
+                    <button
+                        type="button"
+                        class="-ms-2 flex size-10 cursor-pointer items-center justify-center rounded-lg text-neutral-800 transition-colors duration-150 active:bg-neutral-900/5 lg:hidden [-webkit-tap-highlight-color:transparent]"
+                        aria-label={trans("storefront::layouts.menu")}
+                        @click="$store.layout.openSidebarMenu()"
+                    >
+                        <Icon name="menu" class="size-6" />
+                    </button>
+
+                    <a
+                        href={route("home")}
+                        class="flex items-center h-15 w-66.5 overflow-hidden pe-3.75 max-[1100px]:w-57.5 max-lg:h-8 max-lg:w-auto max-lg:max-w-45 group-data-[sticky=true]/header:h-12.5"
+                    >
+                        {logo === null ? (
+                            <span class="text-2xl font-semibold text-primary">{site.storeName}</span>
+                        ) : (
+                            <img src={logo} alt={site.storeName ?? "Logo"} class="h-10 max-h-full w-auto" />
+                        )}
+                    </a>
+                </div>
+
+                <HeaderSearch />
+
+                <div class="flex h-15 items-center justify-end gap-5 ps-3.75 transition-opacity duration-150 max-lg:h-auto max-lg:gap-2 max-lg:ps-0 group-data-[sticky=true]/header:h-12.5 group-has-[[data-mini-search]]/header:invisible group-has-[[data-mini-search]]/header:opacity-0">
+                    <HeaderIcon
+                        icon="repeat"
+                        href={route("compare.index")}
+                        label={trans("storefront::layouts.compare")}
+                        count="$store.compare.count"
+                        fallback={0}
+                    />
+
+                    {site.accounts && (
+                        <HeaderIcon
+                            icon="heart"
+                            href={route("account.wishlist.index")}
+                            label={trans("storefront::product_card.wishlist")}
+                            count="$store.wishlist.count"
+                            fallback={0}
+                        />
+                    )}
+
+                    {!isRoute(currentRoute, "home", "account.*") && <NotificationBell />}
+
+                    <HeaderIcon
+                        icon="shopping-cart"
+                        href={route("cart.index")}
+                        label={trans("storefront::layouts.cart")}
+                        count="$store.cart.quantity"
+                        fallback={0}
+                        @click="$store.layout.openSidebarCart($event)"
+                    />
+                </div>
+            </div>
+        </div>
+    </div>
+</header>

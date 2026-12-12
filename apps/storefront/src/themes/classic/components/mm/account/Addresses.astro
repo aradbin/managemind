@@ -1,0 +1,288 @@
+---
+// account/addresses/index.blade.php; bridge/account.ts. Ours (D5): the
+// address is a name, a mobile number, the Area field (the checkout's search,
+// in the template's Input), the address line and an optional label.
+import Panel from "../../Panel.astro";
+import Icon from "../../Icon.astro";
+import Field from "../../form/Field.astro";
+import Input from "../../form/Input.astro";
+import Checkbox from "../../form/Checkbox.astro";
+import { pageCtx } from "../../../../../lib/request-scope";
+import { route } from "../../../lib/route";
+import { trans } from "../../../lib/trans";
+
+const { t } = pageCtx();
+const title = Astro.props.title as string;
+const primary = "relative flex h-10 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65";
+const outline = "relative flex h-10 cursor-pointer items-center justify-center rounded-full border border-neutral-200 px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary";
+const error = (field: string) => (
+    `<template x-if="errors.has('${field}')"><span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.get('${field}')"></span></template>`
+);
+---
+<div
+    x-effect="document.body.classList.toggle('overflow-hidden', formOpen || deleting !== null)"
+    @keydown.escape.window="formOpen ? cancel() : closeDelete()"
+>
+    <Panel title={title}>
+        <div x-cloak x-show="ready" class="p-6.25 max-lg:p-5">
+            <template x-if="addresses.length">
+                <div class="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+                    <template x-for="address in addresses" :key="address.id">
+                        <address
+                            class="flex flex-col rounded-xl border px-5 py-4 not-italic transition-colors duration-150"
+                            :class="address.isDefault ? 'border-primary bg-primary/3' : 'cursor-pointer border-neutral-200 hover:border-primary/40'"
+                            @click="changeDefaultAddress(address)"
+                        >
+                            <div class="mb-3 flex items-start justify-between gap-3">
+                                <span class="truncate text-base font-medium text-neutral-900" x-text="address.label || address.name"></span>
+
+                                <div class="-me-2 -mt-1 flex shrink-0 gap-0.5" @click.stop>
+                                    <button
+                                        type="button"
+                                        aria-label={trans("storefront::account.addresses.edit")}
+                                        class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-primary/10 hover:text-primary disabled:pointer-events-none disabled:opacity-65"
+                                        @click="edit(address)"
+                                    >
+                                        <Icon name="square-pen" class="size-4.5" />
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        aria-label={trans("storefront::account.addresses.delete")}
+                                        class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-red-50 hover:text-red-500 disabled:pointer-events-none disabled:opacity-65"
+                                        @click="askDelete(address)"
+                                    >
+                                        <Icon name="trash-2" class="size-4.5" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-1 items-end justify-between gap-3">
+                                <div class="flex flex-col text-sm/6 text-neutral-600">
+                                    <template x-if="address.label">
+                                        <span x-text="address.name"></span>
+                                    </template>
+
+                                    <span x-text="phoneText(address)"></span>
+                                    <span x-text="address.line"></span>
+                                    <span x-text="place(address)"></span>
+                                </div>
+
+                                <template x-if="address.isDefault">
+                                    <span class="-me-1 shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                                        {trans("storefront::account.addresses.default")}
+                                    </span>
+                                </template>
+                            </div>
+                        </address>
+                    </template>
+                </div>
+            </template>
+
+            <template x-if="!addresses.length">
+                <p class="text-neutral-600">{trans("storefront::account.addresses.empty")}</p>
+            </template>
+
+            <button
+                type="button"
+                class={`${outline} mt-5 max-sm:w-full`}
+                @click="openNew"
+            >
+                {trans("storefront::account.addresses.add_new_address")}
+            </button>
+        </div>
+    </Panel>
+
+    <div
+        x-show="formOpen"
+        x-cloak
+        x-transition:leave="duration-200"
+        class="fixed inset-0 z-190 flex items-center justify-center p-4"
+    >
+        <div
+            x-show="formOpen"
+            x-transition:enter="transition-opacity duration-200 ease-[ease]"
+            x-transition:enter-start="opacity-0"
+            x-transition:leave="transition-opacity duration-200 ease-[ease]"
+            x-transition:leave-end="opacity-0"
+            aria-hidden="true"
+            class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            @click="cancel"
+        ></div>
+
+        <div
+            x-show="formOpen"
+            x-transition:enter="transition duration-200 ease-[ease]"
+            x-transition:enter-start="scale-95 opacity-0"
+            x-transition:leave="transition duration-200 ease-[ease]"
+            x-transition:leave-end="scale-95 opacity-0"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="address-form-title"
+            class="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl outline-none"
+        >
+            <div class="flex shrink-0 items-center justify-between border-b border-neutral-200 px-6.25 py-4 max-sm:px-5">
+                <h4
+                    id="address-form-title"
+                    class="text-lg"
+                    x-text={`editing ? ${JSON.stringify(trans("storefront::account.addresses.edit_address"))} : ${JSON.stringify(trans("storefront::account.addresses.new_address"))}`}
+                ></h4>
+
+                <button
+                    type="button"
+                    aria-label={trans("storefront::account.addresses.close")}
+                    class="-me-2 flex size-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-neutral-100 hover:text-neutral-900"
+                    @click="cancel"
+                >
+                    <Icon name="x" class="size-5" />
+                </button>
+            </div>
+
+            <form class="flex min-h-0 flex-1 flex-col" novalidate @submit.prevent="save" @input="errors.clear($event.target.name)">
+                <div class="grid min-h-0 flex-1 overflow-y-auto px-6.25 pt-6.25 pb-1.25 max-sm:px-5 md:grid-cols-2 md:gap-x-5">
+                    <Field label={t("checkout.name")} for="address-name" required>
+                        <Input type="text" name="name" id="address-name" autocomplete="name" x-model="form.name" />
+                        <Fragment set:html={error("name")} />
+                    </Field>
+
+                    <Field label={t("account.phone")} for="address-phone" required>
+                        <Input type="tel" name="phone" id="address-phone" inputmode="tel" autocomplete="tel" maxlength="20" x-model="form.phone" />
+                        <Fragment set:html={error("phone")} />
+                    </Field>
+
+                    <div class="md:col-span-2">
+                        <Field label={t("checkout.area")} for="address-area" required>
+                            <div class="relative" @click.outside="area.open = false">
+                                <Input
+                                    type="text"
+                                    name="area_id"
+                                    id="address-area"
+                                    autocomplete="off"
+                                    role="combobox"
+                                    aria-autocomplete="list"
+                                    aria-controls="address-area-list"
+                                    :aria-expanded="area.open"
+                                    :aria-activedescendant="area.open && area.active >= 0 ? `address-area-${area.active}` : null"
+                                    x-model="area.query"
+                                    @input="searchArea"
+                                    @keydown.down.prevent="moveArea(1)"
+                                    @keydown.up.prevent="moveArea(-1)"
+                                    @keydown.enter.prevent="pickActiveArea"
+                                    @keydown.escape.stop="area.open = false"
+                                />
+
+                                <div
+                                    x-cloak
+                                    x-show="area.open"
+                                    class="absolute inset-x-0 top-[calc(100%+4px)] z-201 overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-[0_20px_48px_-16px_rgba(0,0,0,0.25)]"
+                                >
+                                    <ul id="address-area-list" role="listbox" class="custom-scrollbar max-h-60 overflow-y-auto p-2 [--scrollbar-size:3px]">
+                                        <template x-for="(place, index) in area.results" :key="place.area[0]">
+                                            <li
+                                                :id="`address-area-${index}`"
+                                                role="option"
+                                                :data-area="place.area[0]"
+                                                :aria-selected="index === area.active"
+                                                class="cursor-pointer rounded-xl px-3 py-2 text-sm leading-5 transition-colors duration-150"
+                                                :class="index === area.active && 'bg-neutral-100/70'"
+                                                @mouseover="area.active = index"
+                                                @mousedown.prevent="chooseArea(place)"
+                                            >
+                                                <span class="block truncate text-neutral-900" x-text="place.name"></span>
+                                                <span class="block truncate text-[13px] text-neutral-500" x-text="place.place"></span>
+                                            </li>
+                                        </template>
+
+                                        <template x-if="area.empty">
+                                            <li class="px-3 py-2 text-sm text-neutral-500" x-text={`${JSON.stringify(t("checkout.areaNone"))}.replace('{q}', area.query.trim())`}></li>
+                                        </template>
+                                    </ul>
+                                </div>
+                            </div>
+                            <Fragment set:html={error("area_id")} />
+                        </Field>
+
+                        <Field label={t("checkout.line")} for="address-line" required>
+                            <Input type="text" name="line" id="address-line" autocomplete="street-address" x-model="form.line" />
+                            <Fragment set:html={error("line")} />
+                        </Field>
+                    </div>
+
+                    <Field label={`${t("account.label")} ${t("checkout.optional")}`} for="address-label">
+                        <Input type="text" name="label" id="address-label" maxlength="40" x-model="form.label" />
+                    </Field>
+
+                    <div class="mb-5 flex items-center md:mt-7.5">
+                        <Checkbox id="address-default" name="is_default" x-model="form.is_default">
+                            {t("account.makeDefault")}
+                        </Checkbox>
+                    </div>
+                </div>
+
+                <div class="flex shrink-0 justify-end gap-3 border-t border-neutral-200 px-6.25 py-4 max-sm:flex-col max-sm:px-5">
+                    <button type="button" class={outline} @click="cancel">
+                        {trans("storefront::account.addresses.cancel")}
+                    </button>
+
+                    <button type="submit" class={primary} :class="{ 'btn-loading': loading }" :disabled="loading">
+                        {trans("storefront::account.addresses.save_address")}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div
+        x-show="deleting !== null"
+        x-cloak
+        x-transition:leave="duration-200"
+        class="fixed inset-0 z-190 flex items-center justify-center p-4"
+    >
+        <div
+            x-show="deleting !== null"
+            x-transition:enter="transition-opacity duration-200 ease-[ease]"
+            x-transition:enter-start="opacity-0"
+            x-transition:leave="transition-opacity duration-200 ease-[ease]"
+            x-transition:leave-end="opacity-0"
+            aria-hidden="true"
+            class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            @click="closeDelete"
+        ></div>
+
+        <div
+            x-show="deleting !== null"
+            x-transition:enter="transition duration-200 ease-[ease]"
+            x-transition:enter-start="scale-95 opacity-0"
+            x-transition:leave="transition duration-200 ease-[ease]"
+            x-transition:leave-end="scale-95 opacity-0"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-address-title"
+            class="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white p-6 text-center shadow-xl outline-none"
+        >
+            <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500">
+                <Icon name="trash-2" class="size-6" />
+            </span>
+
+            <h4 id="delete-address-title" class="mt-4 text-lg">{trans("storefront::account.addresses.delete_address")}</h4>
+
+            <p class="mt-2 text-sm/6 text-neutral-600">{trans("storefront::account.addresses.confirm")}</p>
+
+            <div class="mt-6 flex gap-3 max-sm:flex-col-reverse">
+                <button type="button" class={`${outline} flex-1`} @click="closeDelete">
+                    {trans("storefront::account.addresses.cancel")}
+                </button>
+
+                <button
+                    type="button"
+                    class="relative flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full bg-red-500 px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-red-600 disabled:pointer-events-none disabled:opacity-65"
+                    :class="{ 'btn-loading': deleteLoading }"
+                    :disabled="deleteLoading"
+                    @click="confirmDelete"
+                >
+                    {trans("storefront::account.addresses.delete")}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

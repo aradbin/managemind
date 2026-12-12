@@ -1,0 +1,79 @@
+---
+// auth/layout.blade.php: the sign-in screen (/account/sign-in). Like the
+// original, it loads its own stylesheet and only Alpine, not the
+// storefront's JavaScript. Our head (SEO, noindex, self-hosted fonts, theme
+// colour) and the #mm-shop JSON for the bridge's sign-in script.
+import "../legacy/css/pages/auth/main.css";
+import Icon from "../components/Icon.astro";
+import LanguagePicker from "../components/auth/LanguagePicker.astro";
+import MmHead from "../components/mm/Head.astro";
+import type { StoreMessageKey } from "../../../i18n";
+import type { Head } from "../../../lib/seo";
+import { pageCtx } from "../../../lib/request-scope";
+import { safeJson, shopConfig } from "../bridge/server/shop";
+import { site } from "../lib/data";
+import { route, url } from "../lib/route";
+import { trans } from "../lib/trans";
+
+interface Props {
+    head: Head;
+    /** Messages the page's scripts use (#mm-shop). */
+    keys?: StoreMessageKey[];
+}
+
+const { head, keys = [] } = Astro.props;
+---
+<!DOCTYPE html>
+<html lang={site.locale} dir="ltr">
+    <head>
+        <meta charset="UTF-8">
+        <meta content="width=device-width, initial-scale=1" name="viewport">
+
+        <title>{head.title}</title>
+
+        <meta name="theme-color" content={site.themeColor}>
+
+        <MmHead head={head} />
+
+        <slot name="head" />
+    </head>
+
+    <body class="ltr" dir="ltr">
+        <div class="flex min-h-svh">
+            <div class="sticky top-0 hidden h-svh w-2/5 shrink-0 p-3 lg:block">
+                <div class="relative h-full overflow-hidden rounded-3xl">
+                    <img
+                        src={url("/build/assets/login-page-bg.png")}
+                        alt=""
+                        class="absolute inset-0 size-full object-cover"
+                    >
+                </div>
+            </div>
+
+            <div class="flex min-w-0 flex-1 flex-col p-4 sm:p-6">
+                <div class="flex items-center justify-between">
+                    <a
+                        href={route("home")}
+                        class="flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-neutral-700 transition-colors duration-150 hover:bg-primary/10 hover:text-primary"
+                    >
+                        <Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />
+
+                        {trans("storefront::404.back_to_home")}
+                    </a>
+
+                    <LanguagePicker />
+                </div>
+
+                <main class="flex flex-1 items-center justify-center py-10">
+                    <div class="w-full max-w-100">
+                        <slot />
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <script type="application/json" id="mm-shop" set:html={safeJson(shopConfig(pageCtx(), keys))} />
+
+        <slot name="scripts" />
+    </body>
+</html>

@@ -113,12 +113,33 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
   // Dialogs, panels and menus fade, zoom and slide in (shadcn/ui, ADR 0033).
   // Axe reads colours as painted, so a half-faded dialog would fail contrast:
   // let the opening animations end first. A loading placeholder's endless
-  // pulse never ends, so it doesn't count.
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
-  );
+  // pulse never ends, so it doesn't count. Axe also reads frames, such as the
+  // theme editor's preview, so their animations and transitions count too.
+  for (const frame of page.frames()) {
+    const child = frame !== page.mainFrame();
+    // A frame's own requests (the preview's product tabs) end first: their
+    // answers start the fades.
+    if (child) await frame.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+    await frame
+      .waitForFunction(
+        () =>
+          document
+            .getAnimations()
+            .every(
+              (a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity,
+            ),
+        undefined,
+        // Another site's frame (Turnstile's) may never answer: it gets a while, not forever.
+        child ? { timeout: 5_000 } : {},
+      )
+      .catch((error: Error) => {
+        // A frame that navigated away meanwhile has nothing left to wait for.
+        if (/detached|navigat/i.test(error.message)) return;
+        // A frame removed meanwhile (a finished Turnstile check) has gone too.
+        if (child && (error.name === 'TimeoutError' || frame.isDetached())) return;
+        throw error;
+      });
+  }
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -126,36 +147,32 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map(
       (v) =>
-        `${v.id} (${v.impact}): ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)}`).join(' | ')}`,
+        `${v.id} (${v.impact}): ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)} (${n.failureSummary?.split('\n')[1]?.trim()})`).join(' | ')}`,
     );
   expect(found, `accessibility on ${screen}`).toEqual([]);
   const csp = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
   expect(csp, `Content Security Policy on ${screen}`).toEqual([]);
 }
 
-/** Our JavaScript on a store page, compressed, stays under 50 KB (phase-3-plan §8). */
-const SCRIPT_BUDGET = 50 * 1024;
+/**
+ * One JavaScript budget for every page (theme-replacement-plan D1): what a
+ * cold visit downloads before anything is tapped, gzipped. The theme is the
+ * template's code as delivered, Alpine and its libraries included;
+ * Lighthouse's limits on the preview (LCP, CLS, TBT) stay the deciding test.
+ */
+const SCRIPT_BUDGET = 80 * 1024;
 
 /**
- * Astro inlines the theme's scripts into each page, so the budget is measured
- * on the rendered page: inline scripts plus any script files, gzipped. Meta's
- * and Google's tags load only after consent, and Turnstile only on the pages
- * that need it; they are not ours to count.
- */
-/**
- * After Add to cart on a product page: the mini-cart panel opens on desktops,
- * and a note shows above the buy bar on phones.
+ * After Add to cart: the template's side cart opens with the cart, at every
+ * width, and the header's count shows (theme-replacement-plan §7.1: the side
+ * cart replaced the desktop mini-cart and the phone's note).
  */
 export async function expectAddedToCart(page: Page): Promise<void> {
-  await expect(
-    page.locator('[data-mini-cart][open], [data-added-toast]:not([hidden])'),
-  ).toBeVisible();
+  const cart = page.getByRole('complementary', { name: /^(My Cart|আমার কার্ট)$/ });
+  await expect(cart).toBeVisible();
+  await expect(cart.getByRole('link', { name: /^(Checkout|চেকআউট)$/ })).toBeVisible();
 }
 
-/**
- * Checkout's Area field: types the area's name and picks it by ID from the
- * list, which also tells two areas of the same name apart.
- */
 /**
  * Answers the cookie banner when the store shows one (a store with tracking
  * tags; on phones it covers the pinned checkout and Place order bars). The
@@ -169,21 +186,39 @@ export async function answerConsent(page: Page): Promise<void> {
     .then(() => true)
     .catch(() => false);
   if (!shown) return;
-  await consent.getByRole('button', { name: /^(Reject|প্রত্যাখ্যান করুন)$/ }).click();
+  await consent.getByRole('button', { name: /^(Decline|না)$/ }).click();
   await expect(consent).toBeHidden();
 }
 
+/**
+ * Checkout's Area field: types the area's name and picks it by ID from the
+ * list, which also tells two areas of the same name apart.
+ */
 export async function pickArea(
   page: Page,
   area: { name: string; id: number | string },
-  /** The field's id prefix: `c` on checkout, `ad` in the account's address form. */
-  prefix = 'c',
+  /** The field's id: `area` on checkout, `address-area` in the account's address form. */
+  field = 'area',
 ): Promise<void> {
-  await page.locator(`#${prefix}-area-q`).fill(area.name);
-  await page.locator(`#${prefix}-area-list [role="option"][data-area="${area.id}"]`).click();
-  await expect(page.locator(`#${prefix}-area-field [data-area-chosen]`)).toBeVisible();
+  await page.locator(`#${field}`).fill(area.name);
+  const option = page.locator(`#${field}-list [role="option"][data-area="${area.id}"]`);
+  // The option's name is in the page's language, whatever was typed.
+  await expect(option).toBeVisible();
+  const name = ((await option.locator('span').first().textContent()) ?? '').trim();
+  expect(name, 'the option names its area').not.toBe('');
+  await option.click();
+  // The field then shows the area picked, with its district.
+  await expect(page.locator(`#${field}`)).toHaveValue(
+    new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+  );
 }
 
+/**
+ * The page's scripts and every module they import statically, each file
+ * counted once, gzipped. Imports that wait for a tap (`import()`) are not
+ * counted. Meta's and Google's tags load only after consent, and Turnstile
+ * only on the pages that need it; they are not ours to count.
+ */
 export async function expectScriptBudget(page: Page, what: string): Promise<void> {
   const scripts = await page.evaluate(() =>
     [...document.querySelectorAll('script')]
@@ -191,13 +226,31 @@ export async function expectScriptBudget(page: Page, what: string): Promise<void
       .filter((s) => !s.src.startsWith('https://challenges.cloudflare.com/'))
       .map((s) => ({ src: s.src, text: s.textContent ?? '' })),
   );
+  const seen = new Set<string>();
+  const queue: { url: string; body?: string }[] = scripts.map((s) =>
+    s.src ? { url: s.src } : { url: page.url(), body: s.text },
+  );
   let bytes = 0;
-  for (const s of scripts) {
-    const body = s.src ? await (await page.request.get(s.src)).body() : Buffer.from(s.text);
-    bytes += gzipSync(body, { level: 9 }).length;
+  while (queue.length) {
+    const next = queue.shift();
+    if (!next) break;
+    let body = next.body;
+    if (body === undefined) {
+      if (seen.has(next.url)) continue;
+      seen.add(next.url);
+      body = (await (await page.request.get(next.url)).body()).toString('utf8');
+    }
+    bytes += gzipSync(Buffer.from(body), { level: 9 }).length;
+    for (const m of body.matchAll(STATIC_IMPORT)) {
+      const url = new URL(m[1] as string, next.url).href;
+      if (new URL(url).origin === new URL(page.url()).origin && !seen.has(url)) queue.push({ url });
+    }
   }
   expect(bytes, `JavaScript on ${what} (gzip bytes)`).toBeLessThan(SCRIPT_BUDGET);
 }
+
+/** `import x from "./a.js"`, `import "./b.js"`, `export * from "./c.js"`; not `import("./d.js")`. */
+const STATIC_IMPORT = /\b(?:import|export)\s*(?:[^'"();]*?\bfrom\s*)?["']([^"']+\.m?js)["']/g;
 
 /** A solid-colour PNG, for the image upload (the admin resizes it like a phone photo). */
 export function pngImage(width: number, height: number, rgb: [number, number, number]): Buffer {
@@ -241,7 +294,7 @@ export interface NewStore {
   kind?: 'client' | 'demo' | 'test';
   /** Part of the plan's name as the list shows it; no plan when left out. */
   plan?: string;
-  preset?: 'general' | 'fashion' | 'grocery';
+  preset?: 'general';
 }
 
 /** Platform → New store, step by step on a phone, all at once on a desktop (phase-5b-plan §3.2). */

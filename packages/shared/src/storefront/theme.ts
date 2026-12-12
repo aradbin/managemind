@@ -1,16 +1,16 @@
-// Themes (phase-3-plan §3.4). A theme is a folder of templates in the
-// storefront plus these typed settings: design tokens, the homepage's
-// sections and a few settings for the fixed page templates. Stored as
-// `theme` (published) and `themeDraft` in the store's settings JSON.
+// Themes (phase-3-plan §3.4, theme-replacement-plan D6, D7). A theme is a
+// folder of templates in the storefront plus these typed settings: the
+// tokens a store edits, menus, the footer's links, the homepage's sections
+// and a few settings for the fixed page templates. Stored as `theme`
+// (published) and `themeDraft` in the store's settings JSON.
 import { z } from 'zod';
-import { richTextDoc } from '../catalog/rich-text-schema';
 import { cleanText } from '../catalog/text';
 import { contrastRatio, MIN_TEXT_CONTRAST } from './contrast';
 
 export const THEME_NAMES = ['classic'] as const;
-export const THEME_PRESETS = ['fashion', 'grocery', 'general'] as const;
+export const THEME_PRESETS = ['general'] as const;
 export type ThemePreset = (typeof THEME_PRESETS)[number];
-export const MAX_SECTIONS = 12;
+export const MAX_SECTIONS = 16;
 
 /** `#rrggbb`, stored lowercase. */
 const color = z
@@ -48,75 +48,51 @@ export const themeLink = z.discriminatedUnion('type', [
 ]);
 export type ThemeLink = z.infer<typeof themeLink>;
 
-const button = z.object({ label: localized(40), link: themeLink }).strict();
-
-export const COLOR_KEYS = [
-  'primary',
-  'onPrimary',
-  'background',
-  'surface',
-  'text',
-  'accent',
-  'sale',
-] as const;
-export type ColorKey = (typeof COLOR_KEYS)[number];
+/**
+ * A line-awesome icon class, as FleetCart's admin stores it: `las la-truck`
+ * (solid), `lar` (regular) or `lab` (brands).
+ */
+export const lineIcon = z
+  .string()
+  .trim()
+  .regex(/^la[srb] la-[a-z0-9-]{1,40}$/, 'an icon like "las la-truck"');
 
 /**
- * Colour pairs that carry text, each checked against WCAG AA (4.5:1):
- * body text on the page and on cards, button labels, links and prices on
- * the page, and the sale badge's label (white on the sale colour).
+ * Text on the primary colour (buttons) and the primary colour on white
+ * (links, prices): the same pair, checked against WCAG AA (4.5:1).
  */
-export const CONTRAST_PAIRS: readonly { fg: ColorKey | 'white'; bg: ColorKey; use: string }[] = [
-  { fg: 'text', bg: 'background', use: 'text on the page' },
-  { fg: 'text', bg: 'surface', use: 'text on cards' },
-  { fg: 'onPrimary', bg: 'primary', use: 'button labels' },
-  { fg: 'primary', bg: 'background', use: 'links' },
-  { fg: 'sale', bg: 'background', use: 'sale prices' },
-  { fg: 'white', bg: 'sale', use: 'the sale badge' },
-];
+export function primaryContrast(primary: string): number {
+  return Math.round(contrastRatio('#ffffff', primary) * 100) / 100;
+}
+export const primaryReadable = (primary: string) =>
+  contrastRatio('#ffffff', primary) >= MIN_TEXT_CONTRAST;
 
-export const FONTS = ['system', 'hind-siliguri'] as const;
-export const RADII = ['none', 'small', 'large'] as const;
 /**
- * Each radius as CSS: [controls and images, panels and sections]. The
- * storefront's --radius and --radius-lg; the admin's preview sends the same.
+ * `poppins` is the template's font, self-hosted, with Hind Siliguri for
+ * Bangla letters; `system` is the phone's own fonts, with no download.
  */
-export const RADIUS_CSS: Record<(typeof RADII)[number], readonly [string, string]> = {
-  none: ['0', '0'],
-  small: ['8px', '12px'],
-  large: ['12px', '16px'],
+export const FONTS = ['poppins', 'system'] as const;
+export type ThemeFont = (typeof FONTS)[number];
+
+/** Each font's CSS stack, the template's `--base-font-family` (storefront and admin preview). */
+export const FONT_STACKS: Record<ThemeFont, string> = {
+  poppins: "Poppins, 'Hind Siliguri', sans-serif",
+  system:
+    "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali', 'Noto Sans', sans-serif",
 };
-export const IMAGE_RATIOS = ['1:1', '3:4'] as const;
 
+/**
+ * What a store edits of the theme's look, as in FleetCart: the primary
+ * colour, the font, the logo and the favicon. The template's other colours,
+ * corners and sizes are fixed (theme-replacement-plan D7).
+ */
 export const themeTokens = z
   .object({
-    colors: z
-      .object({
-        primary: color,
-        onPrimary: color,
-        background: color,
-        surface: color,
-        text: color,
-        accent: color,
-        sale: color,
-      })
-      .strict() satisfies z.ZodType<Record<ColorKey, string>>,
-    /**
-     * `system` is the phone's own font (Android ships Noto Sans Bengali), so
-     * it costs no download (Q5). Hind Siliguri covers Bangla and Latin and is
-     * self-hosted, loaded only when chosen.
-     */
+    /** Checked against white when saved (WCAG AA, 4.5:1). */
+    primary: color,
     font: z.enum(FONTS),
-    radius: z.enum(RADII),
     logoMediaId: z.uuid().nullable(),
     faviconMediaId: z.uuid().nullable(),
-    card: z
-      .object({
-        imageRatio: z.enum(IMAGE_RATIOS),
-        showCompareAt: z.boolean(),
-        showBrand: z.boolean(),
-      })
-      .strict(),
   })
   .strict();
 export type ThemeTokens = z.infer<typeof themeTokens>;
@@ -124,147 +100,215 @@ export type ThemeTokens = z.infer<typeof themeTokens>;
 /** Short section IDs, so the editor can key and reorder sections. */
 export const sectionId = z.string().regex(/^[a-z0-9]{4,16}$/);
 
-const heroSlide = z
-  .object({
-    /** Null shows the primary colour behind the heading. */
-    mediaId: z.uuid().nullable(),
-    /** A short line above the heading ("This week"). */
-    eyebrow: localized(40).optional(),
-    heading: localized(80),
-    subheading: localized(160),
-    button: button.nullable(),
-    /** An outlined second button beside the first ("See today's deals"). */
-    secondaryButton: button.nullable().optional(),
-  })
-  .strict();
-
-/** An offer tile beside the hero (below it on phones): a photo, a heading, a line and a link. */
-const heroTile = z
+/** A banner: an image (its text is in the image, as in FleetCart) and where it goes. */
+const banner = z
   .object({
     mediaId: z.uuid().nullable(),
-    heading: localized(60),
-    text: localized(120),
-    button: button.nullable(),
+    link: themeLink.nullable(),
+    /** Opens in a new tab. */
+    newTab: z.boolean(),
   })
   .strict();
-export const MAX_HERO_TILES = 2;
+export type ThemeBanner = z.infer<typeof banner>;
 
-export const TRUST_ICONS = ['cod', 'delivery', 'returns', 'secure', 'support'] as const;
+/** Where a product tab's products come from (theme-replacement-plan D6). */
+export const tabSource = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('newest') }).strict(),
+  z.object({ type: z.literal('best_selling') }).strict(),
+  z.object({ type: z.literal('on_sale') }).strict(),
+  z.object({ type: z.literal('collection'), id: z.uuid() }).strict(),
+  z.object({ type: z.literal('category'), id: z.uuid() }).strict(),
+  /** From the shopper's browser storage; drawn by the browser. */
+  z.object({ type: z.literal('recently_viewed') }).strict(),
+]);
+export type TabSource = z.infer<typeof tabSource>;
+
+const productTab = z.object({ title: localized(40), source: tabSource }).strict();
+export type ProductTab = z.infer<typeof productTab>;
+export const MAX_TABS = 4;
+/** Products per tab: two rows of seven, the template's product grid at desktop width. */
+export const TAB_PRODUCTS = 14;
+
+/** Banners per style: three full width over a background, two, three or one. */
+export const BANNER_STYLES = {
+  full_width_3: 3,
+  columns_2: 2,
+  columns_3: 3,
+  columns_1: 1,
+} as const;
+export type BannerStyle = keyof typeof BANNER_STYLES;
 
 export const themeSection = z.discriminatedUnion('type', [
+  /** The slider, with up to two banners beside it. */
   z
     .object({
-      type: z.literal('hero'),
+      type: z.literal('slider'),
       id: sectionId,
-      size: z.enum(['large', 'compact']),
-      slides: z.array(heroSlide).min(1).max(3),
-      tiles: z.array(heroTile).max(MAX_HERO_TILES).optional(),
+      slides: z
+        .array(
+          z
+            .object({
+              mediaId: z.uuid().nullable(),
+              /**
+               * The first caption line, large; `**word**` is bold, as the
+               * template's `<b>`. Empty when the text is in the image.
+               */
+              caption1: localized(80),
+              caption2: localized(160),
+              link: themeLink.nullable(),
+              /** Which side the captions sit on. */
+              direction: z.enum(['left', 'right']),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(5),
+      banners: z.array(banner).max(2),
+      /** Milliseconds a slide takes to change. */
+      speed: z.int().min(200).max(3000),
+      autoplay: z.boolean(),
+      /** Milliseconds each slide shows when it plays by itself. */
+      autoplaySpeed: z.int().min(1000).max(20000),
+      dots: z.boolean(),
+      arrows: z.boolean(),
+    })
+    .strict(),
+  /** Short promises in a row, each an icon, a title and a line. */
+  z
+    .object({
+      type: z.literal('features'),
+      id: sectionId,
+      items: z
+        .array(z.object({ icon: lineIcon, title: localized(40), subtitle: localized(80) }).strict())
+        .min(1)
+        .max(5),
+    })
+    .strict(),
+  /** Categories with a picture each, and a product tab per category. */
+  z
+    .object({
+      type: z.literal('featured_categories'),
+      id: sectionId,
+      title: localized(80),
+      subtitle: localized(160),
+      /** Empty shows the first six top-level categories, without pictures. */
+      categories: z.array(z.object({ id: z.uuid(), mediaId: z.uuid().nullable() }).strict()).max(6),
     })
     .strict(),
   z
     .object({
-      type: z.literal('category_grid'),
+      type: z.literal('banners'),
       id: sectionId,
-      heading: localized(80),
-      /** Empty shows the top-level categories. */
-      categoryIds: z.array(z.uuid()).max(12),
+      style: z.enum(Object.keys(BANNER_STYLES) as [BannerStyle, ...BannerStyle[]]),
+      /** Behind the full-width style only. */
+      backgroundMediaId: z.uuid().nullable(),
+      banners: z.array(banner).min(1).max(3),
     })
-    .strict(),
+    .strict()
+    .refine((s) => s.banners.length === BANNER_STYLES[s.style], {
+      message: 'as many banners as the style shows',
+      path: ['banners'],
+    }),
+  /** Product tabs: titles above one carousel, or a title with lists on the right. */
   z
     .object({
-      type: z.literal('collection_carousel'),
+      type: z.literal('product_tabs'),
       id: sectionId,
-      heading: localized(80),
-      /** Empty shows the published collections, newest first. */
-      collectionIds: z.array(z.uuid()).max(12),
+      style: z.enum(['above', 'right']),
+      /** Shown by the `right` style. */
+      title: localized(80),
+      tabs: z.array(productTab).min(1).max(MAX_TABS),
     })
     .strict(),
+  /** Tabs over a grid of products. */
   z
     .object({
       type: z.literal('product_grid'),
       id: sectionId,
-      heading: localized(80),
-      /** A short line beside the heading ("Lower prices on everyday favourites"). */
-      subheading: localized(120).optional(),
-      /** Null shows the newest products. */
-      collectionId: z.uuid().nullable(),
-      limit: z.int().min(2).max(24),
-      layout: z.enum(['grid', 'carousel']),
+      tabs: z.array(productTab).min(1).max(MAX_TABS),
     })
     .strict(),
+  /** Brand logos. Empty shows every brand with a logo, by name. */
   z
     .object({
-      type: z.literal('image_with_text'),
+      type: z.literal('top_brands'),
       id: sectionId,
-      mediaId: z.uuid().nullable(),
-      heading: localized(80),
-      text: localized(600),
-      button: button.nullable(),
-      imagePosition: z.enum(['start', 'end']),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('rich_text'),
-      id: sectionId,
-      heading: localized(80),
-      body: z.object({ bn: richTextDoc.optional(), en: richTextDoc.optional() }).strict(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('trust_badges'),
-      id: sectionId,
-      items: z
-        .array(
-          z
-            .object({ icon: z.enum(TRUST_ICONS), title: localized(40), text: localized(120) })
-            .strict(),
-        )
-        .min(1)
-        .max(4),
-    })
-    .strict(),
-  /**
-   * "Need help choosing?": the store's WhatsApp and phone, from its chat
-   * settings and profile. Hidden when it has neither.
-   */
-  z
-    .object({
-      type: z.literal('help_strip'),
-      id: sectionId,
-      heading: localized(80),
-      text: localized(200),
-    })
-    .strict(),
-  /** The products this shopper viewed last, from their browser's storage. */
-  z
-    .object({
-      type: z.literal('recently_viewed'),
-      id: sectionId,
-      heading: localized(80),
+      brandIds: z.array(z.uuid()).max(18),
     })
     .strict(),
 ]);
 export type ThemeSection = z.infer<typeof themeSection>;
 export type SectionType = ThemeSection['type'];
-export const SECTION_TYPES = themeSection.options.map(
-  (o) => o.shape.type.value,
-) as readonly SectionType[];
+export const SECTION_TYPES = [
+  'slider',
+  'features',
+  'featured_categories',
+  'banners',
+  'product_tabs',
+  'product_grid',
+  'top_brands',
+] as const satisfies readonly SectionType[];
+
+/** A primary menu link (the bar beside the category menu). */
+const menuLink = z.object({ label: localized(40), link: themeLink }).strict();
+export const MAX_MENU_LINKS = 8;
+
+/** How a top-level category shows in the category (mega) menu. */
+const menuCategory = z
+  .object({
+    id: z.uuid(),
+    icon: lineIcon.nullable(),
+    /** A picture behind the category's panel of subcategories. */
+    panelMediaId: z.uuid().nullable(),
+  })
+  .strict();
+
+export const SOCIAL_NETWORKS = [
+  'facebook',
+  'instagram',
+  'youtube',
+  'tiktok',
+  'twitter',
+  'linkedin',
+  'pinterest',
+] as const;
 
 export const themeSchema = z
   .object({
-    /** Bumped when the shape changes; older settings are migrated in code. */
-    version: z.literal(1),
+    /** Bumped when the shape changes. 2 is the template theme (theme-replacement-plan D6). */
+    version: z.literal(2),
     name: z.enum(THEME_NAMES),
     /** The preset the theme started from. */
     preset: z.enum(THEME_PRESETS),
     tokens: themeTokens,
-    /** Shown on every page; holiday mode takes the slot during its dates (§3.8). */
+    /** The top bar's line; holiday mode takes the slot during its dates. */
     announcement: z
       .object({ text: localized(140), link: themeLink.nullable() })
       .strict()
       .nullable(),
+    menus: z
+      .object({
+        /** Empty shows the top-level categories in their order. */
+        categories: z.array(menuCategory).max(12),
+        primary: z.array(menuLink).max(MAX_MENU_LINKS),
+      })
+      .strict(),
+    footer: z
+      .object({
+        /** A line under the logo. */
+        tagline: localized(200),
+        social: z
+          .array(
+            z
+              .object({
+                network: z.enum(SOCIAL_NETWORKS),
+                url: z.url({ protocol: /^https$/ }).max(2048),
+              })
+              .strict(),
+          )
+          .max(SOCIAL_NETWORKS.length),
+      })
+      .strict(),
     sections: z
       .array(themeSection)
       .max(MAX_SECTIONS)
@@ -273,7 +317,12 @@ export const themeSchema = z
     pages: z
       .object({
         product: z
-          .object({ showRelated: z.boolean(), specifications: z.enum(['table', 'list']) })
+          .object({
+            showRelated: z.boolean(),
+            specifications: z.enum(['table', 'list']),
+            /** The banner in the product page's sidebar. */
+            banner: banner.nullable(),
+          })
           .strict(),
       })
       .strict(),
@@ -281,31 +330,17 @@ export const themeSchema = z
   .strict();
 export type Theme = z.infer<typeof themeSchema>;
 
-export interface ContrastIssue {
-  fg: ColorKey | 'white';
-  bg: ColorKey;
-  use: string;
-  ratio: number;
-}
-
-/** Colour pairs below WCAG AA, with their ratio rounded to two decimals. */
-export function contrastIssues(colors: Record<ColorKey, string>): ContrastIssue[] {
-  return CONTRAST_PAIRS.flatMap((pair) => {
-    const fg = pair.fg === 'white' ? '#ffffff' : colors[pair.fg];
-    const ratio = contrastRatio(fg, colors[pair.bg]);
-    return ratio < MIN_TEXT_CONTRAST ? [{ ...pair, ratio: Math.round(ratio * 100) / 100 }] : [];
-  });
-}
-
-/** Every media ID a theme refers to: logo, favicon and section images. */
+/** Every media ID a theme refers to: logo, favicon, menus, sections and banners. */
 export function themeMediaIds(theme: Theme): string[] {
-  const ids = [theme.tokens.logoMediaId, theme.tokens.faviconMediaId];
+  const ids: (string | null)[] = [theme.tokens.logoMediaId, theme.tokens.faviconMediaId];
+  ids.push(...theme.menus.categories.map((c) => c.panelMediaId));
+  ids.push(theme.pages.product.banner?.mediaId ?? null);
   for (const s of theme.sections) {
-    if (s.type === 'hero') {
-      ids.push(...s.slides.map((slide) => slide.mediaId));
-      ids.push(...(s.tiles ?? []).map((tile) => tile.mediaId));
+    if (s.type === 'slider') {
+      ids.push(...s.slides.map((slide) => slide.mediaId), ...s.banners.map((b) => b.mediaId));
     }
-    if (s.type === 'image_with_text') ids.push(s.mediaId);
+    if (s.type === 'banners') ids.push(s.backgroundMediaId, ...s.banners.map((b) => b.mediaId));
+    if (s.type === 'featured_categories') ids.push(...s.categories.map((c) => c.mediaId));
   }
   return [...new Set(ids.filter((id): id is string => id !== null))];
 }
@@ -323,19 +358,24 @@ export function themeLinkTargets(
   const add = (link: ThemeLink | null | undefined) => {
     if (link && link.type !== 'url' && link.type !== 'search') out[link.type].add(link.id);
   };
-  add(theme.announcement?.link);
-  for (const s of theme.sections) {
-    if (s.type === 'hero') {
-      for (const slide of s.slides) {
-        add(slide.button?.link);
-        add(slide.secondaryButton?.link);
-      }
-      for (const tile of s.tiles ?? []) add(tile.button?.link);
+  const tabs = (list: ProductTab[]) => {
+    for (const t of list) {
+      if (t.source.type === 'collection') out.collection.add(t.source.id);
+      if (t.source.type === 'category') out.category.add(t.source.id);
     }
-    if (s.type === 'image_with_text') add(s.button?.link);
-    if (s.type === 'category_grid') for (const id of s.categoryIds) out.category.add(id);
-    if (s.type === 'collection_carousel') for (const id of s.collectionIds) out.collection.add(id);
-    if (s.type === 'product_grid' && s.collectionId) out.collection.add(s.collectionId);
+  };
+  add(theme.announcement?.link);
+  for (const m of theme.menus.primary) add(m.link);
+  for (const c of theme.menus.categories) out.category.add(c.id);
+  add(theme.pages.product.banner?.link);
+  for (const s of theme.sections) {
+    if (s.type === 'slider') {
+      for (const slide of s.slides) add(slide.link);
+      for (const b of s.banners) add(b.link);
+    }
+    if (s.type === 'banners') for (const b of s.banners) add(b.link);
+    if (s.type === 'featured_categories') for (const c of s.categories) out.category.add(c.id);
+    if (s.type === 'product_tabs' || s.type === 'product_grid') tabs(s.tabs);
   }
   return {
     category: [...out.category],

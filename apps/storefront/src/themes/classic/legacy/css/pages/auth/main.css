@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@source "../../../../**/*.astro";
+@source "../../../../mock/**/*.ts";
+
+[x-cloak] {
+    display: none !important;
+}
+
+@theme inline {
+    --color-primary: var(--theme-primary);
+    --color-primary-hover: color-mix(in oklab, var(--theme-primary), black 8%);
+    --color-body: var(--color-neutral-700);
+    --font-sans: var(--base-font-family);
+}
+
+@theme {
+    --breakpoint-sm: 576px;
+    --breakpoint-md: 768px;
+    --breakpoint-lg: 992px;
+    --breakpoint-xl: 1200px;
+    --breakpoint-2xl: 1400px;
+
+    --radius-default: 8px;
+}
+
+@layer base {
+    html {
+        @apply font-sans;
+
+        scrollbar-gutter: stable;
+    }
+
+    svg.lucide {
+        stroke-width: var(--icon-stroke-width, 1.6);
+    }
+
+    body {
+        @apply min-w-80 overflow-x-clip font-sans text-[15px] font-normal text-neutral-900 not-italic;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        @apply font-sans font-medium text-neutral-900;
+    }
+
+    h1 {
+        @apply text-[36px] leading-11;
+    }
+
+    h2 {
+        @apply text-[28px] leading-9;
+    }
+
+    h3 {
+        @apply text-[24px] leading-7.5;
+    }
+
+    p {
+        @apply font-sans text-[15px] leading-5.5;
+    }
+
+    span {
+        @apply font-sans;
+    }
+}
+
+@utility btn-loading {
+    @apply text-transparent!;
+
+    &::after {
+        @apply absolute inset-0 m-auto size-4 animate-[loader-spin_0.5s_linear_infinite] rounded-full bg-conic-[transparent_5deg,var(--loader-color,var(--color-white))_360deg] content-[''];
+        mask: radial-gradient(farthest-side, transparent calc(100% - 1.3px), var(--loader-color, var(--color-white)) 0);
+    }
+}
+
+@keyframes loader-spin {
+    from {
+        rotate: 0deg;
+    }
+
+    to {
+        rotate: 360deg;
+    }
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece {
+    background: var(--color-neutral-200);
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb:vertical {
+    border-radius: 5px;
+    background: var(--color-neutral-400);
+    transition: 0.2s ease-in-out;
+
+    &:hover {
+        background: var(--color-primary);
+    }
+}

@@ -35,8 +35,6 @@ export const launchEn = {
   'newStore.trialHint': 'Optional. No plan charge for months that start before this date.',
   'newStore.preset': 'Starting design',
   'newStore.presetHint': 'Colors and homepage sections the owner can change later.',
-  'preset.fashion': 'Fashion: a large banner and collections first',
-  'preset.grocery': 'Grocery: categories and offers first',
   'preset.general': 'General: a bit of everything',
   'newStore.created': '{name} was created. {email} has an email with how to sign in.',
   'tenants.setup': 'Setup',

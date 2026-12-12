@@ -1,144 +1,172 @@
 ---
-import type { StoreMessageKey } from '../../../i18n';
-import type { PageContext } from '../../../lib/page';
-import ShopPage from '../ShopPage.astro';
+// Ours, designed by the agent (theme-replacement-plan §2.2): order tracking.
+// The template has no such page. The form is its sign-in page's (heading,
+// Field, Input and the full-width button, with its notice box); the order is
+// its account order page (components/mm/OrderView), with "Track another
+// order" as that page's back button; the return request is a panel in the
+// order's side column, with the template's form fields. bridge/track.ts.
+import type { StoreMessageKey } from "../../../i18n";
+import type { PageContext } from "../../../lib/page";
+import { pageHead } from "../bridge/server/head";
+import Layout from "../layouts/Layout.astro";
+import Breadcrumb from "../components/Breadcrumb.astro";
+import Field from "../components/form/Field.astro";
+import Input from "../components/form/Input.astro";
+import Icon from "../components/Icon.astro";
+import OrderView from "../components/mm/OrderView.astro";
+import ReturnPanel from "../components/mm/ReturnPanel.astro";
 
 interface Props {
-  ctx: PageContext;
+    ctx: PageContext;
 }
+
 const { ctx } = Astro.props;
 const { t } = ctx;
+const head = pageHead(ctx, { title: t("track.title"), noindex: true });
+
 const keys: StoreMessageKey[] = [
-  'track.notFound',
-  'track.linkExpired',
-  'return.request',
-  'return.title',
-  'return.until',
-  'return.items',
-  'return.upTo',
-  'return.notReturnable',
-  'return.reason',
-  'return.reason.wrong_size',
-  'return.reason.damaged',
-  'return.reason.wrong_item',
-  'return.reason.not_as_described',
-  'return.reason.changed_mind',
-  'return.reason.other',
-  'return.note',
-  'return.photos',
-  'return.photosHint',
-  'return.send',
-  'return.pickItems',
-  'return.pickReason',
-  'return.tooManyPhotos',
-  'return.tooMany',
-  'return.uploadFailed',
-  'return.sent',
-  'checkout.choose',
-  'checkout.optional',
-  'pay.paid',
-  'pay.failed',
-  'pay.cancelled',
-  'pay.due',
-  'pay.now',
-  'track.locked',
-  'track.status',
-  'track.delivery',
-  'track.cancel',
-  'track.cancelConfirm',
-  'track.cancelled',
-  'track.shipments',
-  'track.courier',
-  'status.pending',
-  'status.confirmed',
-  'status.processing',
-  'status.completed',
-  'status.cancelled',
-  'delivery.not_shipped',
-  'delivery.partially_shipped',
-  'delivery.shipped',
-  'delivery.delivered',
-  'delivery.failed',
-  'shipment.shipped',
-  'shipment.delivered',
-  'shipment.failed',
-  'shipment.returned',
-  'shipment.booked',
-  'shipment.in_transit',
-  'track.updates',
-  'courier.booked',
-  'courier.picked_up',
-  'courier.in_transit',
-  'courier.on_hold',
-  'courier.delivered',
-  'courier.partial_delivered',
-  'courier.returning',
-  'courier.returned',
-  'courier.cancelled',
-  'cart.subtotal',
-  'cart.discount',
-  'cart.delivery',
-  'cart.free',
-  'cart.vatIncluded',
-  'cart.vat',
-  'cart.rounding',
-  'cart.total',
-  'cart.error',
-  'thanks.number',
-  'thanks.cod',
-  'thanks.items',
-  'thanks.deliverTo',
-  'checkout.required',
-  'checkout.badPhone',
-  'track.orderNumber',
-  'track.waiting',
-  'track.expectLater',
-  'track.expected',
-  'track.deliveredOn',
-  'track.currentStep',
-  'step.placed',
-  'step.confirmed',
-  'step.confirmedNote',
-  'step.waitingNote',
-  'step.prepared',
-  'step.preparedNote',
-  'step.onTheWay',
-  'step.onTheWayNote',
-  'step.delivered',
-  'step.deliveredNote',
-  'track.payment',
-  'track.payCod',
-  'track.paid',
-  'track.deliveringTo',
-  'track.another',
-  'track.whatsapp',
-  'pay.due',
-  'pay.now',
+    "checkout.required",
+    "checkout.badPhone",
+    "track.locked",
+    "track.notFound",
+    "track.linkExpired",
+    "track.orderNumber",
+    "track.cancelConfirm",
+    "track.cancelled",
+    "track.waiting",
+    "track.expectLater",
+    "track.expected",
+    "track.deliveredOn",
+    "track.payCod",
+    "track.paid",
+    "pay.due",
+    "pay.now",
+    "status.pending",
+    "status.confirmed",
+    "status.processing",
+    "status.completed",
+    "status.cancelled",
+    "delivery.not_shipped",
+    "delivery.partially_shipped",
+    "delivery.shipped",
+    "delivery.delivered",
+    "delivery.failed",
+    "shipment.shipped",
+    "shipment.delivered",
+    "shipment.failed",
+    "shipment.returned",
+    "shipment.booked",
+    "shipment.in_transit",
+    "courier.booked",
+    "courier.picked_up",
+    "courier.in_transit",
+    "courier.on_hold",
+    "courier.delivered",
+    "courier.partial_delivered",
+    "courier.returning",
+    "courier.returned",
+    "courier.cancelled",
+    "step.placed",
+    "step.confirmed",
+    "step.confirmedNote",
+    "step.waitingNote",
+    "step.prepared",
+    "step.preparedNote",
+    "step.onTheWay",
+    "step.onTheWayNote",
+    "step.delivered",
+    "step.deliveredNote",
+    "cart.subtotal",
+    "cart.discount",
+    "cart.delivery",
+    "cart.free",
+    "cart.vat",
+    "return.until",
+    "return.notReturnable",
+    "return.pickItems",
+    "return.pickReason",
+    "return.tooManyPhotos",
+    "return.tooMany",
+    "return.uploadFailed",
+    "return.sent",
 ];
 ---
+<Layout route="track" head={head} keys={keys}>
+    <div x-data="Track">
+        <Breadcrumb items={[{ label: t("track.title") }]} />
 
-<ShopPage ctx={ctx} kind="track" title={t('track.title')} keys={keys}>
-  <div class="track-page">
-    <h1>{t('track.title')}</h1>
-    <p class="muted" data-track-intro>{t('track.intro')}</p>
-    <form class="track track-card" data-track novalidate>
-      <div class="field-row">
-      <div class="field">
-        <label for="t-number">{t('track.number')}</label>
-        <input id="t-number" name="number" required maxlength="30" autocomplete="off" aria-describedby="t-number-e" />
-        <p class="field-error" id="t-number-e"></p>
-      </div>
-      <div class="field">
-        <label for="t-phone">{t('track.phone')}</label>
-        <input id="t-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" aria-describedby="t-phone-e" />
-        <p class="field-error" id="t-phone-e"></p>
-      </div>
-      </div>
-      <button type="submit" class="button">{t('track.submit')}</button>
-      <p class="hint">{t('track.whereNumber')}</p>
-    </form>
-    <p class="notice" data-notice role="alert" hidden></p>
-    <div data-order aria-live="polite"></div>
-  </div>
-  <script src="../scripts/order.ts"></script>
-</ShopPage>
+        <section class="mt-12.5 mb-12.5 max-lg:mt-7.5">
+            <div class="container">
+                {/* Shown (not x-if) so the form is in the page's HTML and the footer does not jump when Alpine starts. */}
+                <div class="mx-auto w-full max-w-100" x-show="!order">
+                    <h1 class="text-3xl leading-10 font-semibold tracking-tight text-neutral-900">{t("track.title")}</h1>
+
+                    <p class="mt-2 text-sm leading-6 text-neutral-500">{t("track.intro")}</p>
+
+                    <template x-if="notice">
+                        <p class="mt-6 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="notice"></p>
+                    </template>
+
+                    <form class="mt-8" novalidate @submit.prevent="find">
+                        <Field label={t("track.number")} for="track-number" required>
+                            <Input id="track-number" maxlength="30" autocomplete="off" x-model="number" />
+                            <template x-if="errors.number">
+                                <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.number"></span>
+                            </template>
+                        </Field>
+
+                        <Field label={t("track.phone")} for="track-phone" required>
+                            <Input id="track-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" x-model="phone" />
+                            <template x-if="errors.phone">
+                                <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.phone"></span>
+                            </template>
+                        </Field>
+
+                        <button
+                            type="submit"
+                            class="relative flex h-10 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65"
+                            :class="{ 'btn-loading': searching }"
+                            :disabled="searching"
+                        >
+                            {t("track.submit")}
+                        </button>
+
+                        <p class="mt-4 text-center text-[13px] leading-5 text-neutral-500">{t("track.whereNumber")}</p>
+                    </form>
+                </div>
+
+                <template x-if="order">
+                    <div>
+                        <div class="mb-7.5 flex items-center">
+                            <button
+                                type="button"
+                                class="me-3.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-neutral-200 transition-all duration-150 hover:border-primary hover:text-primary"
+                                title={t("track.another")}
+                                aria-label={t("track.another")}
+                                @click="another"
+                            >
+                                <Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />
+                            </button>
+
+                            <h1 class="text-2xl leading-8" x-text="order.title"></h1>
+                        </div>
+
+                        <template x-if="notice">
+                            <p class="mb-7.5 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="notice"></p>
+                        </template>
+
+                        <OrderView>
+                            <ReturnPanel />
+                        </OrderView>
+                    </div>
+                </template>
+            </div>
+        </section>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../bridge/track";
+        </script>
+    </Fragment>
+</Layout>

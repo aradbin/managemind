@@ -12,6 +12,7 @@ import { storeTag } from '@managemind/shared/storefront/cache';
 import { captureException } from '@sentry/cloudflare';
 import { CACHE_TAGS_HEADER } from './lib/cache';
 import { previewParents } from './lib/preview';
+import { withRequestScope } from './lib/request-scope';
 import { decide } from './lib/routing';
 import {
   DEV_STORE_COOKIE,
@@ -30,7 +31,12 @@ function frameAncestors(): string {
   return parents.length ? parents.join(' ') : "'none'";
 }
 
-export const onRequest = defineMiddleware(async (context, next) => {
+export const onRequest = defineMiddleware((context, next) =>
+  // The theme's data modules read the request's data from this scope.
+  withRequestScope(() => handle(context, next)),
+);
+
+const handle: Parameters<typeof defineMiddleware>[0] = async (context, next) => {
   // Prerendered files (the geography file) are built once and served as static
   // assets: they belong to no store, and the build has no API to ask.
   if (context.isPrerendered) return next();
@@ -138,4 +144,4 @@ export const onRequest = defineMiddleware(async (context, next) => {
     response.headers.set('Content-Security-Policy', "frame-ancestors 'self'");
   }
   return response;
-});
+};

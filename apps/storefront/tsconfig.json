@@ -4,5 +4,13 @@
     "types": ["@cloudflare/workers-types"]
   },
   "include": [".astro/types.d.ts", "src"],
-  "exclude": ["dist"]
+  "exclude": [
+    "dist",
+    "src/themes/classic/components",
+    "src/themes/classic/layouts",
+    "src/themes/classic/legacy",
+    "src/themes/classic/legacy-core",
+    "src/themes/classic/lib",
+    "src/themes/classic/lang"
+  ]
 }

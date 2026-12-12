@@ -1,0 +1,57 @@
+---
+// home/sections/featured_categories.blade.php
+import ProductSlider from "../product/ProductSlider.astro";
+import { url } from "../../lib/route";
+import { jsonEncode } from "../../lib/trans";
+
+const { section, id } = Astro.props;
+---
+<section x-data={`FeaturedCategories(${jsonEncode(section.categories)})`} data-section={id} class="mt-11 max-md:mt-8">
+    <div class="container">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+            <div class="max-w-2xl">
+                <h3 class="line-clamp-2 font-normal">{section.title}</h3>
+
+                {section.subtitle && <p class="mt-2 line-clamp-2 text-sm leading-6 text-neutral-500">{section.subtitle}</p>}
+            </div>
+
+            <ul class="-my-1 flex gap-2.5 overflow-x-auto py-1 [scrollbar-width:none] lg:min-w-0 [&::-webkit-scrollbar]:hidden">
+                {section.categories.map((tab, key) => (
+                    <li class="shrink-0">
+                        <button
+                            type="button"
+                            class="group flex h-12 cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border border-neutral-200 bg-white ps-1.5 pe-4.5 text-sm font-medium text-neutral-700 transition-colors duration-150 hover:border-primary hover:text-primary aria-pressed:cursor-default! aria-pressed:border-primary! aria-pressed:bg-primary! aria-pressed:text-white! aria-pressed:shadow-sm aria-pressed:shadow-primary/30"
+                            aria-pressed={key === 0 ? "true" : "false"}
+                            :aria-pressed={`classes(${key}).active || (!initialLoaded && activeTab === tab(${key}))`}
+                            :aria-busy={`classes(${key}).loading`}
+                            @click={`changeTab(${key})`}
+                        >
+                            <span class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 p-1.5 transition-colors duration-150 group-aria-pressed:bg-white">
+                                <span
+                                    x-cloak
+                                    x-show={`initialLoaded && classes(${key}).loading`}
+                                    class="absolute inset-0 animate-spin rounded-full border border-primary/15 border-t-primary"
+                                ></span>
+
+                                {tab.logo?.path && (
+                                    <img
+                                        src={url(tab.logo.path)}
+                                        alt=""
+                                        loading="lazy"
+                                        class="max-h-full max-w-full object-contain"
+                                    />
+                                )}
+                            </span>
+
+                            <span class="max-w-40 truncate">{tab.name}</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </div>
+
+        <div class="-mx-2.5 -mb-12.5 overflow-hidden px-2.5 pb-12.5">
+            <ProductSlider pagination class="featured-category-products" />
+        </div>
+    </div>
+</section>

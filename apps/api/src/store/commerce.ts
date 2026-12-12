@@ -422,6 +422,7 @@ export function toShopperCart(view: CartView | null, fallbackMax = 10): ShopperC
       title: l.title,
       slugs: l.slugs,
       optionLabels: l.optionLabels,
+      optionNames: l.optionNames,
       sku: l.sku,
       image: l.image,
       unitPrice: l.unitPrice,

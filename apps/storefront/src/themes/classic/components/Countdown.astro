@@ -1,0 +1,30 @@
+---
+// <x-storefront::countdown>
+import Icon from "./Icon.astro";
+import { cx } from "../lib/cx";
+import { trans } from "../lib/trans";
+
+const { end, class: className } = Astro.props;
+const units = ["days", "hours", "minutes", "seconds"];
+---
+<div x-data={`Countdown(() => ${end})`} class={cx("flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 rounded-xl bg-red-50 px-3.5 py-3", className)}>
+    <span class="flex items-center gap-1.5 text-sm leading-5 font-medium text-red-600">
+        <Icon name="clock" class="size-4 shrink-0" />
+
+        {trans("storefront::product_card.ends_in")}
+    </span>
+
+    <div class="flex items-start gap-1.5 max-[400px]:w-full max-[400px]:justify-center">
+        {units.map((unit, index) => (
+            <Fragment>
+                {index > 0 && <span class="flex h-8 items-center text-sm font-medium text-red-300">:</span>}
+
+                <span class="flex min-w-10 flex-col items-center gap-1">
+                    <span class="flex h-8 w-full items-center justify-center rounded-lg bg-neutral-900 px-1.5 text-sm leading-none font-medium text-white tabular-nums" x-text={`date.${unit}`}>00</span>
+
+                    <span class="text-[10px] leading-3 text-neutral-500">{trans(`storefront::product_card.${unit}`)}</span>
+                </span>
+            </Fragment>
+        ))}
+    </div>
+</div>

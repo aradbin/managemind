@@ -1,0 +1,11 @@
+---
+// <x-storefront::account.icon-button>
+import { cx } from "../../lib/cx";
+
+const { tag = "a", class: className, ...attributes } = Astro.props;
+const Tag = tag;
+---
+<Tag
+    class={cx("relative inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-default border border-neutral-200 bg-neutral-100 p-0 text-neutral-700 transition-all duration-150 hover:border-primary/15 hover:bg-primary/10 hover:text-primary", className)}
+    {...attributes}
+><slot /></Tag>

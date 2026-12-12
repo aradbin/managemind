@@ -4,6 +4,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { SLUG_PATTERN } from '@managemind/shared/slug';
+import { THEME_PRESETS } from '@managemind/shared/storefront';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -47,7 +48,7 @@ const schema = z.object({
   setupFee: price,
   billingDay: z.coerce.number().int().min(1).max(28),
   trialEndsOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),
-  preset: z.enum(['fashion', 'grocery', 'general']),
+  preset: z.enum(THEME_PRESETS),
 });
 type Input = z.input<typeof schema>;
 type Output = z.output<typeof schema>;
@@ -371,7 +372,7 @@ export function NewTenantPage() {
                 hint={t('newStore.presetHint')}
                 name="preset"
                 value={v.preset ?? 'general'}
-                options={(['general', 'fashion', 'grocery'] as const).map((p) => ({
+                options={THEME_PRESETS.map((p) => ({
                   value: p,
                   label: t(`preset.${p}`),
                 }))}

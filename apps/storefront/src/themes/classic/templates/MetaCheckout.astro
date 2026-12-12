@@ -1,21 +1,38 @@
 ---
-// Meta Shops' checkout URL (phase-9-plan §3.1.5): a shell whose script puts
-// the shopper's Facebook or Instagram cart into ours, then opens checkout.
-import type { StoreMessageKey } from '../../../i18n';
-import type { PageContext } from '../../../lib/page';
-import ShopPage from '../ShopPage.astro';
+// Ours, designed by the agent (theme-replacement-plan §2.2): Meta Shops'
+// checkout URL, a page that only puts the shopper's Facebook or Instagram cart
+// into ours and opens checkout (bridge/meta-checkout.ts). The template has
+// none; it is the checkout layout's header with the order complete page's
+// heading and the template's loading spinner (btn-loading).
+import type { PageContext } from "../../../lib/page";
+import { pageHead } from "../bridge/server/head";
+import CheckoutLayout from "../layouts/CheckoutLayout.astro";
+import CompleteHeader from "../components/checkout/CompleteHeader.astro";
 
 interface Props {
-  ctx: PageContext;
+    ctx: PageContext;
 }
+
 const { ctx } = Astro.props;
 const { t } = ctx;
-const keys: StoreMessageKey[] = ['metaCheckout.adding', 'cart.error'];
+const head = pageHead(ctx, { title: t("metaCheckout.title"), noindex: true });
 ---
+<CheckoutLayout route="metaCheckout" head={head}>
+    <CompleteHeader slot="header" />
 
-<ShopPage ctx={ctx} kind="metaCheckout" title={t('metaCheckout.title')} keys={keys}>
-  <h1>{t('metaCheckout.title')}</h1>
-  <p class="muted" data-meta-checkout role="status">{t('metaCheckout.adding')}</p>
-  <noscript><p>{t('cart.noscript')}</p></noscript>
-  <script src="../scripts/meta-checkout.ts"></script>
-</ShopPage>
+    <main class="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center gap-4 px-4 py-16 text-center sm:px-6">
+        <span class="btn-loading relative flex size-16 [--loader-color:var(--color-primary)] items-center justify-center rounded-full bg-primary/8 text-primary" aria-hidden="true"></span>
+
+        <h1 class="text-2xl font-medium text-neutral-900">{t("metaCheckout.title")}</h1>
+
+        <p class="text-sm text-neutral-500" data-meta-checkout role="status">{t("metaCheckout.adding")}</p>
+
+        <noscript><p class="text-sm text-neutral-500">{t("cart.noscript")}</p></noscript>
+    </main>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../bridge/meta-checkout";
+        </script>
+    </Fragment>
+</CheckoutLayout>

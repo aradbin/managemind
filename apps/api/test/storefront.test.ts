@@ -140,9 +140,34 @@ describe('store pages', () => {
   it('serves the homepage, listings, search and static pages', async () => {
     const home: Json = await (await get('/v1/store/pages/home?locale=en', a.host)).json();
     expect(home.layout.locale).toBe('en');
-    expect(Object.values(home.page.productGrids).flat()).toContainEqual(
+    expect(Object.values(home.page.tabs).flat()).toContainEqual(
       expect.objectContaining({ id: productId }),
     );
+
+    // A tab opened in the browser: the same products, cached, without the layout.
+    const tab = await get('/v1/store/tabs?source=newest&locale=en', a.host);
+    expect(tab.status).toBe(200);
+    expect(tab.headers.get('etag')).toBeTruthy();
+    const tabBody: Json = await tab.json();
+    expect(tabBody.layout).toBeUndefined();
+    expect(tabBody.items.map((i: Json) => i.id)).toContain(productId);
+    expect((await get('/v1/store/tabs?source=recently_viewed', a.host)).status).toBe(422);
+
+    // Suggestions under the search field: products, and nothing for an empty query.
+    const suggest: Json = await (await get('/v1/store/suggestions?q=product', a.host)).json();
+    expect(suggest.products.map((i: Json) => i.id)).toEqual([productId]);
+    expect(suggest.remaining).toBe(0);
+    const empty: Json = await (await get('/v1/store/suggestions?q=', a.host)).json();
+    expect(empty).toEqual({ categories: [], products: [], remaining: 0 });
+
+    // The listing alone, for changes made in the browser.
+    const listing: Json = await (
+      await get('/v1/store/listings/search?q=product&per_page=10', a.host)
+    ).json();
+    expect(listing.layout).toBeUndefined();
+    expect(listing.listing.items.map((i: Json) => i.id)).toEqual([productId]);
+    expect(listing.query.perPage).toBe(10);
+    expect((await get('/v1/store/listings/category?slug=nope', a.host)).status).toBe(404);
 
     const search = await get('/v1/store/pages/search?q=product&utm_source=x', a.host);
     expect(((await search.json()) as Json).page.listing.items.map((i: Json) => i.id)).toEqual([
@@ -226,18 +251,18 @@ describe('admin theme and pages', () => {
     const theme: Json = await (await user.get('/api/admin/theme')).json();
     expect(theme.published).toBeNull();
     const pale = structuredClone(theme.draft);
-    pale.tokens.colors.text = '#eeeeee';
+    pale.tokens.primary = '#99ccff';
     const refused = await user.call('PUT', '/api/admin/theme/draft', pale);
     expect(refused.status).toBe(422);
     expect(((await refused.json()) as Json).errors[0]).toMatchObject({
-      path: 'tokens.colors.text',
+      path: 'tokens.primary',
       code: 'contrast',
     });
 
-    const preset: Json = await (await user.post('/api/admin/theme/presets/fashion')).json();
-    expect(preset.draft.preset).toBe('fashion');
+    const preset: Json = await (await user.post('/api/admin/theme/presets/general')).json();
+    expect(preset.draft.preset).toBe('general');
     const published: Json = await (await user.post('/api/admin/theme/publish')).json();
-    expect(published.published.preset).toBe('fashion');
+    expect(published.published.preset).toBe('general');
 
     const token: Json = await (await user.post('/api/admin/theme/preview-token')).json();
     expect(token.url).toMatch(

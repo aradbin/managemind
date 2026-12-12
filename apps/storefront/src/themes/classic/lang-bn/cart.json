@@ -1,0 +1,19 @@
+{
+    "cart": "কার্ট",
+    "my_cart": "আমার কার্ট",
+    "checkout": "চেকআউট",
+    "table": {
+        "product": "পণ্য",
+        "price": "দাম",
+        "quantity": "পরিমাণ",
+        "line_total": "মোট"
+    },
+    "item_count": ":countটি পণ্য",
+    "items_count": ":countটি পণ্য",
+    "remove": "সরান",
+    "cart_summary": "কার্টের হিসাব",
+    "total": "মোট",
+    "your_cart_is_empty": "আপনার কার্ট খালি",
+    "looks_like_you_haven't_made_any_choice_yet": "মনে হচ্ছে আপনি এখনও কিছু বেছে নেননি।",
+    "continue_shopping": "কেনাকাটা চালিয়ে যান"
+}

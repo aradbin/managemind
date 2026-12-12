@@ -93,7 +93,13 @@ describe('store exports', () => {
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([80, 75, 5, 6]));
     // A changed token, or another job's, gets nothing.
-    expect((await download(ready.downloadUrl.replace(/token=./, 'token=x'))).status).toBe(404);
+    // The token's first character, changed to one it isn't (a fixed 'x' was no change when the token began with one).
+    const changed = ready.downloadUrl.replace(
+      /token=(.)/,
+      (_: string, c: string) => `token=${c === 'x' ? 'y' : 'x'}`,
+    );
+    expect(changed).not.toBe(ready.downloadUrl);
+    expect((await download(changed)).status).toBe(404);
     expect((await download(ready.downloadUrl.replace(job.id, id))).status).toBe(404);
 
     // Done today: the next one waits a day.

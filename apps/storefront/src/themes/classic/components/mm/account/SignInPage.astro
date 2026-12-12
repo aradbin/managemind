@@ -1,0 +1,105 @@
+---
+// The sign-in screen (/account/sign-in): the template's login page (its auth
+// layout, header, fields and button) running our sign-in by a code to the
+// email or the mobile number, then the code (bridge/sign-in.ts). No password,
+// register or social login (D4, T14).
+import AuthLayout from "../../../layouts/AuthLayout.astro";
+import Header from "../../auth/Header.astro";
+import Field from "../../form/Field.astro";
+import Input from "../../form/Input.astro";
+import type { StoreMessageKey } from "../../../../../i18n";
+import type { Head } from "../../../../../lib/seo";
+import { pageCtx } from "../../../../../lib/request-scope";
+
+interface Props {
+    head: Head;
+    keys: StoreMessageKey[];
+    trackHref: string;
+}
+
+const { head, keys, trackHref } = Astro.props;
+const { t } = pageCtx();
+const primary = "relative flex h-10 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-65";
+---
+<AuthLayout head={head} keys={keys}>
+    <Header title={t("account.signIn")} subtitle={t("account.signInIntro")} />
+
+    <div x-data="SignIn">
+        <template x-if="notice">
+            <p class="mt-6 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="notice"></p>
+        </template>
+
+        <form class="mt-8" novalidate x-show="step === 'ask'" @submit.prevent="send">
+            <template x-if="mode === 'email'">
+                <Field label={t("account.email")} for="email" required>
+                    <Input type="email" id="email" autocomplete="email" autofocus x-model="email" />
+                    <template x-if="errors.email">
+                        <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.email"></span>
+                    </template>
+                </Field>
+            </template>
+
+            <template x-if="mode === 'phone'">
+                <Field label={t("account.phone")} for="phone" required>
+                    <Input type="tel" id="phone" inputmode="tel" autocomplete="tel" maxlength="20" x-model="phone" />
+                    <template x-if="errors.phone">
+                        <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.phone"></span>
+                    </template>
+                </Field>
+            </template>
+
+            <div x-ref="turnstile" class="mb-5 empty:hidden"></div>
+
+            <button type="submit" class={`${primary} w-full`} :class="{ 'btn-loading': sending }" :disabled="sending">
+                {t("account.sendCode")}
+            </button>
+        </form>
+
+        <form class="mt-8" novalidate x-show="step === 'code'" x-cloak @submit.prevent="verify">
+            <p class="mb-6 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-neutral-600" role="status" x-text="sentTo"></p>
+
+            <Field label={t("account.codeLabel")} for="code" required>
+                <Input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" x-model="code" />
+                <template x-if="errors.code">
+                    <span class="-mb-1.25 mt-1 block leading-5 text-red-500" x-text="errors.code"></span>
+                </template>
+            </Field>
+
+            <button type="submit" class={`${primary} w-full`} :class="{ 'btn-loading': sending }" :disabled="sending">
+                {t("account.signIn")}
+            </button>
+
+            <p class="mt-4 text-center">
+                <button
+                    type="button"
+                    class="cursor-pointer text-sm text-neutral-500 transition-colors duration-150 hover:text-primary"
+                    @click="again"
+                    x-text={`mode === 'email' ? ${JSON.stringify(t("account.otherEmail"))} : ${JSON.stringify(t("account.otherPhone"))}`}
+                ></button>
+            </p>
+        </form>
+
+        <template x-if="phoneSignIn">
+            <p class="mt-6 text-center text-sm">
+                <button
+                    type="button"
+                    class="cursor-pointer font-medium text-primary transition-colors duration-150 hover:text-primary-hover"
+                    @click="switchMode"
+                    x-text={`mode === 'email' ? ${JSON.stringify(t("account.usePhone"))} : ${JSON.stringify(t("account.useEmail"))}`}
+                ></button>
+            </p>
+        </template>
+
+        <p class="mt-6 text-center text-sm text-neutral-500">
+            {t("account.guest")}
+            <a href={trackHref} class="font-medium text-primary transition-colors duration-150 hover:text-primary-hover">{t("track.title")}</a>
+        </p>
+    </div>
+
+    <Fragment slot="scripts">
+        <script>
+            import "../../../bridge/sign-in";
+            import "../../../legacy/js/pages/auth/main";
+        </script>
+    </Fragment>
+</AuthLayout>

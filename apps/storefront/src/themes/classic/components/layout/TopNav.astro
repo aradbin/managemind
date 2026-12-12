@@ -1,0 +1,127 @@
+---
+// layouts/top_nav.blade.php
+import Icon from "../Icon.astro";
+import Dropdown from "../dropdown/Dropdown.astro";
+import DropdownItem from "../dropdown/DropdownItem.astro";
+import { site } from "../../lib/data";
+import { languageUrl } from "../../bridge/server/site";
+import { route } from "../../lib/route";
+import { trans } from "../../lib/trans";
+
+const locales = Object.entries(site.locales) as [string, { name: string }][];
+---
+<section class="border-b border-neutral-200/80 bg-white max-lg:hidden">
+    <div class="container">
+        <div class="flex h-10.5 items-center justify-between gap-6">
+            <p class="min-w-0 truncate text-neutral-600">
+                {site.welcomeText}
+            </p>
+
+            <ul class="flex shrink-0 items-center">
+                <li class="flex items-center">
+                    <a
+                        href={route("contact.create")}
+                        class="group/link flex items-center gap-2 px-4 whitespace-nowrap text-neutral-700 transition-colors duration-150 hover:text-primary"
+                    >
+                        <Icon name="mail" class="size-4 text-neutral-400 transition-colors duration-150 group-hover/link:text-primary" />
+
+                        {trans("storefront::layouts.contact")}
+                    </a>
+                </li>
+
+                {locales.length > 1 && (
+                    <Fragment>
+                        <li class="h-4 w-px bg-neutral-200" aria-hidden="true"></li>
+
+                        <Dropdown selected={site.locale} class="z-1" menuClass="top-8 me-2" triggerClass="group/trigger gap-2 px-4">
+                            <Fragment slot="trigger">
+                                <Icon name="globe" class="size-4 text-neutral-400 transition-colors duration-150 group-hover/trigger:text-primary" :class="open && 'text-primary!'" />
+
+                                <span class="leading-none text-neutral-700 transition-colors duration-150 group-hover/trigger:text-primary" :class="open && 'text-primary!'">
+                                    {site.locales[site.locale as keyof typeof site.locales].name}
+                                </span>
+
+                                <Icon name="chevron-down" class="size-3.5 text-neutral-400" />
+                            </Fragment>
+
+                            {locales.map(([locale, language]) => (
+                                <DropdownItem
+                                    active={`selected === '${locale}'`}
+                                    @click={`
+                                        open = false;
+
+                                        if (selected !== '${locale}') {
+                                            selected = '${locale}';
+                                            window.location.href = ${JSON.stringify(languageUrl(locale))};
+                                        }
+                                    `}
+                                >
+                                    {language.name}
+                                </DropdownItem>
+                            ))}
+                        </Dropdown>
+                    </Fragment>
+                )}
+
+                {site.currencies.length > 1 && (
+                    <Fragment>
+                        <li class="h-4 w-px bg-neutral-200" aria-hidden="true"></li>
+
+                        <Dropdown selected={site.currency} class="z-1" menuClass="top-8 me-2" triggerClass="group/trigger gap-2 px-4">
+                            <Fragment slot="trigger">
+                                <Icon name="banknote" class="size-4 text-neutral-400 transition-colors duration-150 group-hover/trigger:text-primary" :class="open && 'text-primary!'" />
+
+                                <span class="leading-none text-neutral-700 transition-colors duration-150 group-hover/trigger:text-primary" :class="open && 'text-primary!'">
+                                    {site.currency}
+                                </span>
+
+                                <Icon name="chevron-down" class="size-3.5 text-neutral-400" />
+                            </Fragment>
+
+                            {site.currencies.map((currency) => (
+                                <DropdownItem
+                                    active={`selected === '${currency}'`}
+                                    @click={`
+                                        open = false;
+
+                                        if (selected !== '${currency}') {
+                                            selected = '${currency}';
+                                            notify('This is a static demo: prices are shown in ${site.currency} only.');
+                                            $nextTick(() => selected = '${site.currency}');
+                                        }
+                                    `}
+                                >
+                                    {currency}
+                                </DropdownItem>
+                            ))}
+                        </Dropdown>
+                    </Fragment>
+                )}
+
+                {site.accounts && (
+                <li class="flex items-center ps-3">
+                    {/* @auth / @else: src/mock/request.ts keeps the one for the visitor. */}
+                    <a
+                        data-auth="user"
+                        href={route("account.dashboard.index")}
+                        class="flex h-7.5 items-center gap-2 rounded-full bg-primary/10 px-3.5 whitespace-nowrap text-primary transition-colors duration-150 hover:bg-primary hover:text-white"
+                    >
+                        <Icon name="user" class="size-4" />
+
+                        {trans("storefront::layouts.account")}
+                    </a>
+                    <a
+                        data-auth="guest"
+                        href={route("login")}
+                        class="flex h-7.5 items-center gap-2 rounded-full bg-primary/10 px-3.5 whitespace-nowrap text-primary transition-colors duration-150 hover:bg-primary hover:text-white"
+                    >
+                        <Icon name="user" class="size-4" />
+
+                        {trans("storefront::layouts.login_register")}
+                    </a>
+                </li>
+                )}
+            </ul>
+        </div>
+    </div>
+</section>

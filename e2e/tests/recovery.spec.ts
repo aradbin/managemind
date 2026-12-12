@@ -160,16 +160,17 @@ test('sales recovery', async ({ page, browser, viewport: size, hasTouch }, info)
   await test.step('a shopper fills in checkout, sees it is saved, and leaves', async () => {
     const shopper = await (await browser.newContext({ viewport: size, hasTouch })).newPage();
     await shopper.goto(store(`/products/${products[0]?.slug}`));
-    await shopper.getByRole('button', { name: s('cart.add'), exact: true }).click();
+    await shopper
+      .locator('button[type=submit]', { hasText: 'কার্টে যোগ করুন' })
+      .locator('visible=true')
+      .click();
     await expectAddedToCart(shopper);
     await shopper.goto(store('/checkout'));
-    await expect(
-      shopper.getByRole('heading', { name: s('checkout.title'), level: 1 }),
-    ).toBeVisible();
+    await expect(shopper.getByRole('heading', { name: 'চেকআউট', level: 1 })).toBeVisible();
     await expect(shopper.getByText(pattern(s('checkout.saveNotice')))).toBeVisible();
     await expect(shopper.getByRole('button', { name: s('checkout.dontSave') })).toBeVisible();
-    await shopper.locator('#c-phone').fill(phone);
-    await shopper.locator('#c-name').fill(shopperName);
+    await shopper.locator('#customer-phone').fill(phone);
+    await shopper.locator('#name').fill(shopperName);
     // Dhanmondi, in Dhaka.
     await pickArea(shopper, { name: 'Dhanmondi', id: DHAKA.area });
     // Saved 2 seconds after the last change, with everything typed by then.
@@ -179,7 +180,7 @@ test('sales recovery', async ({ page, browser, viewport: size, hasTouch }, info)
         r.request().method() === 'PUT' &&
         (r.request().postData() ?? '').includes('বাড়ি ৯'),
     );
-    await shopper.locator('#c-line').fill('বাড়ি ৯, সড়ক ১');
+    await shopper.locator('#line').fill('বাড়ি ৯, সড়ক ১');
     expect((await saved).ok()).toBe(true);
     await expectAccessible(shopper, 'checkout with the save notice');
     await shopper.context().close();

@@ -1,0 +1,122 @@
+---
+// products/index/filter.blade.php
+import Icon from "../Icon.astro";
+import SidebarTitle from "../SidebarTitle.astro";
+import Input from "../form/Input.astro";
+import { trans } from "../../lib/trans";
+import { pageCtx } from "../../../../lib/request-scope";
+
+const { t } = pageCtx();
+// Ours (theme-replacement-plan §7.1), in the template's checkbox block.
+const flags = [
+    { flag: "inStock", label: t("listing.inStock") },
+    { flag: "onSale", label: t("listing.onSale") },
+];
+---
+<div class="bg-white">
+    <SidebarTitle title={trans("storefront::products.filters")} class="mb-6 max-lg:hidden" />
+
+    <div class="mb-7.5 last:mb-0">
+        <h6 class="mb-3.75 text-base">{trans("storefront::products.price")}</h6>
+
+        <div class="price-filter-skeleton pb-3.75">
+            <div class="mb-5 flex items-center gap-2.5">
+                <div class="skeleton h-10 w-full rounded-xl"></div>
+
+                <span class="text-xl text-neutral-900">-</span>
+
+                <div class="skeleton h-10 w-full rounded-xl"></div>
+            </div>
+
+            <div class="skeleton h-0.75 w-full rounded-full"></div>
+        </div>
+
+        <form class="pb-3.75" x-show="priceRange" x-cloak @submit.prevent="fetchProducts">
+            <div class="mb-5 flex items-center gap-2.5">
+                <Input
+                    type="number"
+                    id="price-from"
+                    aria-label={t("listing.priceFrom")}
+                    class="disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
+                    min="0"
+                    step="any"
+                    x-model.number="queryParams.fromPrice"
+                    :disabled="fetchingProducts"
+                    @change="updatePriceRange"
+                />
+
+                <span class="text-xl text-neutral-900">-</span>
+
+                <Input
+                    type="number"
+                    id="price-to"
+                    aria-label={t("listing.priceTo")}
+                    class="disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
+                    min="0"
+                    step="any"
+                    x-model.number="queryParams.toPrice"
+                    :disabled="fetchingProducts"
+                    @change="updatePriceRange"
+                />
+            </div>
+
+            <div
+                x-ref="priceRange"
+                class="price-range"
+                data-label-from={t("listing.priceFrom")}
+                data-label-to={t("listing.priceTo")}
+                @change="fetchProducts"
+            ></div>
+        </form>
+    </div>
+
+    <div class="mb-7.5 last:mb-0">
+        <h6 class="mb-3.75 text-base">{t("listing.availability")}</h6>
+
+        <div class="flex flex-col gap-3">
+            {flags.map(({ flag, label }) => (
+                <label class="group flex cursor-pointer items-start gap-2.5 select-none">
+                    <span class="relative mt-0.5 flex size-4.5 shrink-0">
+                        <input
+                            type="checkbox"
+                            name={flag}
+                            :checked={`queryParams.${flag}`}
+                            class="peer size-full cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white transition-colors duration-150 outline-none group-hover:border-primary checked:border-primary checked:bg-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                            @click={`toggleFlag('${flag}')`}
+                        />
+
+                        <Icon name="check" class="pointer-events-none absolute inset-0 m-auto size-3.5 scale-50 text-white opacity-0 transition-all duration-150 [--icon-stroke-width:2.2] peer-checked:scale-100 peer-checked:opacity-100" />
+                    </span>
+
+                    <span class="text-neutral-500 transition-colors duration-150 group-hover:text-neutral-900 group-has-checked:text-neutral-900">{label}</span>
+                </label>
+            ))}
+        </div>
+    </div>
+
+    <template x-for="attribute in attributeFilters" :key="attribute.id">
+        <div class="mb-7.5 last:mb-0">
+            <h6 class="mb-3.75 text-base" x-text="attribute.name"></h6>
+
+            <div class="flex max-h-43.75 flex-col gap-3 overflow-y-auto [&::-webkit-scrollbar]:size-0.75">
+                <template x-for="value in attribute.values" :key="value.id">
+                    <label class="group flex cursor-pointer items-start gap-2.5 select-none">
+                        <span class="relative mt-0.5 flex size-4.5 shrink-0">
+                            <input
+                                type="checkbox"
+                                :name="attribute.slug"
+                                :checked="isFilteredByAttribute(attribute.slug, value.value)"
+                                class="peer size-full cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white transition-colors duration-150 outline-none group-hover:border-primary checked:border-primary checked:bg-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                                @click="toggleAttributeFilter(attribute.slug, value.value)"
+                            />
+
+                            <Icon name="check" class="pointer-events-none absolute inset-0 m-auto size-3.5 scale-50 text-white opacity-0 transition-all duration-150 [--icon-stroke-width:2.2] peer-checked:scale-100 peer-checked:opacity-100" />
+                        </span>
+
+                        <span class="text-neutral-500 transition-colors duration-150 group-hover:text-neutral-900 group-has-checked:text-neutral-900" x-text="value.value"></span>
+                    </label>
+                </template>
+            </div>
+        </div>
+    </template>
+</div>
