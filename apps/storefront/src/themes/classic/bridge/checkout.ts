@@ -121,7 +121,7 @@ interface Ours {
   useAddress(this: Self, address: SavedAddress): Promise<void>;
   setupArea(this: Self, areaId: number | null): Promise<void>;
   showArea(this: Self, place: Place): void;
-  searchArea(this: Self): void;
+  searchArea(this: Self): Promise<void>;
   moveArea(this: Self, step: number): void;
   pickActiveArea(this: Self): void;
   chooseArea(this: Self, place: Place): Promise<void>;
@@ -370,7 +370,16 @@ function ours(): Ours {
       this.area.results = [];
     },
 
-    searchArea(this: Self) {
+    async searchArea(this: Self) {
+      // Typed before the geography file arrived: search once it has, with what is typed by then.
+      if (!index) {
+        try {
+          index ??= geoIndex(await loadGeo(shop.geo), config.locale);
+        } catch {
+          this.showNotice(t('cart.error'));
+          return;
+        }
+      }
       const query = this.area.query;
       this.form.area_id = null;
       this.area.results = index?.search(query) ?? [];

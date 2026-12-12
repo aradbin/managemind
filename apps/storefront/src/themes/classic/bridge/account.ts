@@ -287,7 +287,16 @@ const accountPage = (tab: Tab) => {
       this.area.open = false;
     },
 
-    searchArea() {
+    async searchArea() {
+      // Typed before the geography file arrived: search once it has, with what is typed by then.
+      if (!index) {
+        try {
+          index ??= geoIndex(await loadGeo(shop.geo), config.locale);
+        } catch {
+          this.notice = t('cart.error');
+          return;
+        }
+      }
       const query = this.area.query;
       this.form.area_id = null;
       this.area.results = index?.search(query) ?? [];

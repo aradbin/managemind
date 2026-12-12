@@ -77,7 +77,7 @@ const reasons = ["wrong_size", "damaged", "wrong_item", "not_as_described", "cha
                         <p class="mt-1.5 text-[13px] text-neutral-500">{t("return.photosHint")}</p>
                     </Field>
 
-                    <div x-ref="returnTurnstile" class="mb-4 empty:hidden"></div>
+                    <div x-init="mountReturnCheck($el)" class="mb-4 empty:hidden"></div>
 
                     <template x-if="returnForm.error">
                         <p class="mb-4 rounded-xl bg-neutral-100 p-4 text-sm leading-5 text-red-500" role="alert" x-text="returnForm.error"></p>

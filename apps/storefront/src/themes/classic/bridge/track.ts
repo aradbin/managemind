@@ -43,8 +43,6 @@ interface ReturnForm {
 interface Opening {
   returnOffer: ReturnOptions | null;
   returnForm: ReturnForm | null;
-  $refs: Record<string, HTMLElement>;
-  $nextTick(fn: () => void): void;
 }
 
 export const track = () => {
@@ -189,14 +187,15 @@ export const track = () => {
         sending: false,
         sent: '',
       };
-      this.$nextTick(() => {
-        if (options.turnstileSiteKey && this.$refs.returnTurnstile)
-          check = mountTurnstile(
-            this.$refs.returnTurnstile,
-            options.turnstileSiteKey,
-            config.locale,
-          );
-      });
+    },
+
+    /**
+     * The form's Turnstile box starts its own check as it appears (x-init): the
+     * form is drawn after openReturn's next tick, so a ref read there found nothing.
+     */
+    mountReturnCheck(this: Opening, box: HTMLElement) {
+      const key = this.returnForm?.options.turnstileSiteKey;
+      if (key) check = mountTurnstile(box, key, config.locale);
     },
 
     choosePhotos(event: Event) {
