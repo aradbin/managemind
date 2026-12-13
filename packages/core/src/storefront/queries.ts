@@ -56,6 +56,7 @@ import {
   slugsById,
   storeBrands,
   storeCategories,
+  storeCollections,
   toImage,
   upSellProducts,
 } from '../catalog/published';
@@ -201,6 +202,8 @@ export interface HomeData {
    * logo when none are; only brands with a logo and active products.
    */
   brands: Record<string, StoreBrand[]>;
+  /** The slugs of collections that product tabs show, by ID: a tab's "View all" link. */
+  collections: Record<string, string>;
 }
 
 /** Where a product tab's products come from, as a listing. */
@@ -251,7 +254,7 @@ export async function homePage(
   lang: Lang,
   theme: Theme,
 ): Promise<PageResult<HomeData>> {
-  const data: HomeData = { categories: {}, tabs: {}, brands: {} };
+  const data: HomeData = { categories: {}, tabs: {}, brands: {}, collections: {} };
   const tags = [storeTag(tx.tenantId), listsTag(tx.tenantId)];
   const products = async (sectionId: string, source: TabSource | undefined) => {
     const from = source ? tabListing(source) : null;
@@ -309,6 +312,14 @@ export async function homePage(
       await products(section.id, section.tabs[0]?.source);
     }
   }
+  const collectionIds = theme.sections.flatMap((s) =>
+    s.type === 'product_tabs' || s.type === 'product_grid'
+      ? s.tabs.flatMap((t) => (t.source.type === 'collection' ? [t.source.id] : []))
+      : [],
+  );
+  if (collectionIds.length)
+    for (const c of await storeCollections(tx, lang, [...new Set(collectionIds)]))
+      data.collections[c.id] = c.slug;
   return { data, tags };
 }
 

@@ -1,10 +1,11 @@
 ---
 // home/sections/featured_categories.blade.php
-import ProductSlider from "../product/ProductSlider.astro";
+import ProductGridList from "../product/ProductGridList.astro";
+import ViewAll from "../product/ViewAll.astro";
 import { url } from "../../lib/route";
 import { jsonEncode } from "../../lib/trans";
 
-const { section, id } = Astro.props;
+const { section, id, links } = Astro.props;
 ---
 <section x-data={`FeaturedCategories(${jsonEncode(section.categories)})`} data-section={id} class="mt-11 max-md:mt-8">
     <div class="container">
@@ -51,7 +52,9 @@ const { section, id } = Astro.props;
         </div>
 
         <div class="-mx-2.5 -mb-12.5 overflow-hidden px-2.5 pb-12.5">
-            <ProductSlider pagination class="featured-category-products" />
+            <ProductGridList class="featured-category-products" />
+
+            <ViewAll links={links} />
         </div>
     </div>
 </section>

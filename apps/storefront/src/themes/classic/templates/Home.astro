@@ -52,19 +52,19 @@ const view = homeView(ctx, home);
             case "features":
                 return <Features features={s.features} />;
             case "featured_categories":
-                return <FeaturedCategories section={s.section} id={s.id} />;
+                return <FeaturedCategories section={s.section} id={s.id} links={view.tabs[s.id]?.links ?? []} />;
             case "banners_full":
                 return <ThreeColumnFullWidthBanner section={s.section} />;
             case "banners":
                 return <ColumnBanners banners={s.banners} span={s.span} padding={s.padding} />;
             case "product_tabs_above":
-                return <ProductTabsOne tabs={s.tabs} id={s.id} />;
+                return <ProductTabsOne tabs={s.tabs} id={s.id} links={view.tabs[s.id]?.links ?? []} />;
             case "product_tabs_right":
-                return <TabProductsRight section={s.section} id={s.id} />;
+                return <TabProductsRight section={s.section} id={s.id} links={view.tabs[s.id]?.links ?? []} />;
             case "product_grid":
-                return <ProductGrid tabs={s.tabs} id={s.id} />;
+                return <ProductGrid tabs={s.tabs} id={s.id} links={view.tabs[s.id]?.links ?? []} />;
             case "top_brands":
-                return s.brands.length > 0 && <TopBrands brands={s.brands} />;
+                return s.brands.length > 0 && <TopBrands brands={s.brands} allBrands={s.allBrands} />;
         }
         })();
         // After the first, each section's scripts start when it comes within a screen of view, in a task of its own (bridge/stagger.ts).

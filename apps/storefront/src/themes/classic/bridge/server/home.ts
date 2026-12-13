@@ -28,6 +28,8 @@ export interface SectionTabs {
   sources: (TabSourceKey | 'recently_viewed')[];
   /** The first tab's products, sent with the page. */
   first: FleetCard[];
+  /** Per tab: the full list's page (its "View all" link), or null when it has none. */
+  links: (string | null)[];
 }
 
 export type HomeSection =
@@ -65,7 +67,13 @@ export type HomeSection =
   | { type: 'product_tabs_above'; id: string; tabs: string[] }
   | { type: 'product_tabs_right'; id: string; section: { title: string; tabs: string[] } }
   | { type: 'product_grid'; id: string; tabs: string[] }
-  | { type: 'top_brands'; id: string; brands: { url: string; name: string; logo: string }[] };
+  | {
+      type: 'top_brands';
+      id: string;
+      brands: { url: string; name: string; logo: string }[];
+      /** The page of every brand: the section's "All brands" link. */
+      allBrands: string;
+    };
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -93,6 +101,34 @@ const sourceKey = (s: ThemeSection & { type: 'product_tabs' }) =>
       ? `${t.source.type}:${t.source.id}`
       : t.source.type,
   );
+
+/** A tab's full list: the shop sorted the same way, or its category or collection page. */
+function tabLink(
+  ctx: PageContext,
+  home: HomeData,
+  t: (ThemeSection & { type: 'product_tabs' })['tabs'][number],
+): string | null {
+  const shop = href(ctx.link, { kind: 'search' });
+  const src = t.source;
+  switch (src.type) {
+    case 'newest':
+      return `${shop}?sort=newest`;
+    case 'best_selling':
+      return `${shop}?sort=best_selling`;
+    case 'on_sale':
+      return `${shop}?sale=1&sort=newest`;
+    case 'category': {
+      const c = ctx.layout.categories.find((x) => x.id === src.id);
+      return c ? categoryUrl(ctx, c) : null;
+    }
+    case 'collection': {
+      const slug = home.collections?.[src.id];
+      return slug ? href(ctx.link, { kind: 'collection', slug }) : null;
+    }
+    default:
+      return null;
+  }
+}
 
 /** The template's column spans and image heights per banner style. */
 const COLUMNS = {
@@ -170,6 +206,7 @@ export function homeView(ctx: PageContext, home: HomeData): HomeView {
         tabs[s.id] = {
           sources: list.map((c) => `category:${c.id}`),
           first: cards(home.tabs[s.id]),
+          links: list.map((c) => categoryUrl(ctx, c)),
         };
         break;
       }
@@ -197,7 +234,11 @@ export function homeView(ctx: PageContext, home: HomeData): HomeView {
       case 'product_tabs':
       case 'product_grid': {
         const names = s.tabs.map((t) => ctx.text(t.title));
-        tabs[s.id] = { sources: sourceKey(s as never), first: cards(home.tabs[s.id]) };
+        tabs[s.id] = {
+          sources: sourceKey(s as never),
+          first: cards(home.tabs[s.id]),
+          links: s.tabs.map((t) => tabLink(ctx, home, t)),
+        };
         if (s.type === 'product_grid')
           sections.push({ type: 'product_grid', id: s.id, tabs: names });
         else if (s.style === 'right')
@@ -221,7 +262,13 @@ export function homeView(ctx: PageContext, home: HomeData): HomeView {
               ]
             : [],
         );
-        if (brands.length) sections.push({ type: 'top_brands', id: s.id, brands });
+        if (brands.length)
+          sections.push({
+            type: 'top_brands',
+            id: s.id,
+            brands,
+            allBrands: href(ctx.link, { kind: 'brands' }),
+          });
         break;
       }
     }

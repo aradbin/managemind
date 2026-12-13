@@ -52,5 +52,7 @@
         "twitter": "Twitter",
         "linkedin": "LinkedIn",
         "tumblr": "Tumblr"
-    }
+    },
+    "view_all": "View all",
+    "all_brands": "All brands"
 }

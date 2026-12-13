@@ -1,0 +1,129 @@
+/*
+ * Product grids in place of the template's product carousels
+ * (theme-replacement-plan §3A): every card shown is visible, two rows of two
+ * on phones and one row (two with .rows-2) from 576 px up; the rest is one
+ * "View all" tap away. The column counts are the template's own card widths
+ * (ProductSlide), up to 7; .narrow follows its narrow slides, for the product
+ * page's main column. Generated ranges: each sets the columns and hides the
+ * cards past the last row.
+ */
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 575.98px) {
+    .product-grid:not(.narrow) { --cols: 2; }
+    .product-grid:not(.narrow) > :nth-child(n + 5 of :not(template)) { display: none; }
+}
+
+@media (min-width: 576px) and (max-width: 829.98px) {
+    .product-grid:not(.narrow) { --cols: 3; }
+    .product-grid:not(.narrow):not(.rows-2) > :nth-child(n + 4 of :not(template)),
+    .product-grid:not(.narrow).rows-2 > :nth-child(n + 7 of :not(template)) { display: none; }
+}
+
+@media (min-width: 830px) and (max-width: 990.98px) {
+    .product-grid:not(.narrow) { --cols: 4; }
+    .product-grid:not(.narrow):not(.rows-2) > :nth-child(n + 5 of :not(template)),
+    .product-grid:not(.narrow).rows-2 > :nth-child(n + 9 of :not(template)) { display: none; }
+}
+
+@media (min-width: 991px) and (max-width: 1199.98px) {
+    .product-grid:not(.narrow) { --cols: 5; }
+    .product-grid:not(.narrow):not(.rows-2) > :nth-child(n + 6 of :not(template)),
+    .product-grid:not(.narrow).rows-2 > :nth-child(n + 11 of :not(template)) { display: none; }
+}
+
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+    .product-grid:not(.narrow) { --cols: 6; }
+    .product-grid:not(.narrow):not(.rows-2) > :nth-child(n + 7 of :not(template)),
+    .product-grid:not(.narrow).rows-2 > :nth-child(n + 13 of :not(template)) { display: none; }
+}
+
+@media (min-width: 1400px) {
+    .product-grid:not(.narrow) { --cols: 7; }
+    .product-grid:not(.narrow):not(.rows-2) > :nth-child(n + 8 of :not(template)),
+    .product-grid:not(.narrow).rows-2 > :nth-child(n + 15 of :not(template)) { display: none; }
+}
+
+@media (max-width: 575.98px) {
+    .product-grid.narrow { --cols: 2; }
+    .product-grid.narrow > :nth-child(n + 5 of :not(template)) { display: none; }
+}
+
+@media (min-width: 576px) and (max-width: 639.98px) {
+    .product-grid.narrow { --cols: 2; }
+    .product-grid.narrow:not(.rows-2) > :nth-child(n + 3 of :not(template)),
+    .product-grid.narrow.rows-2 > :nth-child(n + 5 of :not(template)) { display: none; }
+}
+
+@media (min-width: 640px) and (max-width: 879.98px) {
+    .product-grid.narrow { --cols: 3; }
+    .product-grid.narrow:not(.rows-2) > :nth-child(n + 4 of :not(template)),
+    .product-grid.narrow.rows-2 > :nth-child(n + 7 of :not(template)) { display: none; }
+}
+
+@media (min-width: 880px) and (max-width: 991.98px) {
+    .product-grid.narrow { --cols: 4; }
+    .product-grid.narrow:not(.rows-2) > :nth-child(n + 5 of :not(template)),
+    .product-grid.narrow.rows-2 > :nth-child(n + 9 of :not(template)) { display: none; }
+}
+
+@media (min-width: 992px) and (max-width: 1099.98px) {
+    .product-grid.narrow { --cols: 3; }
+    .product-grid.narrow:not(.rows-2) > :nth-child(n + 4 of :not(template)),
+    .product-grid.narrow.rows-2 > :nth-child(n + 7 of :not(template)) { display: none; }
+}
+
+@media (min-width: 1100px) and (max-width: 1299.98px) {
+    .product-grid.narrow { --cols: 4; }
+    .product-grid.narrow:not(.rows-2) > :nth-child(n + 5 of :not(template)),
+    .product-grid.narrow.rows-2 > :nth-child(n + 9 of :not(template)) { display: none; }
+}
+
+@media (min-width: 1300px) and (max-width: 1599.98px) {
+    .product-grid.narrow { --cols: 5; }
+    .product-grid.narrow:not(.rows-2) > :nth-child(n + 6 of :not(template)),
+    .product-grid.narrow.rows-2 > :nth-child(n + 11 of :not(template)) { display: none; }
+}
+
+@media (min-width: 1600px) {
+    .product-grid.narrow { --cols: 6; }
+    .product-grid.narrow:not(.rows-2) > :nth-child(n + 7 of :not(template)),
+    .product-grid.narrow.rows-2 > :nth-child(n + 13 of :not(template)) { display: none; }
+}
+
+/* Top brands: logos in up to two rows, the template's logo widths. */
+.brand-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+    gap: 12px;
+}
+
+.brand-grid > :nth-child(n + 7) { display: none; }
+
+@media (min-width: 750px) {
+    .brand-grid { --cols: 4; }
+    .brand-grid > :nth-child(n + 7) { display: flex; }
+    .brand-grid > :nth-child(n + 9) { display: none; }
+}
+
+@media (min-width: 900px) {
+    .brand-grid { --cols: 5; }
+    .brand-grid > :nth-child(n + 9) { display: flex; }
+    .brand-grid > :nth-child(n + 11) { display: none; }
+}
+
+@media (min-width: 1050px) {
+    .brand-grid { --cols: 6; }
+    .brand-grid > :nth-child(n + 11) { display: flex; }
+    .brand-grid > :nth-child(n + 13) { display: none; }
+}
+
+@media (min-width: 1200px) {
+    .brand-grid { --cols: 7; }
+    .brand-grid > :nth-child(n + 13) { display: flex; }
+    .brand-grid > :nth-child(n + 15) { display: none; }
+}

@@ -46,7 +46,7 @@ const PRESETS: Record<ThemePreset, () => Theme> = {
           { mediaId: null, link: null, newTab: false },
         ],
         speed: 1000,
-        autoplay: true,
+        autoplay: false,
         autoplaySpeed: 5000,
         dots: true,
         arrows: true,

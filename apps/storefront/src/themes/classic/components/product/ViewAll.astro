@@ -1,0 +1,21 @@
+---
+// "View all" under a home product section (theme-replacement-plan §3A): the
+// active tab's full list, in the template's outline pill. `links` has one
+// entry per tab, null for a tab without a list page (recently viewed).
+import { jsonEncode, trans } from "../../lib/trans";
+
+const { links }: { links: (string | null)[] } = Astro.props;
+const first = links[0];
+const link = `(${jsonEncode(links)})[Math.max(0, tabs.findIndex((t, i) => tab(i) === activeTab))]`;
+---
+{links.some(Boolean) && (
+    <div class="mt-6 flex justify-center max-md:mt-5" x-show={`${link} && products.length`} style={first ? undefined : "display: none"}>
+        <a
+            href={first ?? "#"}
+            :href={link}
+            class="flex h-10 items-center justify-center rounded-full border border-neutral-200 bg-white px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary"
+        >
+            {trans("storefront::layouts.view_all")}
+        </a>
+    </div>
+)}
