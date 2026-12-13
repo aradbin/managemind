@@ -48,7 +48,6 @@ export interface Site {
   currency: string;
   logo: string | null;
   mostSearchedKeywords: string[];
-  searchCategories: { slug: string; name: string }[];
   categoryMenu: MenuItem[];
   primaryMenu: MenuItem[];
   footer: {
@@ -175,9 +174,6 @@ function build(ctx: PageContext): Site {
     currency: 'BDT',
     logo,
     mostSearchedKeywords: [],
-    searchCategories: layout.categories
-      .filter((c) => c.parentId === null)
-      .map((c) => ({ slug: c.slug, name: c.name })),
     categoryMenu: categoryMenu(ctx),
     primaryMenu: theme.menus.primary.flatMap((item) => {
       const url = ctx.themeLink(item.link);

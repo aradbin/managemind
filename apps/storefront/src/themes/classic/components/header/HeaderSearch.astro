@@ -1,23 +1,20 @@
 ---
 // layouts/header/header_search.blade.php
 import Icon from "../Icon.astro";
-import Dropdown from "../dropdown/Dropdown.astro";
-import DropdownItem from "../dropdown/DropdownItem.astro";
 import MostSearched from "./MostSearched.astro";
-import { site } from "../../lib/data";
-import { trans, js, jsonEncode } from "../../lib/trans";
+import { trans, js } from "../../lib/trans";
 import { pageCtx } from "../../../../lib/request-scope";
 
-// request('query') and request('category'): the search page's own words.
-const params = pageCtx().url.searchParams;
-const searchQuery = params.get("q") ?? "";
-const searchCategory = params.get("category") ?? "";
+// request('query'): the search page's own words. No category picker (owner,
+// Dec 13): the suggestions already offer categories, so a search is always
+// across the whole store.
+const searchQuery = pageCtx().url.searchParams.get("q") ?? "";
 ---
 <div
     x-data={`HeaderSearch({
-        categories: ${jsonEncode(site.searchCategories)},
+        categories: [],
         initialQuery: ${js(searchQuery)},
-        initialCategory: ${js(searchCategory)}
+        initialCategory: ''
     })`}
     class="grow px-10 lg:max-w-320 max-lg:ms-auto max-lg:grow-0 max-lg:p-0"
 >
@@ -52,55 +49,6 @@ const searchCategory = params.get("category") ?? "";
                     />
 
                     <div class="flex shrink-0 items-center">
-                        <span class="me-1 h-6 w-px bg-neutral-200"></span>
-
-                        <Dropdown
-                            tag="div"
-                            class="z-202"
-                            selectedExpression="getCategoryNameBySlug(initialCategory)"
-                            menuClass="top-10"
-                            triggerClass="h-8 max-w-50 rounded-full px-3 text-sm! text-neutral-700! whitespace-nowrap transition-colors duration-150 hover:bg-neutral-900/5"
-                            triggerAttrs={{ ":class": "skeleton && 'skeleton min-w-36.25'" }}
-                        >
-                            <Fragment slot="trigger">
-                                <span class="truncate leading-5 capitalize" x-text={`selected || '${trans("storefront::layouts.all_categories")}'`}>{trans("storefront::layouts.all_categories")}</span>
-
-                                <Icon name="chevron-down" class="ms-1.5 size-3.5 shrink-0 text-neutral-400" />
-                            </Fragment>
-
-                            <DropdownItem
-                                active="selected === ''"
-                                @click="
-                                    open = false;
-
-                                    if (selected !== '') {
-                                        changeCategory();
-                                    }
-
-                                    selected = '';
-                                "
-                            >
-                                {trans("storefront::layouts.all_categories")}
-                            </DropdownItem>
-
-                            <template x-for="(category, index) in categories" :key="index">
-                                <DropdownItem
-                                    active="category.name === selected"
-                                    @click="
-                                        open = false;
-
-                                        if (selected !== category.name) {
-                                            changeCategory(category.slug);
-                                        }
-
-                                        selected = category.name;
-                                    "
-                                >
-                                    <span x-text="category.name"></span>
-                                </DropdownItem>
-                            </template>
-                        </Dropdown>
-
                         <button
                             type="submit"
                             class="ms-1 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white shadow-sm transition-[background-color,scale] duration-150 hover:bg-primary-hover active:scale-95 xl:px-5 group-data-[sticky=true]/header:h-9"

@@ -17,8 +17,8 @@ const many = slider.slides.length > 1;
 >
     <div class="container">
         <div class="relative -mx-3 flex flex-wrap">
-            <div class="ms-71.75 flex h-130 w-[calc(100%-287px)] max-[1600px]:h-120 max-[1500px]:h-115 max-[1400px]:ms-67.5 max-[1400px]:h-107.5 max-[1400px]:w-[calc(100%-270px)] max-[1300px]:h-100 max-[1199px]:h-107.5 max-lg:ms-0 max-lg:w-full max-[767px]:h-80 max-[576px]:h-65 max-[450px]:h-55 max-[400px]:h-50">
-                <div class="group/hero h-full w-[70%] px-3 max-[1800px]:w-[67%] max-[1600px]:w-[65%] max-[1255px]:w-[66.9%] max-[1199px]:w-full">
+            <div class="ms-71.75 flex h-130 w-[calc(100%-287px)] max-[1600px]:h-120 max-[1500px]:h-115 max-[1400px]:ms-67.5 max-[1400px]:h-107.5 max-[1400px]:w-[calc(100%-270px)] max-[1300px]:h-100 max-[1199px]:h-auto max-[1199px]:flex-wrap max-lg:ms-0 max-lg:w-full">
+                <div class="group/hero h-full w-[70%] px-3 max-[1800px]:w-[67%] max-[1600px]:w-[65%] max-[1255px]:w-[66.9%] max-[1199px]:h-107.5 max-[1199px]:w-full max-[767px]:h-80 max-[576px]:h-65 max-[450px]:h-55 max-[400px]:h-50">
                     <div class="relative h-full overflow-hidden rounded-2xl max-[576px]:rounded-xl">
                         <div x-ref="viewport" class="h-full overflow-hidden">
                             <div class="flex h-full">
@@ -89,17 +89,18 @@ const many = slider.slides.length > 1;
                     </div>
                 </div>
 
-                <div class="flex h-full w-[30%] flex-col gap-6 px-3 max-[1800px]:w-[33%] max-[1600px]:w-[35%] max-[1255px]:w-[33.1%] max-[1199px]:hidden">
+                {/* Ours (owner, Dec 13): below 1200 px the template hides the banners; they sit side by side under the slider instead. */}
+                <div class={`flex h-full w-[30%] flex-col gap-6 px-3 max-[1800px]:w-[33%] max-[1600px]:w-[35%] max-[1255px]:w-[33.1%] ${sliderBanners.length ? "max-[1199px]:mt-6 max-[1199px]:h-auto max-[1199px]:w-full max-[1199px]:flex-row max-[576px]:mt-3 max-[576px]:gap-3" : "max-[1199px]:hidden"}`}>
                     {sliderBanners.map((banner) => {
                         // Ours: a banner that goes nowhere is no link.
                         const Tag = banner.url === "#" ? "div" : "a";
                         return (
                             <Tag
                                 href={banner.url === "#" ? undefined : url(banner.url)}
-                                class="banner h-[calc(50%-12px)] bg-neutral-100"
+                                class="banner h-[calc(50%-12px)] bg-neutral-100 max-[1199px]:aspect-[10/7] max-[1199px]:h-auto max-[1199px]:min-w-0 max-[1199px]:flex-1 max-[576px]:rounded-xl"
                                 target={banner.url === "#" ? undefined : banner.target}
                             >
-                                {banner.image && <img src={url(banner.image)} alt="Banner" class="h-full object-cover">}
+                                {banner.image && <img src={url(banner.image)} alt="Banner" class="h-full object-cover max-[576px]:rounded-xl">}
                             </Tag>
                         );
                     })}
