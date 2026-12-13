@@ -201,6 +201,7 @@ Every change to the template's code that rule 2 doesn't cover. Each was agreed i
 | The store message page's styles stay on that page | They leaked into every page's CSS | a fix to ours, not the template's |
 | The template's reviews, flash sale, blog, newsletter, currency switcher and notifications hidden | Not built yet or never (D4) | D4 |
 | The header search has no category picker; the suggestions still offer categories, and a search covers the whole store | Not needed alongside the category suggestions | owner, Dec 13 |
+| Below 1200 px the slider's two banners sit side by side under it (10:7, cropped like on desktop), where the template hides them | Owner's request; no change to LCP, CLS or TBT on the phone home page (local Lighthouse, 3 runs each) | owner, Dec 13 |
 | A category's banner is also drawn with the page, removed when Alpine draws the template's own | Nothing moves when the scripts start | listed for review |
 | The cart's "You might also like" goes when the cart's products have no cross-sells, through the template's own `watchState` (`$store.cart.isEmpty \|\| $store.crossSells.none`) | FleetCart leaves the section out when there are none; the template's would show a title over an empty slider | listed for review |
 
