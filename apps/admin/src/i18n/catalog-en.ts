@@ -129,6 +129,17 @@ export const catalogEn = {
   'product.removeTranslation': 'Remove the {language} text',
   'product.noCategories': 'No categories yet.',
   'product.noCollections': 'No manual collections yet.',
+  'product.suggestions': 'Suggestions',
+  'product.upSells': 'On its page',
+  'product.upSellsHint': 'Shown beside this product as “You might also like”, in this order.',
+  'product.crossSells': 'In the cart',
+  'product.crossSellsHint':
+    'Shown in the cart while this product is in it, in this order. Products already in the cart are left out.',
+  'product.relatedAdd': 'Add a product',
+  'product.relatedSearch': 'Search products',
+  'product.relatedUp': 'Move {name} up',
+  'product.relatedDown': 'Move {name} down',
+  'product.relatedRemove': 'Remove {name}',
   'product.tags': 'Tags',
   'product.vatCategory': 'VAT',
   'product.vatStandard': 'Standard rate',
@@ -168,6 +179,8 @@ export const catalogEn = {
   'tags.hint': 'Shoppers don’t see tags.',
   'tags.remove': 'Remove the tag {tag}',
 
+  'options.showColours': 'Show as colours',
+  'options.colorOf': 'Colour of {value}',
   'options.addAnother': 'Add another option',
   'options.addShort': 'Add',
   'options.removeOne': 'Remove option {n}',
@@ -265,6 +278,11 @@ export const catalogEn = {
   'categories.deleteBody': 'Delete {name}? Only an empty category can be deleted.',
   'categories.deleted': 'Category deleted.',
   'categories.saved': 'Category saved.',
+  'categories.image': 'Picture',
+  'categories.imageHint':
+    'Shown on the home page’s category tabs and the categories page. Without one, the store uses the photo of a product in it.',
+  'categories.banner': 'Banner',
+  'categories.bannerHint': 'A wide picture above the category’s products.',
   'categories.parent': 'Under',
   'categories.topLevel': 'Top level',
   'categories.templateIntro':

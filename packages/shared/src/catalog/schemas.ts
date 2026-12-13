@@ -162,16 +162,42 @@ export const bulkVariantPatch = z
   .min(1)
   .max(L.bulkVariantEdits);
 
+/** A colour as #rrggbb, stored lowercase. */
+export const hexColor = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'a colour like #1a2b3c')
+  .transform((c) => c.toLowerCase());
+
+export const OPTION_DISPLAYS = ['text', 'color'] as const;
+export type OptionDisplay = (typeof OPTION_DISPLAYS)[number];
+
 export const optionValueInput = z.object({
   /** An existing value keeps its ID, so its variants survive a rename. */
   id: z.uuid().optional(),
   label: perLocale(cleanString(L.nameLength)),
+  /** The dot's colour, for an option shown as colours. */
+  color: hexColor.nullable().optional(),
 });
-export const optionInput = z.object({
-  id: z.uuid().optional(),
-  name: perLocale(cleanString(L.nameLength)),
-  values: z.array(optionValueInput).min(1).max(L.valuesPerOption),
-});
+export const optionInput = z
+  .object({
+    id: z.uuid().optional(),
+    name: perLocale(cleanString(L.nameLength)),
+    /** 'color': the storefront draws each value as a dot of its colour. */
+    display: z.enum(OPTION_DISPLAYS).optional(),
+    values: z.array(optionValueInput).min(1).max(L.valuesPerOption),
+  })
+  .superRefine((o, ctx) => {
+    if (o.display !== 'color') return;
+    o.values.forEach((v, j) => {
+      if (!v.color)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['values', j, 'color'],
+          message: 'a colour is required',
+        });
+    });
+  });
 
 /** PUT /products/{id}/options: the full list, which regenerates the variants. */
 export const productOptions = z
@@ -246,6 +272,11 @@ export const productCreate = z.object({
 });
 export type ProductCreate = z.infer<typeof productCreate>;
 
+const relatedIds = z
+  .array(z.uuid())
+  .max(L.relatedPerProduct)
+  .refine((ids) => new Set(ids).size === ids.length, 'each product once');
+
 export const productPatch = z.object({
   status: productStatus.exclude(['archived']).optional(),
   /** A locale set to null removes that translation (never the store's default locale). */
@@ -257,6 +288,10 @@ export const productPatch = z.object({
   attributes: z.array(productAttributeInput).max(L.attributesPerStore).optional(),
   vatCategory: vatCategory.optional(),
   metadata: metadata.optional(),
+  /** Suggested on its page ("You might also like"), in this order. */
+  upSellIds: relatedIds.optional(),
+  /** Suggested in the cart while it's there, in this order. */
+  crossSellIds: relatedIds.optional(),
 });
 export type ProductPatch = z.infer<typeof productPatch>;
 
@@ -274,6 +309,10 @@ export const categoryCreate = z.object({
 });
 export const categoryPatch = z.object({
   translations: z.partialRecord(locale, nameTranslation.nullable()).optional(),
+  /** The category's picture; null removes it. */
+  imageMediaId: z.uuid().nullable().optional(),
+  /** The wide picture above its product listing; null removes it. */
+  bannerMediaId: z.uuid().nullable().optional(),
 });
 export const categoryMove = z.object({
   parentId: z.uuid().nullable(),

@@ -9,6 +9,7 @@ import {
   createTenant,
   systemActor,
   type TenantTx,
+  updateProduct,
   withTenant,
 } from '@managemind/core';
 import { connect } from '@managemind/db/testing';
@@ -117,6 +118,34 @@ describe('store pages', () => {
       'if-none-match': tag,
     });
     expect(again.status).toBe(304);
+  });
+
+  it('serves a cart’s cross-sells and a product page’s up-sells, only this store’s', async () => {
+    const other = (
+      await a.run((tx) =>
+        createProduct(tx, a.actor, {
+          status: 'active',
+          translations: { bn: { title: 'Cross-sell', slug: 'cross-sell' } },
+          variant: { price: 20_000, trackInventory: false },
+        }),
+      )
+    ).id;
+    await a.run((tx) =>
+      updateProduct(tx, a.actor, productId, { upSellIds: [other], crossSellIds: [other] }),
+    );
+    const res = await get(`/v1/store/cross-sells?ids=${productId},not-an-id`, a.host);
+    expect(res.status).toBe(200);
+    const body: Json = await res.json();
+    expect(body.items.map((c: Json) => c.title)).toEqual(['Cross-sell']);
+    expect(res.headers.get('x-cache-tags')).toContain(productTag(a.id, productId));
+    // The other store has no such product: nothing.
+    const elsewhere: Json = await (
+      await get(`/v1/store/cross-sells?ids=${productId}`, b.host)
+    ).json();
+    expect(elsewhere.items).toEqual([]);
+    const page: Json = await (await get('/v1/store/pages/products/shared-slug', a.host)).json();
+    expect(page.page.upSells.map((c: Json) => c.title)).toEqual(['Cross-sell']);
+    await a.run((tx) => updateProduct(tx, a.actor, productId, { upSellIds: [], crossSellIds: [] }));
   });
 
   it('never returns another store’s product, even with the same slug', async () => {

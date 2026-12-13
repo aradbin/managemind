@@ -67,13 +67,15 @@
 
 Not added; each would be a new API field (owner's rule):
 
-- **Colour values for options:** the template draws colour options as dots from a hex value; our option values have only a label.
-- **Category banners:** the picture above a category's listing.
 - **A short description** under the product's price.
 - **Public tags:** the product page's tags row and `/tags/{tag}` listings. Products have tags, but they are only used for search.
-- **Up-sells and cross-sells:** "You might also like" on the product page and the cart.
 - **Per-category filter attributes:** the template shows only the attributes set for a category; ours shows every filterable attribute its products have.
 - **Reviews, the flash sale, the blog and the newsletter** (D4: later).
+
+Added on Dec 12, at the owner's request (migration 0057):
+- **Colour options:** an option can show as colours, with a colour per value, picked in the admin; the product page draws the template's colour dots.
+- **Category picture and banner:** set in the admin's category editor. The picture is the category's on the home page and the categories page, else its first product's photo as before; the banner shows above the category's listing, from 1024 px wide, as in the template.
+- **Up-sells and cross-sells:** up to 20 of each per product, chosen in the product editor. Up-sells fill the product page's "You might also like" sidebar; cross-sells of the cart's products fill the cart page's "You might also like", without products already in the cart. The cart's section goes when there are none.
 
 ## 5. Bugs the check found, fixed
 

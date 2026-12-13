@@ -292,6 +292,49 @@ test('adding from a card, and recently viewed products', async ({ page }) => {
   });
 });
 
+test('colour choices, better picks and cart suggestions', async ({ page }) => {
+  await test.step('a colour option shows as dots', async () => {
+    await openStore(page, 'demo', '/products/cotton-kurti');
+    const navy = page.getByRole('radio', { name: 'Navy', exact: true });
+    await expect(page.getByRole('radio', { name: 'Maroon', exact: true })).toBeChecked();
+    await navy.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await navy.check({ force: true });
+    await expect(page.getByRole('group', { name: 'Colour: Navy' })).toBeVisible();
+    await expectAccessible(page, 'colour option');
+  });
+
+  await test.step('the cart suggests what the store set for its products', async () => {
+    await addToCart(page).click();
+    await expectAddedToCart(page);
+    await page.keyboard.press('Escape');
+    await page.goto(`${STOREFRONT}/cart`);
+    const suggested = page.locator('section', {
+      has: page.getByRole('heading', { name: 'You might also like' }),
+    });
+    for (const name of ['Pink three-piece', 'Sky blue three-piece'])
+      await expect(suggested.getByRole('link', { name, exact: true })).toBeVisible();
+    await expectAccessible(page, 'cart with suggestions');
+    // Without the kurti, there's nothing to suggest: the section goes.
+    await page
+      .getByRole('button', { name: 'Remove', exact: true })
+      .locator('visible=true')
+      .first()
+      .click();
+    await expect(page.getByRole('heading', { name: 'You might also like' })).toHaveCount(0);
+  });
+
+  await test.step('a product page offers its better picks', async () => {
+    await page.goto(`${STOREFRONT}/products/green-khadi-panjabi`);
+    const picks = page.locator('aside', {
+      has: page.getByRole('heading', { name: 'You might also like', exact: true }),
+    });
+    await expect(
+      picks.getByRole('link', { name: 'Black silk panjabi', exact: true }).first(),
+    ).toBeVisible();
+    await expectAccessible(page, 'product with better picks');
+  });
+});
+
 test('the cart and checkout', async ({ page }) => {
   await openStore(page, 'demo', '/products/blue-cotton-saree');
   await addToCart(page).click();

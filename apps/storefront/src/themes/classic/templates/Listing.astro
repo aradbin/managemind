@@ -11,7 +11,7 @@ import { absolute, href } from "../../../lib/links";
 import type { PageContext } from "../../../lib/page";
 import { breadcrumbLd } from "../../../lib/seo";
 import ProductIndexPage from "../components/products/ProductIndexPage.astro";
-import { categoryTree, latestCards, listingSeed } from "../bridge/server/catalog";
+import { categoryTree, fleetBanner, latestCards, listingSeed } from "../bridge/server/catalog";
 import { pageHead } from "../bridge/server/head";
 
 interface Props {
@@ -68,7 +68,7 @@ const seed = listingSeed(ctx, kind, "slug" in route ? route.slug : null, listing
 <ProductIndexPage
     route={search ? "products.index" : brand ? "brands.products.index" : "categories.products.index"}
     head={head}
-    category={category ? { name: category.name, slug: category.slug, banner: [] } : null}
+    category={category ? { name: category.name, slug: category.slug, banner: fleetBanner(category) } : null}
     brand={brand ? { name: brand.name, slug: brand.slug, banner: "" } : null}
     seed={seed}
     categories={categoryTree(ctx)}

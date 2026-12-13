@@ -129,9 +129,16 @@ export function productView(ctx: PageContext, data: ProductPageData) {
       id: o.id,
       uid: o.id,
       name: o.name,
-      type: 'text',
+      // The template's own colour dots for an option the store shows as colours.
+      type: o.display === 'color' && o.values.every((v) => v.color) ? 'color' : 'text',
       position: i,
-      values: o.values.map((v, j) => ({ id: v.id, uid: v.id, label: v.label, position: j })),
+      values: o.values.map((v, j) => ({
+        id: v.id,
+        uid: v.id,
+        label: v.label,
+        color: v.color,
+        position: j,
+      })),
     })),
     // FleetCart's custom options (text fields, checkboxes): we have none.
     options: [],
@@ -173,6 +180,7 @@ export function productView(ctx: PageContext, data: ProductPageData) {
     item: variant ?? fleetProduct,
     gallery: variantImages(product, first).map(galleryImage),
     related: data.related.map((c) => fleetCard(f, c)),
+    upSells: data.upSells.map((c) => fleetCard(f, c)),
     categories,
     card,
   };

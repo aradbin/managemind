@@ -23,6 +23,7 @@ import {
   type TenantTx,
   updateAttribute,
   updatePage,
+  updateProduct,
   updateStoreProfile,
   updateVariant,
   withTenant,
@@ -41,8 +42,11 @@ interface DemoProduct {
   brand: number;
   price: number;
   compareAt?: number;
-  option?: { name: Text; values: Text[] };
+  option?: { name: Text; display?: 'color'; values: (Text & { color?: string })[] };
   stock: number;
+  /** Suggestions, by English title: better products on its page, extras in the cart. */
+  upSells?: string[];
+  crossSells?: string[];
 }
 
 interface DemoStore {
@@ -58,6 +62,15 @@ interface DemoStore {
 const size = {
   name: { bn: 'সাইজ', en: 'Size' },
   values: ['S', 'M', 'L', 'XL'].map((s) => ({ bn: s, en: s })),
+};
+const colour = {
+  name: { bn: 'রং', en: 'Colour' },
+  display: 'color' as const,
+  values: [
+    { bn: 'মেরুন', en: 'Maroon', color: '#7b1e2b' },
+    { bn: 'নেভি', en: 'Navy', color: '#1f2a5a' },
+    { bn: 'সবুজ', en: 'Green', color: '#2f6b3a' },
+  ],
 };
 const weight = {
   name: { bn: 'ওজন', en: 'Weight' },
@@ -193,6 +206,7 @@ export const DEMO_CATALOGS: DemoStore[] = [
         price: 280_000,
         option: size,
         stock: 4,
+        upSells: ['Black silk panjabi'],
       },
       {
         title: { bn: 'গোলাপি থ্রি-পিস', en: 'Pink three-piece' },
@@ -208,6 +222,15 @@ export const DEMO_CATALOGS: DemoStore[] = [
         brand: 1,
         price: 350_000,
         stock: 2,
+      },
+      {
+        title: { bn: 'সুতি কুর্তি', en: 'Cotton kurti' },
+        category: 2,
+        brand: 0,
+        price: 180_000,
+        option: colour,
+        stock: 5,
+        crossSells: ['Pink three-piece', 'Sky blue three-piece'],
       },
     ],
   },
@@ -255,7 +278,21 @@ export async function seedDemoCatalog(
         // A demo store's collection marks the catalog as there.
         sql`select count(*)::int as n from store.collection_translations where slug = ${slugOf(demo.collection.en)}`,
       );
-      if ((existing[0]?.n ?? 0) > 0) return false;
+      // A store seeded before a product was added to the demo gets it, and
+      // its suggestions, on the next run: previews and the production demo
+      // store have their catalog from an earlier deploy.
+      // A top-up that fails is undone and leaves the store as it was: it never
+      // fails a deploy.
+      if ((existing[0]?.n ?? 0) > 0) {
+        await tx.db.execute(sql`savepoint demo_top_up`);
+        try {
+          await topUp(tx, actor, demo);
+        } catch (e) {
+          await tx.db.execute(sql`rollback to savepoint demo_top_up`);
+          console.warn(`The ${demo.slug} store's demo top-up was skipped: ${String(e)}`);
+        }
+        return false;
+      }
 
       const categoryIds: string[] = [];
       for (const name of demo.categories) {
@@ -281,58 +318,20 @@ export async function seedDemoCatalog(
 
       const productIds: string[] = [];
       for (const p of demo.products) {
-        const product = await run((tx) =>
-          createProduct(tx, actor, {
-            status: 'active',
-            translations: {
-              bn: { title: p.title.bn },
-              en: { title: p.title.en, slug: slugOf(p.title.en) },
-            },
-            variant: {
-              price: p.price,
-              compareAtPrice: p.compareAt ?? null,
-              sku: skuOf(demo.categories[p.category]?.sku as string, p.title.en),
-            },
-            categoryIds: [categoryIds[p.category] as string],
-            attributes: [
-              { type: 'choice', attributeId: brand, valueIds: [brandValues[p.brand] as string] },
-            ],
-            tags: ['demo'],
-          }),
-        );
-        let variantIds = product.variants.map((v) => v.id);
-        if (p.option) {
-          const option = p.option;
-          const withOptions = await run((tx) =>
-            setProductOptions(tx, actor, product.id, [
-              {
-                name: { bn: option.name.bn, en: option.name.en },
-                values: option.values.map((v) => ({ label: { bn: v.bn, en: v.en } })),
-              },
-            ]),
-          );
-          variantIds = withOptions.variants.map((v) => v.id);
-          for (const [i, id] of variantIds.entries()) {
-            await run((tx) =>
-              updateVariant(tx, actor, id, {
-                price: p.price + i * Math.round(p.price / 10 / 100) * 100,
-                compareAtPrice: p.compareAt
-                  ? p.compareAt + i * Math.round(p.price / 10 / 100) * 100
-                  : null,
-                sku: `${skuOf(demo.categories[p.category]?.sku as string, p.title.en)}-${i + 1}`,
-              }),
-            );
-          }
-        }
-        if (p.stock > 0) {
-          for (const id of variantIds) {
-            await run((tx) =>
-              receive(tx, actor, { variantId: id, quantity: p.stock, reason: 'received' }),
-            );
-          }
-        }
-        productIds.push(product.id);
+        const id = await addProduct(tx, actor, demo, p, {
+          categoryId: categoryIds[p.category] as string,
+          brand,
+          brandValueId: brandValues[p.brand] as string,
+        });
+        productIds.push(id);
       }
+
+      await suggest(
+        tx,
+        actor,
+        demo,
+        new Map(productIds.map((id, i) => [slugOf(demo.products[i]?.title.en ?? ''), id])),
+      );
 
       const collection = await run((tx) =>
         createCollection(tx, actor, {
@@ -380,6 +379,106 @@ export async function seedDemoCatalog(
     if (added) filled.push(demo.slug);
   }
   return filled;
+}
+
+/** Makes a demo product with its options, prices and stock; its ID. */
+async function addProduct(
+  tx: TenantTx,
+  actor: Actor,
+  demo: DemoStore,
+  p: DemoProduct,
+  to: { categoryId: string; brand: string; brandValueId: string },
+): Promise<string> {
+  const product = await createProduct(tx, actor, {
+    status: 'active',
+    translations: {
+      bn: { title: p.title.bn },
+      en: { title: p.title.en, slug: slugOf(p.title.en) },
+    },
+    variant: {
+      price: p.price,
+      compareAtPrice: p.compareAt ?? null,
+      sku: skuOf(demo.categories[p.category]?.sku as string, p.title.en),
+    },
+    categoryIds: [to.categoryId],
+    attributes: [{ type: 'choice', attributeId: to.brand, valueIds: [to.brandValueId] }],
+    tags: ['demo'],
+  });
+  let variantIds = product.variants.map((v) => v.id);
+  if (p.option) {
+    const option = p.option;
+    const withOptions = await setProductOptions(tx, actor, product.id, [
+      {
+        name: { bn: option.name.bn, en: option.name.en },
+        ...(option.display ? { display: option.display } : {}),
+        values: option.values.map((v) => ({
+          label: { bn: v.bn, en: v.en },
+          ...(v.color ? { color: v.color } : {}),
+        })),
+      },
+    ]);
+    variantIds = withOptions.variants.map((v) => v.id);
+    for (const [i, id] of variantIds.entries()) {
+      await updateVariant(tx, actor, id, {
+        price: p.price + i * Math.round(p.price / 10 / 100) * 100,
+        compareAtPrice: p.compareAt ? p.compareAt + i * Math.round(p.price / 10 / 100) * 100 : null,
+        sku: `${skuOf(demo.categories[p.category]?.sku as string, p.title.en)}-${i + 1}`,
+      });
+    }
+  }
+  if (p.stock > 0) {
+    for (const id of variantIds) {
+      await receive(tx, actor, { variantId: id, quantity: p.stock, reason: 'received' });
+    }
+  }
+  return product.id;
+}
+
+/** Sets the demo's up-sells and cross-sells on products that have none yet. */
+async function suggest(tx: TenantTx, actor: Actor, demo: DemoStore, ids: Map<string, string>) {
+  const idOf = (title: string) => ids.get(slugOf(title));
+  const found = (titles: string[]) => titles.map(idOf).filter((x): x is string => Boolean(x));
+  for (const p of demo.products) {
+    const id = idOf(p.title.en);
+    if (!id || (!p.upSells && !p.crossSells)) continue;
+    const { rows } = await tx.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from store.product_relations where product_id = ${id}`,
+    );
+    if ((rows[0]?.n ?? 0) > 0) continue;
+    await updateProduct(tx, actor, id, {
+      ...(p.upSells ? { upSellIds: found(p.upSells) } : {}),
+      ...(p.crossSells ? { crossSellIds: found(p.crossSells) } : {}),
+    });
+  }
+}
+
+/** A seeded store: the demo products it lacks, by English slug, and their suggestions. */
+async function topUp(tx: TenantTx, actor: Actor, demo: DemoStore) {
+  const { rows: products } = await tx.db.execute<{ slug: string; id: string }>(
+    sql`select slug, product_id as id from store.product_translations where locale = 'en'`,
+  );
+  const ids = new Map(products.map((r) => [r.slug, r.id]));
+  const missing = demo.products.filter((p) => !ids.has(slugOf(p.title.en)));
+  if (missing.length) {
+    const { rows: categories } = await tx.db.execute<{ slug: string; id: string }>(
+      sql`select slug, category_id as id from store.category_translations where locale = 'en'`,
+    );
+    const brand = await brandAttributeId(tx);
+    const { rows: values } = await tx.db.execute<{ label: string; id: string }>(
+      sql`select label, value_id as id from store.attribute_value_translations
+           where attribute_id = ${brand} and locale = 'en'`,
+    );
+    for (const p of missing) {
+      const category = slugOf(demo.categories[p.category]?.en ?? '');
+      const categoryId = categories.find((c) => c.slug === category)?.id;
+      const brandValueId = values.find((v) => v.label === demo.brands[p.brand]?.en)?.id;
+      // The owner may have removed its category or brand: then it's left out.
+      if (!categoryId || !brandValueId) continue;
+      const id = await addProduct(tx, actor, demo, p, { categoryId, brand, brandValueId });
+      ids.set(slugOf(p.title.en), id);
+    }
+  }
+  await suggest(tx, actor, demo, ids);
 }
 
 const slugOf = (text: string) =>

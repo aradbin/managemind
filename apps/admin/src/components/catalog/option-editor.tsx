@@ -2,8 +2,9 @@
 // Saving replaces the options and regenerates the variants on the server:
 // existing values keep their IDs, so their variants (SKU, price, stock) stay.
 // The store's existing option names and values are suggested, which keeps
-// labels consistent for filters across products (§3.4).
-import { CATALOG_LIMITS, combinationCount } from '@managemind/shared/catalog';
+// labels consistent for filters across products (§3.4). An option shown as
+// colours gives each value a colour, drawn as dots on the storefront.
+import { CATALOG_LIMITS, combinationCount, type OptionDisplay } from '@managemind/shared/catalog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -22,13 +23,54 @@ interface DraftValue {
   key: string;
   id?: string | undefined;
   label: Labels;
+  color?: string | null | undefined;
 }
 interface DraftOption {
   key: string;
   id?: string | undefined;
   name: Labels;
+  display: OptionDisplay;
   values: DraftValue[];
 }
+
+/** A first colour for a value by its name, in English or Bangla; grey when unknown. */
+const NAMED: Record<string, string> = {
+  black: '#111111',
+  কালো: '#111111',
+  white: '#ffffff',
+  সাদা: '#ffffff',
+  red: '#d32f2f',
+  লাল: '#d32f2f',
+  maroon: '#7b1f2b',
+  মেরুন: '#7b1f2b',
+  pink: '#e91e63',
+  গোলাপি: '#e91e63',
+  orange: '#f57c00',
+  কমলা: '#f57c00',
+  yellow: '#fbc02d',
+  হলুদ: '#fbc02d',
+  green: '#388e3c',
+  সবুজ: '#388e3c',
+  blue: '#1976d2',
+  নীল: '#1976d2',
+  navy: '#1a237e',
+  'নেভি ব্লু': '#1a237e',
+  purple: '#7b1fa2',
+  বেগুনি: '#7b1fa2',
+  brown: '#6d4c41',
+  বাদামি: '#6d4c41',
+  grey: '#9e9e9e',
+  gray: '#9e9e9e',
+  ধূসর: '#9e9e9e',
+  gold: '#c9a227',
+  সোনালি: '#c9a227',
+  silver: '#bdbdbd',
+  রুপালি: '#bdbdbd',
+  cream: '#f3e9d2',
+  অফহোয়াইট: '#f3e9d2',
+};
+export const guessColor = (label: Labels): string =>
+  NAMED[(label.en ?? '').trim().toLowerCase()] ?? NAMED[(label.bn ?? '').trim()] ?? '#9e9e9e';
 
 let seq = 0;
 const key = () => `k${++seq}`;
@@ -38,7 +80,13 @@ const fromProduct = (product: Product): DraftOption[] =>
     key: key(),
     id: o.id,
     name: { ...o.name } as Labels,
-    values: o.values.map((v) => ({ key: key(), id: v.id, label: { ...v.label } as Labels })),
+    display: o.display,
+    values: o.values.map((v) => ({
+      key: key(),
+      id: v.id,
+      label: { ...v.label } as Labels,
+      color: v.color,
+    })),
   }));
 
 /** Drops empty translations: an empty other-language label isn't sent. */
@@ -62,7 +110,7 @@ export function OptionEditor({
   const queryClient = useQueryClient();
   const [options, setOptions] = useState<DraftOption[]>(() =>
     startWithOne && !product.options.length
-      ? [{ key: key(), name: {}, values: [] }]
+      ? [{ key: key(), name: {}, display: 'text', values: [] }]
       : fromProduct(product),
   );
   const [dirty, setDirty] = useState(Boolean(startWithOne && !product.options.length));
@@ -84,7 +132,12 @@ export function OptionEditor({
           body: options.map((o) => ({
             ...(o.id ? { id: o.id } : {}),
             name: clean(o.name),
-            values: o.values.map((v) => ({ ...(v.id ? { id: v.id } : {}), label: clean(v.label) })),
+            display: o.display,
+            values: o.values.map((v) => ({
+              ...(v.id ? { id: v.id } : {}),
+              label: clean(v.label),
+              ...(v.color ? { color: v.color } : {}),
+            })),
           })),
         }),
       ),
@@ -124,7 +177,9 @@ export function OptionEditor({
             variant="ghost"
             className="-ml-2.5 px-2.5 text-muted-foreground"
             disabled={disabled}
-            onClick={() => update([...options, { key: key(), name: {}, values: [] }])}
+            onClick={() =>
+              update([...options, { key: key(), name: {}, display: 'text', values: [] }])
+            }
           >
             <Plus aria-hidden className="size-4" />
             {t(options.length ? 'options.addAnother' : 'options.add')}
@@ -205,8 +260,27 @@ function OptionRow({
       option.values.some((v) => v.label[defaultLang]?.toLowerCase() === label.toLowerCase())
     )
       return;
-    onChange({ values: [...option.values, { key: key(), label: { [defaultLang]: label } }] });
+    const labels = { [defaultLang]: label };
+    onChange({
+      values: [
+        ...option.values,
+        {
+          key: key(),
+          label: labels,
+          ...(option.display === 'color' ? { color: guessColor(labels) } : {}),
+        },
+      ],
+    });
   };
+  const colours = option.display === 'color';
+  const setColours = (on: boolean) =>
+    onChange({
+      display: on ? 'color' : 'text',
+      // Each value keeps its colour; one without gets a first guess from its name.
+      values: on
+        ? option.values.map((v) => ({ ...v, color: v.color ?? guessColor(v.label) }))
+        : option.values,
+    });
   const setValue = (k: string, lang: Lang, text: string) =>
     onChange({
       values: option.values.map((v) =>
@@ -242,6 +316,21 @@ function OptionRow({
                 lang={defaultLang}
                 className="inline-flex h-7 items-center gap-0.5 rounded-md bg-secondary pr-0.5 pl-2.5 text-[13px] font-medium text-secondary-foreground md:h-6 md:pl-2 md:text-xs"
               >
+                {colours && (
+                  <input
+                    type="color"
+                    aria-label={t('options.colorOf', { value: value.label[defaultLang] ?? '' })}
+                    value={value.color ?? '#9e9e9e'}
+                    onChange={(e) =>
+                      onChange({
+                        values: option.values.map((v) =>
+                          v.key === value.key ? { ...v, color: e.target.value } : v,
+                        ),
+                      })
+                    }
+                    className="-ml-1 mr-1 size-5 shrink-0 cursor-pointer appearance-none rounded-full border border-foreground/20 bg-transparent p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+                  />
+                )}
                 {value.label[defaultLang]}
                 <button
                   type="button"
@@ -288,14 +377,25 @@ function OptionRow({
           <Trash2 aria-hidden className="size-4" />
         </Button>
       </div>
-      <button
-        type="button"
-        aria-expanded={translating}
-        onClick={() => setTranslating(!translating)}
-        className="ml-[132px] self-start text-[13px] text-muted-foreground hover:text-foreground max-md:ml-0"
-      >
-        {t('options.otherNames', { language: LANGUAGE_NAMES[other] })}
-      </button>
+      <div className="ml-[132px] flex flex-wrap items-center gap-x-4 gap-y-1 max-md:ml-0">
+        <button
+          type="button"
+          aria-expanded={translating}
+          onClick={() => setTranslating(!translating)}
+          className="self-start text-[13px] text-muted-foreground hover:text-foreground"
+        >
+          {t('options.otherNames', { language: LANGUAGE_NAMES[other] })}
+        </button>
+        <label className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={colours}
+            onChange={(e) => setColours(e.target.checked)}
+          />
+          {t('options.showColours')}
+        </label>
+      </div>
       {translating && (
         <div className="grid gap-2 md:ml-[132px] md:grid-cols-2">
           <Input

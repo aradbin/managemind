@@ -10,6 +10,8 @@ export const CATALOG_LIMITS = {
   attributesPerStore: 100,
   valuesPerAttribute: 500,
   tagsPerProduct: 30,
+  /** Up-sells, and cross-sells, a product suggests. */
+  relatedPerProduct: 20,
   tagLength: 50,
   metadataKeys: 50,
   slugLength: 120,

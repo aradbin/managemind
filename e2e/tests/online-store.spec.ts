@@ -1,7 +1,8 @@
 // The online-store flows on the preview (phase-3-plan §9): the owner changes
 // the theme's main colour and sees it in the live preview at once, publishes,
 // and the store shows it; adds an About page and the store links to it; sets
-// a Meta Pixel ID, and a shopper's browser asks Meta for nothing until they
+// the category picture and banner from the catalog flows; sets a Meta Pixel
+// ID, and a shopper's browser asks Meta for nothing until they
 // accept cookies; adds a custom domain and sees its pending DNS instructions
 // (previews use a provider that keeps every hostname pending). Axe on every
 // screen, at a phone and a desktop viewport. Runs after the catalog flows, on
@@ -109,6 +110,29 @@ test('online store flows', async ({ page, context }, info) => {
     await shopper.goto(store());
     await shopper.getByRole('contentinfo').getByRole('link', { name: 'আমাদের সম্পর্কে' }).click();
     await expect(shopper.getByRole('heading', { name: 'আমাদের সম্পর্কে', level: 1 })).toBeVisible();
+    await shopper.close();
+  });
+
+  await test.step('the store shows the category picture and banner', async () => {
+    // Set in the catalog flows; the template shows a banner from 1024 px only.
+    const parent = `পোশাক ${RUN}`;
+    const shopper = await context.newPage();
+    await shopper.goto(store('/categories'));
+    await expect(shopper.getByRole('img', { name: parent, exact: true })).toHaveAttribute(
+      'src',
+      /\/media\//,
+    );
+    await shopper.getByRole('heading', { name: parent }).getByRole('link').click();
+    await expect(shopper.getByRole('heading', { name: parent, level: 1 })).toBeVisible();
+    const banner = shopper.getByRole('img', { name: 'Category banner' });
+    if (phone) await expect(banner).toBeHidden();
+    else {
+      await expect(banner).toHaveAttribute('src', /\/media\//);
+      await expect
+        .poll(() => banner.evaluate((i: HTMLImageElement) => i.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+    await expectAccessible(shopper, 'category banner');
     await shopper.close();
   });
 

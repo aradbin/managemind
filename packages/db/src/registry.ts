@@ -94,6 +94,7 @@ export const STORE_TABLES = [
   'attribute_translations',
   'attributes',
   'product_tags',
+  'product_relations',
   // Catalog: categories, collections, redirects
   'slug_redirects',
   'collection_products',

@@ -3,16 +3,22 @@
 // needs to answer the first request from the page (D3).
 import type { Listing, ProductCard, StoreCategory } from '@managemind/core';
 import type { ListingQuery } from '@managemind/shared/storefront/listing';
-import type { PageContext } from '../../../../lib/page';
+import { fileFor, type PageContext } from '../../../../lib/page';
 import { fleetCard, fleetListing } from '../fleet';
 import { serverFmt } from './home';
+
+/** FleetCart's category banner: a file, or Laravel's empty file [] for none. */
+export type FleetBanner = { path: string; width: number; height: number } | never[];
+
+/** A category's banner at the listing's width (the results column, up to about 1000 px). */
+export const fleetBanner = (c: StoreCategory): FleetBanner =>
+  c.banner ? { path: fileFor(c.banner, 1000), width: c.banner.width, height: c.banner.height } : [];
 
 export interface TreeNode {
   id: string;
   name: string;
   slug: string;
-  /** FleetCart's category banner; ours have none (Laravel's empty file is []). */
-  banner: never[];
+  banner: FleetBanner;
   items: TreeNode[];
 }
 
@@ -23,7 +29,7 @@ export function categoryTree(ctx: PageContext): TreeNode[] {
     id: c.id,
     name: c.name,
     slug: c.slug,
-    banner: [],
+    banner: fleetBanner(c),
     items: all.filter((x) => x.parentId === c.id).map(node),
   });
   return all.filter((c) => c.parentId === null).map(node);

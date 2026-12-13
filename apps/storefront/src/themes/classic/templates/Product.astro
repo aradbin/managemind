@@ -40,9 +40,9 @@ const { ctx, data, noindex } = Astro.props;
 const { t, layout } = ctx;
 const source = data.product;
 const view = productView(ctx, data);
-const { product, item, gallery, related } = view;
+const { product, item, gallery, related, upSells } = view;
 
-const upSellProducts: unknown[] = [];
+const upSellProducts = upSells;
 const banner = site.productPageBanner;
 const hasSidebar = upSellProducts.length > 0 || Boolean(banner);
 const reviewsEnabled = site.reviewsEnabled;

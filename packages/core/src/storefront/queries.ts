@@ -32,6 +32,7 @@ import {
   storePageLinks,
 } from '../catalog/pages';
 import {
+  crossSellProducts,
   didYouMean,
   imageJson,
   type Lang,
@@ -56,6 +57,7 @@ import {
   storeBrands,
   storeCategories,
   toImage,
+  upSellProducts,
 } from '../catalog/published';
 import type { TenantTx } from '../tenant';
 import { themeOf } from '../theme/service';
@@ -225,13 +227,16 @@ async function categoryImages(
   ids: string[],
 ): Promise<Record<string, StoreImage>> {
   if (!ids.length) return {};
+  // The category's own picture, else its first product's.
   const { rows } = await tx.db.execute<{ id: string; image: Parameters<typeof toImage>[0] }>(sql`
-    select k.id, (select ${imageJson(sql`md`, lang)}
+    select k.id, coalesce(
+                  (select ${imageJson(sql`md`, lang)} from store.media md where md.id = k.image_media_id),
+                  (select ${imageJson(sql`md`, lang)}
                     from store.product_categories pc
                     join store.products p on p.id = pc.product_id and p.status = 'active'
                     join store.product_media pm on pm.product_id = p.id and pm.position = 0
                     join store.media md on md.id = pm.media_id
-                   where pc.category_id = k.id order by pc.position, p.created_at desc limit 1) as image
+                   where pc.category_id = k.id order by pc.position, p.created_at desc limit 1)) as image
       from store.categories k where k.id = any(${sql.param(ids)}::uuid[])`);
   return Object.fromEntries(
     rows
@@ -408,6 +413,8 @@ export type Found<T> = { found: T } | { redirect: string } | null;
 export interface ProductPageData {
   product: StoreProduct;
   related: ProductCard[];
+  /** The store's picks for this product ("You might also like"), in its order. */
+  upSells: ProductCard[];
   /** Delivery, cash on delivery and returns, for the box beside the buy buttons. */
   facts: ShopFacts;
 }
@@ -423,9 +430,10 @@ export async function productPage(
   if (!hit || 'redirect' in hit)
     return { data: hit, tags: [storeTag(tx.tenantId), listsTag(tx.tenantId)] };
   const related = options.related ? await relatedProducts(tx, lang, hit.found) : [];
+  const upSells = await upSellProducts(tx, lang, hit.found.id);
   const facts = await shopFacts(tx);
   return {
-    data: { found: { product: hit.found, related, facts } },
+    data: { found: { product: hit.found, related, upSells, facts } },
     // Related products' tags too, so an archived one never stays linked for a day;
     // the legal tag for the delivery, COD and returns box.
     tags: [
@@ -433,6 +441,7 @@ export async function productPage(
       legalTag(tx.tenantId),
       productTag(tx.tenantId, hit.found.id),
       ...cardTags(tx.tenantId, related),
+      ...cardTags(tx.tenantId, upSells),
     ],
   };
 }
@@ -558,6 +567,27 @@ export async function compareProducts(
     if (product) items.push({ card, specifications: product.specifications });
   }
   return { data: items, tags: [storeTag(tx.tenantId), ...cardTags(tx.tenantId, cards)] };
+}
+
+/** At most this many cart lines ask for cross-sells. */
+export const MAX_CROSS_SELL_SOURCES = 50;
+
+/** The cross-sells of the products in a cart, for the cart page's "You might also like". */
+export async function cartCrossSells(
+  tx: TenantTx,
+  lang: Lang,
+  productIds: readonly string[],
+): Promise<PageResult<ProductCard[]>> {
+  const ids = [...new Set(productIds)].slice(0, MAX_CROSS_SELL_SOURCES);
+  const cards = await crossSellProducts(tx, lang, ids);
+  return {
+    data: cards,
+    tags: [
+      storeTag(tx.tenantId),
+      ...ids.map((id) => productTag(tx.tenantId, id)),
+      ...cardTags(tx.tenantId, cards),
+    ],
+  };
 }
 
 /** Every brand with active products, for the brands page (theme-replacement-plan D5). */

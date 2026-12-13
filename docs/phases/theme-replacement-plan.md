@@ -165,6 +165,7 @@ Invisible or nearly so; each was found by the E2E's axe check or Lighthouse:
 - repeated product image links in the cart, side cart, checkout summary and wishlist are out of the tab order, as the template's cards already do;
 - the price filter's fields and slider handles have names;
 - banners without a link are a block, not an empty link;
+- the buttons that open a category's sub-categories (listing sidebar, side menu) are named after the category;
 - the Area field points at its active option only while the list is open;
 - checkout focuses the first field with an error; Escape closes panels;
 - account tables that scroll on phones are reachable by keyboard and named;
@@ -199,6 +200,8 @@ Every change to the template's code that rule 2 doesn't cover. Each was agreed i
 | Home sections after the first, and the layout's hidden panels (side menu, side cart, popups), start in tasks of their own right after the rest (`bridge/stagger.ts`), not all in `Alpine.start()`; the sections only once they come within a screen of the viewport | TBT on home | owner, Dec 12 |
 | The store message page's styles stay on that page | They leaked into every page's CSS | a fix to ours, not the template's |
 | The template's reviews, flash sale, blog, newsletter, currency switcher and notifications hidden | Not built yet or never (D4) | D4 |
+| A category's banner is also drawn with the page, removed when Alpine draws the template's own | Nothing moves when the scripts start | listed for review |
+| The cart's "You might also like" goes when the cart's products have no cross-sells, through the template's own `watchState` (`$store.cart.isEmpty \|\| $store.crossSells.none`) | FleetCart leaves the section out when there are none; the template's would show a title over an empty slider | listed for review |
 
 ## 4. Home sections
 
@@ -488,7 +491,7 @@ From `themes/classic/scripts/`, into `apps/storefront/src/lib/client/` as DOM-fr
   - **Now, no backend:** T3 compare (browser storage), T12 categories index, T19 price slider, T20 zoom and lightbox, T21 share links, T23 side cart, bottom navigation, side menu, scroll to top.
   - **Now, small backend:** T1 product suggestions (a cached endpoint) and the category picker (a category filter on search); T5 brands (a list endpoint, `/brands` and `/brands/{slug}`, a logo per brand value with its admin picker); T6 the primary menu and the mega menu's icon and panel image per top-level category (theme settings and their admin editor); T11 the contact form (to the store's email, Turnstile, rate limit); T16's sidebar banner (a theme setting); T18 list view and items per page.
   - **Now, medium backend:** T2 wishlist (a table, three account endpoints, the account page, the header count; a guest is sent to sign in; hidden when accounts are off).
-  - **Later, each its own plan after the switch:** T4 ratings and reviews, T7 flash sale, T8 newsletter, T9 blog (later or never), T16's up-sells, T17 cross-sells, T22 most searched keywords.
+  - **Later, each its own plan after the switch:** T4 ratings and reviews, T7 flash sale, T8 newsletter, T9 blog (later or never), T16's up-sells, T17 cross-sells, T22 most searched keywords. T16's up-sells and T17 were built on Dec 12 at the owner's request, with colour options and category pictures and banners (report §4).
   - **Never:** T10 custom options, T13 currency switcher, T14 passwords and social login (the template's login and register screens run our sign-in by code), T15 account notifications and downloads.
 
 - **D5. New routes and templates** (owner, Dec 9; Q5, as recommended). Path segments stay English in both languages, under the language prefix, with `hreflang`. The contract grows from 12 templates to 16: `Categories`, `Brands`, `Contact` and `Compare` are new; `Listing` gets a brand mode; `Account` takes a `tab`.

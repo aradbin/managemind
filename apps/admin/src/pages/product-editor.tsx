@@ -33,6 +33,7 @@ import {
   otherLang,
 } from '../components/catalog/language-tabs';
 import { OptionEditor } from '../components/catalog/option-editor';
+import { ProductPicker } from '../components/catalog/product-picker';
 import { TagInput } from '../components/catalog/tag-input';
 import { SimpleVariant, VariantTable } from '../components/catalog/variant-table';
 import { ConfirmDialog } from '../components/confirm-dialog';
@@ -82,6 +83,8 @@ interface Content {
   tags: string[];
   vatCategory: string;
   attributes: Record<string, AttributeDraft>;
+  upSellIds: string[];
+  crossSellIds: string[];
 }
 
 const fromProduct = (p: Product): Content => ({
@@ -108,6 +111,8 @@ const fromProduct = (p: Product): Content => ({
   tags: p.tags,
   vatCategory: p.vatCategory ?? '',
   attributes: draftsFrom(p.attributes),
+  upSellIds: p.upSellIds,
+  crossSellIds: p.crossSellIds,
 });
 
 export function ProductEditorPage({ id }: { id: string }) {
@@ -217,6 +222,8 @@ function Editor({
             tags: content.tags,
             attributes: attributes as never,
             vatCategory: content.vatCategory || null,
+            upSellIds: content.upSellIds,
+            crossSellIds: content.crossSellIds,
           },
         }),
       );
@@ -549,6 +556,28 @@ function Editor({
             />
           </div>
         )}
+      </section>
+
+      <section aria-labelledby="suggest-heading" className={cardPadded}>
+        <h2 id="suggest-heading" className={cardTitle}>
+          {t('product.suggestions')}
+        </h2>
+        <ProductPicker
+          label={t('product.upSells')}
+          hint={t('product.upSellsHint')}
+          value={content.upSellIds}
+          onChange={(upSellIds) => update({ upSellIds })}
+          exclude={product.id}
+          disabled={disabled}
+        />
+        <ProductPicker
+          label={t('product.crossSells')}
+          hint={t('product.crossSellsHint')}
+          value={content.crossSellIds}
+          onChange={(crossSellIds) => update({ crossSellIds })}
+          exclude={product.id}
+          disabled={disabled}
+        />
       </section>
 
       <section aria-labelledby="seo-heading" className={cardPadded}>

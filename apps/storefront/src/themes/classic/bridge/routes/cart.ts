@@ -10,12 +10,13 @@ import {
   lineProblem,
 } from '../../../../lib/client/cart';
 import type { Format } from '../../../../lib/client/format';
-import { fleetCart } from '../fleet';
+import { type Fmt, fleetCard, fleetCart, type OurCard } from '../fleet';
 import type { Router } from '../router';
 import { reply } from '../router';
 import { cartCount, rememberCartCount } from '../session';
 import { tracker } from '../tracking';
 
+declare const Alpine: { store: (name: string, value?: unknown) => unknown };
 declare const FleetCart: {
   data?: { mmProduct?: { card?: { id: string }; variantId?: string | null } };
 };
@@ -43,7 +44,7 @@ const EMPTY_CART: Cart = {
   freeDelivery: null,
 };
 
-export function cartRoutes(router: Router, api: Api, f: Format) {
+export function cartRoutes(router: Router, api: Api, f: Fmt & Format) {
   const cart: CartCalls = cartCalls(api);
   const answer = async (call: Promise<Parameters<typeof fleetCart>[1]>) => {
     const cart = await call;
@@ -121,6 +122,21 @@ export function cartRoutes(router: Router, api: Api, f: Format) {
   // We show no tax lines to change; the cart is the answer.
   router.post('/cart/taxes', () => answer(cart.get()));
 
-  // No cross-sells yet (theme-replacement-plan D4).
-  router.get('/cart/cross-sell-products', () => []);
+  // The cross-sells the store set on the cart's products, first line first.
+  // With none, the cart page's "You might also like" goes (Cart.astro's
+  // watchState): FleetCart leaves the section out when there are none.
+  document.addEventListener('alpine:init', () => Alpine.store('crossSells', { none: false }));
+  router.get('/cart/cross-sell-products', async ({ signal }) => {
+    const ids = [...new Set((await cart.get()).lines.map((l) => l.productId))];
+    const items = ids.length
+      ? (
+          await api<{ items: OurCard[] }>(
+            `/cross-sells?ids=${ids.join(',')}`,
+            signal ? { signal } : {},
+          )
+        ).items
+      : [];
+    if (!items.length) (Alpine.store('crossSells') as { none: boolean }).none = true;
+    return items.map((c) => fleetCard(f, c));
+  });
 }

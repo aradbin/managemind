@@ -690,7 +690,13 @@ export interface StoreProduct {
   seoTitle: string | null;
   seoDescription: string | null;
   brand: string | null;
-  options: { id: string; name: string; values: { id: string; label: string }[] }[];
+  options: {
+    id: string;
+    name: string;
+    /** 'color': drawn as dots of each value's colour. */
+    display: 'text' | 'color';
+    values: { id: string; label: string; color: string | null }[];
+  }[];
   variants: StoreVariant[];
   media: (StoreImage & { id: string })[];
   specifications: StoreSpecification[];
@@ -829,9 +835,10 @@ export async function publishedProduct(
                  where pa.product_id = p.id limit 1),
       'options', coalesce((select json_agg(json_build_object(
           'id', o.id,
+          'display', o.display,
           'name', ${tr('store.product_option_translations', 'ot', 'name', sql`ot.option_id = o.id`)},
           'values', coalesce((select json_agg(json_build_object(
-              'id', ov.id,
+              'id', ov.id, 'color', ov.color,
               'label', ${tr('store.product_option_value_translations', 'vt', 'label', sql`vt.value_id = ov.id`)})
               order by ov.position)
             from store.product_option_values ov where ov.option_id = o.id
@@ -934,6 +941,48 @@ export async function relatedProducts(
   return rows.map((r) => toCard(r.card));
 }
 
+/** The product's up-sells that are active, in the store's order. */
+export async function upSellProducts(
+  tx: TenantTx,
+  lang: Lang,
+  productId: string,
+): Promise<ProductCard[]> {
+  const { rows } = await tx.db.execute<{ card: RawCard }>(sql`
+    select ${cardJson(lang)} as card
+      from store.product_relations r
+      join store.products p on p.id = r.related_id and p.status = 'active'
+      ${translationJoins(lang)}
+     where r.product_id = ${productId} and r.kind = 'up_sell'
+     order by r.position`);
+  return rows.map((r) => toCard(r.card));
+}
+
+/**
+ * Active cross-sells of the products in a cart, without those already in it:
+ * each product's in the store's order, the cart's first product first; each once.
+ */
+export async function crossSellProducts(
+  tx: TenantTx,
+  lang: Lang,
+  productIds: string[],
+  limit = 12,
+): Promise<ProductCard[]> {
+  if (!productIds.length) return [];
+  const { rows } = await tx.db.execute<{ card: RawCard }>(sql`
+    with wanted as (
+      select r.related_id as id, min(c.n * 100 + r.position) as rank
+        from unnest(${sql.param(productIds)}::uuid[]) with ordinality as c(id, n)
+        join store.product_relations r on r.product_id = c.id and r.kind = 'cross_sell'
+       where not (r.related_id = any(${sql.param(productIds)}::uuid[]))
+       group by r.related_id)
+    select ${cardJson(lang)} as card
+      from wanted w
+      join store.products p on p.id = w.id and p.status = 'active'
+      ${translationJoins(lang)}
+     order by w.rank limit ${limit}`);
+  return rows.map((r) => toCard(r.card));
+}
+
 // ---- Categories and collections ---------------------------------------------------------
 
 export interface StoreCategory {
@@ -943,6 +992,10 @@ export interface StoreCategory {
   slugs: Partial<Record<Locale, string>>;
   name: string;
   description: RichTextDoc | null;
+  /** Its picture: the home page's category tabs, the categories page, the menu. */
+  image: StoreImage | null;
+  /** The wide picture above its product listing. */
+  banner: StoreImage | null;
 }
 
 export interface StoreCollection {
@@ -965,13 +1018,25 @@ const namedJoins = (table: string, column: string, alias: string, lang: Lang) =>
 
 /** Every category in tree order (by position), for the header menu and the category grid. */
 export async function storeCategories(tx: TenantTx, lang: Lang): Promise<StoreCategory[]> {
-  const { rows } = await tx.db.execute<{ category: StoreCategory }>(sql`
+  const { rows } = await tx.db.execute<{
+    category: Omit<StoreCategory, 'image' | 'banner'> & {
+      image: RawImage | null;
+      banner: RawImage | null;
+    };
+  }>(sql`
     select json_build_object('id', k.id, 'parentId', k.parent_id,
-      ${namedJson('store.category_translations', 'category_id', 'k')}) as category
+      ${namedJson('store.category_translations', 'category_id', 'k')},
+      'image', (select ${imageJson(sql`md`, lang)} from store.media md where md.id = k.image_media_id),
+      'banner', (select ${imageJson(sql`md`, lang)} from store.media md where md.id = k.banner_media_id)) as category
       from store.categories k ${namedJoins('store.category_translations', 'category_id', 'k', lang)}
      where coalesce(tl.slug, td.slug) is not null
      order by k.depth, k.position, k.id`);
-  return rows.map((r) => ({ ...r.category, slugs: r.category.slugs ?? {} }));
+  return rows.map((r) => ({
+    ...r.category,
+    slugs: r.category.slugs ?? {},
+    image: toImage(r.category.image),
+    banner: toImage(r.category.banner),
+  }));
 }
 
 /** A category by slug, or a redirect for an old slug. */

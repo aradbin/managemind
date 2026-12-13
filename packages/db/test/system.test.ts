@@ -271,3 +271,43 @@ describe('cleanup_expired, Phase 9', () => {
     expect(byId[older as string]).toMatchObject({ attribution: false, ip: false });
   });
 });
+
+describe('media_cleanup', () => {
+  const addMedia = (tag: string) =>
+    inTenant(owner, TENANT_A, () =>
+      owner.query<{ id: string }>(
+        `insert into store.media (sha256, mime, width, height, files, unused_since)
+         values (encode(sha256($1::bytea), 'hex'), 'image/webp', 10, 10,
+                 jsonb_build_array(jsonb_build_object('width', 10, 'sha256', encode(sha256($1::bytea), 'hex'), 'bytes', 1)),
+                 now() - interval '30 days')
+         returning id`,
+        [`media-cleanup-${tag}-${crypto.randomUUID()}`],
+      ),
+    ).then((r) => r.rows[0]?.id as string);
+
+  it('keeps images a category or a brand uses, even when marked unused, and removes the rest', async () => {
+    const [image, banner, logo, orphan] = await Promise.all(
+      ['image', 'banner', 'logo', 'orphan'].map(addMedia),
+    );
+    await inTenant(owner, TENANT_A, async () => {
+      await owner.query(
+        `insert into store.categories (image_media_id, banner_media_id) values ($1, $2)`,
+        [image, banner],
+      );
+      const { rows } = await owner.query<{ id: string }>(
+        `insert into store.attributes (key, type) values ('cleanup_' || substr(md5(random()::text), 1, 8), 'choice') returning id`,
+      );
+      await owner.query(
+        `insert into store.attribute_values (attribute_id, media_id) values ($1, $2)`,
+        [rows[0]?.id, logo],
+      );
+    });
+    await app.query('select * from app.media_cleanup(1000)');
+    const { rows } = await inTenant(owner, TENANT_A, () =>
+      owner.query<{ id: string }>('select id from store.media where id = any($1::uuid[])', [
+        [image, banner, logo, orphan],
+      ]),
+    );
+    expect(rows.map((r) => r.id).sort()).toEqual([image, banner, logo].sort());
+  });
+});
