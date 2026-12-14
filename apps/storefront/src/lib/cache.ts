@@ -5,6 +5,12 @@
 // x-mm-cache-tags header, set only once the store is known) it is stored
 // with Cache-Tag and s-maxage. Previews and local development never cache:
 // workers.dev has no zone to purge (ADR 0007 decision 7).
+//
+// Pages are stored under the deployed build too (`build`, the commit): a page
+// links that build's /_astro/ files, which the next deploy removes, so after a
+// deploy no location may serve a page stored by the one before. Purges go by
+// tag or host and still reach every build's copy; the old ones expire unused.
+// Images are named by their content and are shared across builds.
 import { pageCacheKey } from '@managemind/shared/storefront/cache';
 
 /** Set by a page that may be cached; never sent to the browser. */
@@ -36,6 +42,10 @@ export function cacheKeyFor(request: Request): string | null {
   return pageCacheKey(url);
 }
 
+/** A page's key for one build: a query parameter no store URL uses. */
+export const withBuild = (key: string, build: string): string =>
+  `${key}${key.includes('?') ? '&' : '?'}mm-build=${encodeURIComponent(build)}`;
+
 /** What the browser gets: no internal header, no Cache-Tag. */
 function forBrowser(response: Response, cache: 'hit' | 'miss' | 'bypass'): Response {
   const out = new Response(response.body, response);
@@ -50,13 +60,22 @@ export interface CacheOptions {
   /** Pages too, not only images: only when purges can run (ADR 0018). */
   pages: boolean;
   cache: PageCache;
+  /** The deployed build (its commit): part of every page's key. */
+  build: string;
   waitUntil: (promise: Promise<unknown>) => void;
   render: (request: Request) => Promise<Response>;
 }
 
 export async function serveWithCache(request: Request, options: CacheOptions): Promise<Response> {
   const found = options.enabled ? cacheKeyFor(request) : null;
-  const key = found && (options.pages || found.includes('/media/')) ? found : null;
+  const key =
+    found === null
+      ? null
+      : found.includes('/media/')
+        ? found
+        : options.pages
+          ? withBuild(found, options.build)
+          : null;
   if (!key) return forBrowser(await options.render(request), 'bypass');
 
   const hit = await options.cache.match(key);

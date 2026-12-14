@@ -19,6 +19,8 @@ export default {
       // them an owner's change would wait up to a day. Images never change.
       pages: env.PAGE_CACHE === 'on',
       cache: (caches as unknown as { default: Cache }).default,
+      // A deploy never serves pages stored by the build before it.
+      build: env.COMMIT_SHA ?? 'dev',
       waitUntil: (p) => ctx.waitUntil(p),
       render: async (r) =>
         (app.fetch as ExportedHandlerFetchHandler<Cloudflare.Env>)(

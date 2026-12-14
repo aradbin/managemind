@@ -41,6 +41,7 @@ function run(
     enabled,
     pages,
     cache,
+    build: 'b1',
     waitUntil: (p: Promise<unknown>) => pending.push(p),
     render: vi.fn(render),
   };
@@ -64,7 +65,7 @@ describe('the page cache', () => {
     expect(miss.headers.get('x-cache')).toBe('miss');
     expect(miss.headers.get('cache-control')).toBe('public, max-age=60');
     expect(miss.headers.has(CACHE_TAGS_HEADER)).toBe(false);
-    const stored = t.cache.entries.get('https://shop.example.test/products/a');
+    const stored = t.cache.entries.get('https://shop.example.test/products/a?mm-build=b1');
     expect(stored?.headers.get('cache-tag')).toBe('s:t,s:t:p:1');
     expect(stored?.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=86400');
 
@@ -74,6 +75,28 @@ describe('the page cache', () => {
     expect(hit.headers.has('cache-tag')).toBe(false);
     expect(await hit.text()).toBe('product');
     expect(t.options.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('never serves a page stored by the build before a deploy', async () => {
+    let n = 0;
+    const t = run('https://s.test/categories/sarees?page=2', async () => page(`render ${++n}`));
+    await t.serve();
+    expect([...t.cache.entries.keys()]).toEqual([
+      'https://s.test/categories/sarees?page=2&mm-build=b1',
+    ]);
+    expect(await (await t.serve()).text()).toBe('render 1');
+
+    // The next deploy: its pages link other /_astro/ files, so the old copy is not used.
+    t.options.build = 'b2';
+    const next = await t.serve();
+    expect(next.headers.get('x-cache')).toBe('miss');
+    expect(await next.text()).toBe('render 2');
+    expect(await (await t.serve()).text()).toBe('render 2');
+
+    // Images are named by their content and kept across builds.
+    const file = `${'c'.repeat(64)}.webp`;
+    await t.serve(`https://s.test/media/${file}`);
+    expect(t.cache.entries.has(`https://s.test/media/${file}`)).toBe(true);
   });
 
   it('never stores the API, previews, personal cookies, unmarked pages or errors', async () => {
