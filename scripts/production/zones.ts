@@ -11,6 +11,9 @@
 //   with CF_STORE_TOKEN (SSL and Certificates on the store zone) when set.
 // - Checks that the email provider's DKIM record and DMARC exist (Resend
 //   adds them; we don't manage them).
+// - Browser Cache TTL at "Respect Existing Headers" on both zones, so browsers
+//   keep store pages for the storefront's max-age=60 (ADR 0018), not
+//   Cloudflare's default 4 hours.
 // - "Block AI bots" and the WAF rule for cross-site writes to the admin's
 //   API (§3.6). These need Bot Management and Zone WAF edit rights, which
 //   the deploy token may not have: then this warns and carries on.
@@ -50,6 +53,19 @@ async function optional(what: string, byHand: string, fn: () => Promise<void>) {
     if (!(e instanceof HttpError && (e.status === 401 || e.status === 403))) throw e;
     warning(`${what}: the API token can't change this. ${byHand}`);
   }
+}
+
+for (const [zone, name] of new Map([
+  [storeZone, store],
+  [platformZone, platform],
+])) {
+  await optional(
+    `Browser Cache TTL on ${name}: respect existing headers`,
+    `Cloudflare dashboard > ${name} > Caching > Configuration > Browser Cache TTL: Respect Existing Headers.`,
+    async () => {
+      notice(`Browser Cache TTL on ${name}: ${await cf.respectBrowserCacheHeaders(zone)}`);
+    },
+  );
 }
 
 await optional(

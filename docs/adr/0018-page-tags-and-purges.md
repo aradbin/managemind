@@ -49,7 +49,7 @@ ADR 0007 settled how storefront pages are cached and purged: the Cache API, tags
    - A 429 does the same, and empties our bucket so the count catches up.
    - Any other failure retries the original messages with a growing delay. After 5 tries they go to `managemind-purge-dlq`.
 
-6. **Cache lifetime: one day** (Q4). `s-maxage=86400`, `max-age=60` for browsers. A lost purge is fixed within a day.
+6. **Cache lifetime: one day** (Q4). `s-maxage=86400`, `max-age=60` for browsers. A lost purge is fixed within a day. The zones' Browser Cache TTL is "Respect Existing Headers" (`scripts/production/zones.ts`, Dec 14): Cloudflare's default, 4 hours, overrode `max-age=60` on cached pages, so after a deploy browsers showed kept pages whose stylesheet no longer existed.
 
 7. **Without `CF_STORE_TOKEN`**, which needs Cache Purge on the store zone, the consumer logs and acknowledges, and **the storefront doesn't cache pages** (images, named by their content, still are): the deploy sets `PAGE_CACHE=on` on the storefront only when the secret is there, and warns while it's missing. An owner's change would otherwise wait up to a day; rendering every page costs more CPU and Neon time, which the launch's traffic can afford. Previews have no outbox consumer, so they never purge (ADR 0007 decision 7).
 
