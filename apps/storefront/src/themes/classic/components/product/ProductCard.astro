@@ -48,11 +48,13 @@ import { site } from "../../lib/data";
             </template>
         </ul>
 
-        <div class="absolute inset-e-2 top-2 z-10 flex flex-col gap-1.5 max-lg:hidden">
+        {/* Wishlist and compare: revealed on hover where there is one; always shown on
+            touch screens, and on keyboard focus (theme-replacement-plan §3A). */}
+        <div class="absolute inset-e-2 top-2 z-10 flex flex-col gap-1.5 max-[450px]:inset-e-1.5 max-[450px]:top-1.5">
             <button
                 hidden={!site.accounts || undefined}
                 type="button"
-                class="flex size-8 translate-x-2 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-700 opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all duration-200 group-hover/card:translate-x-0 group-hover/card:opacity-100 hover:bg-primary hover:text-white rtl:-translate-x-2"
+                class="flex size-8 translate-x-2 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-700 opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all duration-200 group-hover/card:translate-x-0 group-hover/card:opacity-100 group-focus-within/card:translate-x-0 group-focus-within/card:opacity-100 pointer-coarse:translate-x-0 pointer-coarse:opacity-100 hover:bg-primary hover:text-white rtl:-translate-x-2"
                 :class="inWishlist && 'translate-x-0! text-primary! opacity-100! hover:text-white! [&_svg]:animate-bounce-in'"
                 title={trans("storefront::product_card.wishlist")}
                 aria-label={trans("storefront::product_card.wishlist")}
@@ -64,7 +66,7 @@ import { site } from "../../lib/data";
 
             <button
                 type="button"
-                class="flex size-8 translate-x-2 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-700 opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all delay-50 duration-200 group-hover/card:translate-x-0 group-hover/card:opacity-100 hover:bg-primary hover:text-white rtl:-translate-x-2"
+                class="flex size-8 translate-x-2 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-700 opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all delay-50 duration-200 group-hover/card:translate-x-0 group-hover/card:opacity-100 group-focus-within/card:translate-x-0 group-focus-within/card:opacity-100 pointer-coarse:translate-x-0 pointer-coarse:opacity-100 hover:bg-primary hover:text-white rtl:-translate-x-2"
                 :class="inCompareList && 'translate-x-0! text-primary! opacity-100! hover:text-white! [&_svg]:animate-bounce-in'"
                 title={trans("storefront::product_card.compare")}
                 aria-label={trans("storefront::product_card.compare")}
