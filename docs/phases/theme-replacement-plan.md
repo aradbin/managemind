@@ -208,6 +208,7 @@ Every change to the template's code that rule 2 doesn't cover. Each was agreed i
 | Top brands are a still grid of up to two rows, with an "All brands" pill to `/brands` | It scrolled on its own | owner, Dec 13 |
 | The product page's up-sells are a plain list of up to six, not a carousel of five per page | Same reason | owner, Dec 13 |
 | The general preset's slider (and a new slider section in the admin) starts with autoplay off | Slides that move while shoppers read; the switch stays in the theme editor | owner, Dec 13 |
+| The product card's wishlist and compare buttons are always shown on touch screens (`pointer-coarse`) and on keyboard focus; the template revealed them on hover only, and hid them below 992 px | Phones can't hover, so shoppers there could never reach them from a card | owner, Dec 14 |
 | A category's banner is also drawn with the page, removed when Alpine draws the template's own | Nothing moves when the scripts start | listed for review |
 | The cart's "You might also like" goes when the cart's products have no cross-sells, through the template's own `watchState` (`$store.cart.isEmpty \|\| $store.crossSells.none`) | FleetCart leaves the section out when there are none; the template's would show a title over an empty slider | listed for review |
 
