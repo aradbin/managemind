@@ -1,0 +1,32 @@
+---
+// Replaces <x-storefront::product-slider> on the home page, the product page
+// and the cart (theme-replacement-plan §3A): the same cards and skeletons, in
+// a still grid of up to two rows (legacy/css/components/product-grid.css).
+// The section's Alpine data fills `products`, as it filled the slider; or the
+// cards come in the slot, drawn on the server.
+import ProductCard from "./ProductCard.astro";
+import ProductCardSkeleton from "./ProductCardSkeleton.astro";
+import { cx } from "../../lib/cx";
+
+const { rows = 1, narrow = false, skeletons = 14, class: className } = Astro.props;
+const hasSlot = Astro.slots.has("default");
+---
+<div class={cx("product-grid pt-5", { "rows-2": rows === 2, narrow }, className)}>
+    {hasSlot ? (
+        <slot />
+    ) : (
+        <Fragment>
+            {Array.from({ length: skeletons }).map(() => (
+                <div data-skeleton>
+                    <ProductCardSkeleton />
+                </div>
+            ))}
+
+            <template x-for="product in products" :key="product.id">
+                <div>
+                    <ProductCard />
+                </div>
+            </template>
+        </Fragment>
+    )}
+</div>

@@ -1,25 +1,21 @@
 ---
-// products/show/features.blade.php
+// products/show/features.blade.php, as a still grid (theme-replacement-plan §3A).
 const { features } = Astro.props;
 ---
-<div x-data="Carousel" class="pb-6 max-lg:-mx-3.75 max-lg:border-t-8 max-lg:border-neutral-100 max-lg:px-3.75 max-lg:pt-5 max-lg:pb-5">
-    <div x-ref="viewport" class="overflow-hidden max-lg:px-3.75">
-        <div class="flex">
-            {features.map((feature: any) => (
-                <div class="min-w-0 flex-none basis-63 pe-3 select-none">
-                    <div class="flex h-full min-w-0 items-center gap-3 rounded-2xl bg-neutral-50 p-3.5">
-                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                            <i class={`${feature.icon} text-2xl`}></i>
-                        </span>
+<div class="pb-6 max-lg:-mx-3.75 max-lg:border-t-8 max-lg:border-neutral-100 max-lg:px-3.75 max-lg:pt-5 max-lg:pb-5">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+        {features.map((feature: any) => (
+            <div class="flex h-full min-w-0 items-center gap-3 rounded-2xl bg-neutral-50 p-3.5 max-md:last:odd:col-span-2 max-[576px]:flex-col max-[576px]:items-start max-[576px]:gap-2">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <i class={`${feature.icon} text-2xl`}></i>
+                </span>
 
-                        <div class="min-w-0">
-                            <h6 class="truncate text-sm leading-5 font-medium text-neutral-900">{feature.title}</h6>
+                <div class="min-w-0">
+                    <h6 class="line-clamp-2 text-sm leading-5 font-medium text-neutral-900">{feature.title}</h6>
 
-                            <span class="mt-0.5 block truncate text-xs leading-4.5 text-neutral-500">{feature.subtitle}</span>
-                        </div>
-                    </div>
+                    <span class="mt-0.5 line-clamp-2 text-xs leading-4.5 text-neutral-500">{feature.subtitle}</span>
                 </div>
-            ))}
-        </div>
+            </div>
+        ))}
     </div>
 </div>

@@ -48,7 +48,7 @@ export function newSection(type: ThemeSection['type']): ThemeSection {
         slides: [{ mediaId: null, caption1: {}, caption2: {}, link: null, direction: 'left' }],
         banners: [],
         speed: 1000,
-        autoplay: true,
+        autoplay: false,
         autoplaySpeed: 5000,
         dots: true,
         arrows: true,

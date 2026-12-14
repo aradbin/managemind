@@ -2,10 +2,11 @@
 // home/sections/tab_products_right.blade.php
 import SectionTitle from "../SectionTitle.astro";
 import Tabs from "../Tabs.astro";
-import ProductSlider from "../product/ProductSlider.astro";
+import ProductGridList from "../product/ProductGridList.astro";
+import ViewAll from "../product/ViewAll.astro";
 import { jsonEncode } from "../../lib/trans";
 
-const { section, id } = Astro.props;
+const { section, id, links } = Astro.props;
 ---
 <section x-data={`TabProductsRight(${jsonEncode(section.tabs)})`} data-section={id} class="mt-9.25 max-md:mt-8">
     <div class="container">
@@ -14,7 +15,9 @@ const { section, id } = Astro.props;
                 <Tabs tabs={section.tabs} bar={false} />
             </SectionTitle>
 
-            <ProductSlider pagination class="landscape-right-tab-products max-md:pt-2.5" />
+            <ProductGridList class="landscape-right-tab-products max-md:pt-2.5" />
+
+            <ViewAll links={links} />
         </div>
     </div>
 </section>

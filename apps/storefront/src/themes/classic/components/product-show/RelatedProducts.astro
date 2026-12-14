@@ -1,8 +1,8 @@
 ---
-// products/show/related_products.blade.php
+// products/show/related_products.blade.php, as a still grid of up to two rows
+// (theme-replacement-plan §3A).
 import SectionTitle from "../SectionTitle.astro";
-import ProductSlider from "../product/ProductSlider.astro";
-import ProductSlide from "../product/ProductSlide.astro";
+import ProductGridList from "../product/ProductGridList.astro";
 import ProductCard from "../product/ProductCard.astro";
 import { trans, jsonEncode } from "../../lib/trans";
 
@@ -14,11 +14,11 @@ const { products } = Astro.props;
         class="items-center gap-4 border-b-0"
     />
 
-    <ProductSlider navigation>
+    <ProductGridList narrow rows={2}>
         {products.map((product: any) => (
-            <ProductSlide narrow>
+            <div>
                 <ProductCard data={jsonEncode(product)} />
-            </ProductSlide>
+            </div>
         ))}
-    </ProductSlider>
+    </ProductGridList>
 </section>

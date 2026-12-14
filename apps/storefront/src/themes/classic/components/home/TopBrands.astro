@@ -1,30 +1,38 @@
 ---
-// home/sections/top_brands.blade.php
+// home/sections/top_brands.blade.php, as a still grid of up to two rows with
+// an "All brands" link (theme-replacement-plan §3A). The template's carousel
+// scrolled the logos on its own.
 import { url } from "../../lib/route";
+import { trans } from "../../lib/trans";
 
-const { brands } = Astro.props;
+const { brands, allBrands } = Astro.props;
 ---
-<section x-data="Carousel({ autoplay: 2500, pauseOnHover: true })" class="mt-12.5 max-md:mt-8">
+<section class="mt-12.5 max-md:mt-8">
     <div class="container">
-        <div x-ref="viewport" class="-mx-1.5 overflow-hidden">
-            <div class="flex">
-                {brands.map((brand) => (
-                    <div class="min-w-0 flex-none basis-1/2 px-1.5 min-[450px]:basis-1/3 min-[750px]:basis-1/4 min-[900px]:basis-1/5 min-[1050px]:basis-1/6 min-[1200px]:basis-1/7">
-                        <a
-                            href={url(brand.url)}
-                            title={brand.name ?? ""}
-                            class="group/brand flex h-22 items-center justify-center rounded-xl border border-neutral-200 bg-white px-6 py-4 transition-[border-color,box-shadow] duration-200 hover:border-neutral-300 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.18)] max-lg:hover:border-neutral-200 max-lg:hover:shadow-none max-md:h-18 max-md:px-4 max-md:py-3"
-                        >
-                            <img
-                                src={url(brand.logo)}
-                                alt={brand.name ?? ""}
-                                loading="lazy"
-                                class="max-h-full max-w-full object-contain transition-transform duration-300 group-hover/brand:scale-105 max-lg:group-hover/brand:scale-100"
-                            />
-                        </a>
-                    </div>
-                ))}
-            </div>
+        <div class="brand-grid">
+            {brands.map((brand) => (
+                <a
+                    href={url(brand.url)}
+                    title={brand.name ?? ""}
+                    class="group/brand flex h-22 items-center justify-center rounded-xl border border-neutral-200 bg-white px-6 py-4 transition-[border-color,box-shadow] duration-200 hover:border-neutral-300 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.18)] max-lg:hover:border-neutral-200 max-lg:hover:shadow-none max-md:h-18 max-md:px-4 max-md:py-3"
+                >
+                    <img
+                        src={url(brand.logo)}
+                        alt={brand.name ?? ""}
+                        loading="lazy"
+                        class="max-h-full max-w-full object-contain transition-transform duration-300 group-hover/brand:scale-105 max-lg:group-hover/brand:scale-100"
+                    />
+                </a>
+            ))}
+        </div>
+
+        <div class="mt-6 flex justify-center max-md:mt-5">
+            <a
+                href={url(allBrands)}
+                class="flex h-10 items-center justify-center rounded-full border border-neutral-200 bg-white px-6 text-sm font-medium text-neutral-900 transition-colors duration-150 hover:border-primary hover:text-primary"
+            >
+                {trans("storefront::layouts.all_brands")}
+            </a>
         </div>
     </div>
 </section>
