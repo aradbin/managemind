@@ -472,6 +472,20 @@ export class Cloudflare {
     return 'set';
   }
 
+  /**
+   * The zone's Browser Cache TTL at "Respect Existing Headers" (0). Cloudflare's
+   * default, 4 hours, overrides a shorter `max-age` on every response served from
+   * its cache: browsers then keep store pages for 4 hours, and after a deploy a
+   * kept page links stylesheets and scripts that no longer exist.
+   */
+  async respectBrowserCacheHeaders(zoneId: string): Promise<'set' | 'kept'> {
+    const path = `/zones/${zoneId}/settings/browser_cache_ttl`;
+    const current = await this.api.request<Envelope<{ value: number }>>('GET', path);
+    if (current.result.value === 0) return 'kept';
+    await this.api.request('PATCH', path, { value: 0 });
+    return 'set';
+  }
+
   /** The zone's "Block AI bots" setting. */
   async blockAiBots(zoneId: string): Promise<void> {
     await this.api.request('PUT', `/zones/${zoneId}/bot_management`, {
