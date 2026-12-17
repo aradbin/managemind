@@ -2,16 +2,17 @@
 // the title, "Download a sample file", the steps as numbered dots, and a
 // dashed drop zone to choose the spreadsheet. Products, customers,
 // suppliers and expenses share it.
-import { Download, FileUp } from 'lucide-react';
+import { ClipboardPaste, Download, FileUp } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useLocale } from '../i18n';
 import { download, toCsv } from '../lib/download';
-import { type HeaderScore, type Parsed, parseFile, readSheet } from '../lib/sheet';
+import { type HeaderScore, type Parsed, parseFile, parsePasted, readSheet } from '../lib/sheet';
 import { cn } from '../lib/utils';
 import { Notice } from './notice';
 import { PageHeader } from './page-header';
 import { Button } from './ui/button';
 import { cardPadded } from './ui/card';
+import { Textarea } from './ui/input';
 import { Select } from './ui/select';
 
 /** Numbered steps joined by lines (.mm-steps): done ones filled, the current one ringed. */
@@ -115,8 +116,10 @@ export function ImportFrame({
 }
 
 /**
- * The dashed box to drop a spreadsheet on, or choose one. `score` finds the
- * header row below any title rows, and the sheet to read in an Excel file.
+ * The dashed box to drop a spreadsheet on, or choose one; or cells copied
+ * from Google Sheets or Excel, pasted (generic-import-plan §4.4). `score`
+ * finds the header row below any title rows, and the sheet to read in an
+ * Excel file.
  */
 export function DropZone({
   hint,
@@ -132,21 +135,25 @@ export function DropZone({
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
-  async function read(file: File | undefined) {
-    if (!file) return;
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState('');
+  async function take(read: () => Promise<Parsed>, unreadable: string) {
     setBusy(true);
     setError(undefined);
     try {
-      const result = await parseFile(file, score);
+      const result = await read();
       if (!result.rows.length) throw new Error('empty');
       onParsed(result);
     } catch {
-      setError(t('import.unreadable'));
+      setError(unreadable);
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
     }
   }
+  const read = async (file: File | undefined) => {
+    if (file) await take(() => parseFile(file, score), t('import.unreadable'));
+  };
   return (
     <section className={cn(cardPadded, 'gap-3 md:gap-3')} aria-label={t('import.drop')}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping a file is extra; the button chooses one. */}
@@ -184,10 +191,44 @@ export function DropZone({
           aria-hidden
           onChange={(e) => void read(e.target.files?.[0])}
         />
-        <Button className="mt-1" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? t('loading') : t('import.chooseFile')}
-        </Button>
+        <div className="mt-1 flex flex-wrap justify-center gap-2">
+          <Button disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? t('loading') : t('import.chooseFile')}
+          </Button>
+          <Button variant="secondary" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
+            <ClipboardPaste aria-hidden />
+            {t('import.paste')}
+          </Button>
+        </div>
       </div>
+      {pasting && (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="import-paste" className="text-sm font-medium">
+            {t('import.pasteLabel')}
+          </label>
+          <Textarea
+            id="import-paste"
+            rows={6}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            placeholder={t('import.pasteHint')}
+            className="font-mono text-xs"
+          />
+          <div>
+            <Button
+              disabled={busy || !pasted.trim()}
+              onClick={() =>
+                void take(
+                  () => parsePasted(pasted, t('import.pastedName'), score),
+                  t('import.pasteUnreadable'),
+                )
+              }
+            >
+              {t('import.usePasted')}
+            </Button>
+          </div>
+        </div>
+      )}
       {error && <Notice tone="error">{error}</Notice>}
     </section>
   );

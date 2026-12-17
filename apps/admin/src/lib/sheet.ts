@@ -36,6 +36,25 @@ export function readSheet(
 }
 
 /**
+ * Cells copied from Google Sheets or Excel and pasted: tab-separated text,
+ * read like a CSV file named `name` (comma-separated text works too).
+ */
+export async function parsePasted(
+  text: string,
+  name: string,
+  score?: HeaderScore,
+): Promise<Parsed> {
+  const Papa = (await import('papaparse')).default;
+  const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const table = Papa.parse<string[]>(clean, clean.includes('\t') ? { delimiter: '\t' } : {}).data;
+  return readSheet(
+    { fileName: name, sheets: [{ name, table: dropTrailingBlankRows(table) }] },
+    0,
+    score,
+  );
+}
+
+/**
  * The file, read from the sheet that looks most like the import's (the best
  * header row, then the first with rows), from that sheet's header row.
  */

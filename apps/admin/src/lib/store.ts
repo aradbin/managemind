@@ -14,7 +14,8 @@ export function rememberStore(tenantId: string): void {
   }
 }
 
-function lastStore(): string | null {
+/** The store this device works in, as last chosen: whose import matchings to remember. */
+export function lastStore(): string | null {
   try {
     return localStorage.getItem(KEY);
   } catch {

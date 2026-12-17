@@ -1306,3 +1306,98 @@ export function chunkProducts<T>(products: readonly T[], size: number): T[][] {
   for (let i = 0; i < products.length; i += size) chunks.push(products.slice(i, i + size));
   return chunks;
 }
+
+// ---- Attributes from plain columns (generic-import-plan §4.4, F15) -------------
+
+/** One of the store's attributes, as the wizard knows it. */
+export interface KnownAttribute {
+  key: string;
+  type: string;
+  name: Partial<Record<Locale, string>>;
+}
+
+export type AttributeTypeGuess = 'choice' | 'multi_choice' | 'number' | 'boolean' | 'text';
+
+/**
+ * Columns neither the headers nor the cells placed that name one of the
+ * store's attributes, by its name in either language or by its key
+ * ("Fabric", "কাপড়", "fabric"). The brand has its own column.
+ */
+export function matchAttributeColumns(
+  headers: readonly string[],
+  refs: readonly (ColumnRef | null)[],
+  attributes: readonly KnownAttribute[],
+): (ColumnRef | null)[] {
+  const byName = new Map<string, KnownAttribute>();
+  for (const a of attributes) {
+    if (a.key === 'brand') continue;
+    for (const name of [a.key, a.name.bn, a.name.en]) {
+      const key = name && normalizeKey(name);
+      if (key && !byName.has(key)) byName.set(key, a);
+    }
+  }
+  const taken = new Set(refs.flatMap((r) => (r?.field === 'attribute' ? [r.attributeKey] : [])));
+  return refs.map((ref, i) => {
+    if (ref) return ref;
+    let text = cleanText(headers[i] ?? '');
+    const suffix = LANGUAGE_SUFFIX.exec(text);
+    const lang = suffix
+      ? LANGUAGE_WORDS.get((suffix[1] ?? suffix[2] ?? '').toLowerCase())
+      : undefined;
+    if (suffix) text = text.slice(0, suffix.index);
+    const attribute = byName.get(normalizeKey(text));
+    if (!attribute) return null;
+    // A text attribute takes one column per language; any other, one column.
+    if (attribute.type !== 'text' && taken.has(attribute.key)) return null;
+    taken.add(attribute.key);
+    return attribute.type === 'text' && lang
+      ? { field: 'attribute', attributeKey: attribute.key, locale: lang }
+      : { field: 'attribute', attributeKey: attribute.key };
+  });
+}
+
+const NUMBER_CELL = /^-?\d+(?:\.\d+)?$/;
+
+/**
+ * An attribute's type from its column's cells: yes or no words, numbers,
+ * lists ("Eid, Wedding"), a few repeated words (a choice), else text.
+ */
+export function guessAttributeType(cells: readonly string[]): AttributeTypeGuess {
+  const filled = cells.map((c) => cleanText(String(c ?? ''))).filter(Boolean);
+  if (!filled.length) return 'choice';
+  const booleans = filled.map(parseBooleanCell);
+  // "1" and "0" alone read as numbers: a yes/no column has a word in it.
+  if (
+    booleans.every((b) => b !== undefined) &&
+    filled.some((c) => !NUMBER_CELL.test(toLatinDigits(c)))
+  )
+    return 'boolean';
+  if (filled.every((c) => NUMBER_CELL.test(toLatinDigits(c).replace(/,/g, '')))) return 'number';
+  const lists = filled.filter((c) => splitList(c).length > 1).length;
+  const long = filled.filter((c) => c.length > 40).length;
+  if (long > filled.length / 4) return 'text';
+  if (lists > 0) return 'multi_choice';
+  const distinct = new Set(filled.map(normalizeKey)).size;
+  return distinct <= Math.max(12, filled.length / 3) ? 'choice' : 'text';
+}
+
+/**
+ * A key for a new attribute named after a column's header: its Latin
+ * letters and digits ("Fabric type" → fabric_type), else "attribute", made
+ * unique among `taken` with _2, _3…
+ */
+export function attributeKeyFor(header: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  let base = cleanText(header.replace(LANGUAGE_SUFFIX, ''))
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!/^[a-z]/.test(base)) base = base ? `a_${base}` : 'attribute';
+  base = base.slice(0, 36).replace(/_+$/, '');
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const key = `${base}_${n}`;
+    if (!used.has(key)) return key;
+  }
+}

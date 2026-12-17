@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attributeKeyFor,
   chunkProducts,
   columnId,
   dryRunImport,
   exportHeader,
+  guessAttributeType,
   HEADER_CONFLICTS,
   headerScore,
   IMPORT_HEADERS,
@@ -14,6 +16,7 @@ import {
   isImageLink,
   type MappedRow,
   mapRows,
+  matchAttributeColumns,
   matchHeader,
   matchHeaders,
   parseBooleanCell,
@@ -682,5 +685,54 @@ describe('importChunk (server-side check)', () => {
     ];
     for (const p of tampered) expect(importChunk.safeParse([p]).success).toBe(false);
     expect(importChunk.safeParse([]).success).toBe(false);
+  });
+});
+
+describe('attributes from plain columns (generic-import-plan §4.4, F15)', () => {
+  const attributes = [
+    { key: 'fabric', type: 'choice', name: { en: 'Fabric', bn: 'কাপড়' } },
+    { key: 'care', type: 'text', name: { en: 'Care', bn: 'যত্ন' } },
+    { key: 'brand', type: 'choice', name: { en: 'Brand', bn: 'ব্র্যান্ড' } },
+  ];
+
+  it('matches a column to an attribute by its name in either language, or its key', () => {
+    const headers = ['কাপড়', 'Care (en)', 'যত্ন (bn)', 'Fabric', 'Brand name', 'Colour'];
+    const refs = [null, null, null, null, null, { field: 'option1Value' as const }];
+    expect(matchAttributeColumns(headers, refs, attributes)).toEqual([
+      { field: 'attribute', attributeKey: 'fabric' },
+      { field: 'attribute', attributeKey: 'care', locale: 'en' },
+      { field: 'attribute', attributeKey: 'care', locale: 'bn' },
+      // One column per choice attribute; the brand has its own field.
+      null,
+      null,
+      { field: 'option1Value' },
+    ]);
+  });
+
+  it.each([
+    [['হ্যাঁ', 'no', ''], 'boolean'],
+    [['1', '0', '1'], 'number'],
+    [['০.৫', '1,200', '3'], 'number'],
+    [['Eid, Wedding', 'Casual'], 'multi_choice'],
+    [['Cotton', 'Silk', 'Cotton', 'Linen'], 'choice'],
+    [
+      [
+        'Hand wash in cold water and dry in the shade, away from the sun',
+        'Dry clean only, iron on a low heat',
+      ],
+      'text',
+    ],
+    [[], 'choice'],
+  ] as const)('guesses the type of %j: %s', (cells, type) => {
+    expect(guessAttributeType(cells)).toBe(type);
+  });
+
+  it('makes a Latin key for a new attribute, unique among the store’s', () => {
+    expect(attributeKeyFor('Fabric type', [])).toBe('fabric_type');
+    expect(attributeKeyFor('Fabric (en)', ['fabric'])).toBe('fabric_2');
+    expect(attributeKeyFor('কাপড়', [])).toBe('attribute');
+    expect(attributeKeyFor('কাপড়', ['attribute', 'attribute_2'])).toBe('attribute_3');
+    expect(attributeKeyFor('100% cotton', [])).toBe('a_100_cotton');
+    expect(attributeKeyFor('Café', [])).toBe('cafe');
   });
 });

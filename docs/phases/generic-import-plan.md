@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1, 2 and faster imports (§4.1–§4.3) are built (Dec 17); easier matching and fixing (§4.4) is next.
+- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1–4 (§4.1–§4.4) are built (Dec 17); photos (§4.5) are next.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -151,6 +151,23 @@ At 190 ms a trip that's about 7 minutes for 500 new products on the preview, fro
 - The 500-product fixture is the measure: minutes on the preview, not 50, and no chunk stopped for CPU.
 
 ### 4.4 Easier matching and fixing (3–4 days)
+
+**Built (Dec 17).**
+
+- **Plain-word menu (F11):** each column's menu lists the fields in the seller's words, in three groups: Basic (product name, price, regular price, stock, photos, category, description), Variants (a variant column such as size or colour, SKU or code, the variant's photo, "Size: M" cells, product group ID) and More (the name and description in the other language, brand, tags, cost, the store's attributes, a new attribute, and the rest). "Option1" and per-language columns no longer appear; a column already matched to one (our own export) keeps it, in the export's words. The admin's select learned option groups for this (`components/ui/select.tsx`).
+- **Variant column:** choosing "Variant" puts the column in the first free option slot of 3, named after its header; with 3 taken the choice is greyed out and says so.
+- **Attributes from plain columns (F15):** a column whose header is one of the store's attributes' names, in either language, or its key, is matched to it (`matchAttributeColumns`). Any other column can become "New attribute: <header>": a Latin key is made from the header (`attributeKeyFor`; a Bangla header gets `attribute`, `attribute_2`…), and the type is guessed from the cells (`guessAttributeType`: yes/no words, numbers, comma lists, a few repeated words, else text; a column per language is text). The seller can change the type. The attributes are created, named after their columns, only when the import starts, not when the file is checked.
+- **Preview:** the first 6 products as cards: photo (a placeholder when the link isn't an image the browser can show, such as a Drive page), name, price range with the regular price crossed out, each variant column's values, Live or Draft, and the category.
+- **Fix in place:** the problems list the cell each one is about (`problemCell`), as an input; the seller corrects it and checks again. Import is disabled while there are changes that haven't been checked. The file itself isn't changed; the downloaded problems list still covers everything beyond the first 50.
+- **Paste:** "Paste cells" takes cells copied from Google Sheets or Excel (tab-separated, or comma-separated) as well as a file, with title rows above the headers skipped as for files. It's in the shared drop zone, so the customer, supplier and expense imports have it too.
+- **Remembered matching:** when an import starts, its matching is kept for the store, keyed by the file's headers (case and spacing aside); the next file with the same headers opens matched the same way, with "Match again" to start over. It's kept in the browser (the 20 most recent per store and kind of import), so it applies **on the same device only**; keeping it on the server would need a table and is left for when sellers ask.
+- **Phone width:** the matching list, preview cards and fix list stack in one column; checked at 390 px with no sideways scrolling.
+
+**Tests:** shared unit tests for attribute matching, type guessing and keys; admin tests for the menu, variant slots, remembered matchings, problem cells and pasted cells. The E2E's import step now checks the guessed types of the fixture's four new attributes instead of clicking "create as" buttons; it needs the preview's seed, so it wasn't run here.
+
+**Checked in the browser:** pasted cells with a shop name above the headers, Bangla headers, an unknown "Fit" column (made a variant) and "কাপড়" (made a new attribute, guessed as a choice). The preview showed the products, the bad price "1o0" was fixed in place to 1100, and all 3 products imported with the attribute created and its three values. Pasting again opened with the same matching. At phone width, the page fit the screen and fixing worked.
+
+**Planned:**
 
 - **F11:** a short field list in plain words, grouped as Basic (name, price, stock, photos, category), Variants and More, in Bangla and English. No "Option1".
 - **Preview:** the first products as cards (photo, name, price, variants), so the seller sees what the shop will show.

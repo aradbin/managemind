@@ -295,21 +295,19 @@ test('catalog flows', async ({ page }, info) => {
       await expect(page.getByText(t('import.mappingIntro'))).toBeVisible();
       await expectAccessible(page, 'import mapping');
       if (big) {
-        // The fixture's other attributes don't exist yet; the wizard creates them.
-        const create = {
+        // The fixture's other attributes don't exist yet: the wizard creates
+        // them on import, each with the type its cells suggest (F15).
+        await expect(page.getByText(t('import.newAttributes'))).toBeVisible();
+        const types = {
           occasion: 'multi_choice',
           weight_kg: 'number',
           care: 'text',
           handmade: 'boolean',
         } as const;
-        for (const [key, type] of Object.entries(create)) {
-          await page
-            .locator('span', { hasText: t('import.unknownAttribute', { key }) })
-            .getByRole('button', {
-              name: t('import.createAs', { type: t(`attributes.type.${type}`) }),
-            })
-            .click();
-          await expect(page.getByText(t('import.unknownAttribute', { key }))).toBeHidden();
+        for (const [name, type] of Object.entries(types)) {
+          await expect(
+            page.getByRole('combobox', { name: t('import.newAttributeType', { name }) }),
+          ).toHaveAttribute('data-value', type);
         }
       }
       await page.getByRole('button', { name: t('import.check') }).click();

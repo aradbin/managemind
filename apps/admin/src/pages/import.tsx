@@ -4,21 +4,22 @@
 // URL, resized and uploaded here, a few at a time). The job ID is in the URL,
 // so a closed tab picks up where it stopped.
 import {
-  type ColumnRef,
+  type AttributeTypeGuess,
+  attributeKeyFor,
   chunkProducts,
   columnId,
   type DryRunResult,
   dryRunImport,
   exportHeader,
+  guessAttributeType,
   headerScore,
   IMPORT_FIELDS,
   IMPORT_HEADERS,
   type ImportField,
-  type ImportMessageKey,
   type ImportProduct,
-  importMessageKey,
-  isLocalizedField,
+  type KnownAttribute,
   mapRows,
+  matchAttributeColumns,
   matchHeaders,
 } from '@managemind/shared/catalog/import';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,6 +27,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { FileSpreadsheet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DropZone, ImportFrame, SheetChoice } from '../components/import-frame';
+import { FixProblems, ProductPreview } from '../components/import-preview';
 import { Notice } from '../components/notice';
 import { usePermission } from '../components/permission-gate';
 import { Button } from '../components/ui/button';
@@ -37,6 +39,21 @@ import { attributesQuery, type ImportJob, storeSettingsQuery } from '../lib/cata
 import { formatDateTime } from '../lib/dates';
 import { errorMessage, saveErrorMessage } from '../lib/errors';
 import { prepareImage, uploadImage } from '../lib/images';
+import {
+  type Choice,
+  columnMenu,
+  freeSlot,
+  type MenuItem,
+  NEW_ATTRIBUTE,
+  NEW_VARIANT,
+  problemText,
+  type RowError,
+  recallMapping,
+  refFrom,
+  refValue,
+  rememberMapping,
+} from '../lib/import-mapping';
+import { lastStore } from '../lib/store';
 import { cn } from '../lib/utils';
 import { download, toCsv } from './export';
 
@@ -199,20 +216,6 @@ function RecentImports() {
 
 // ---- Mapping and the dry run --------------------------------------------------------
 
-/** A mapping choice for one column: a known column, or ignored. */
-type Choice = ColumnRef | null;
-
-const refValue = (ref: Choice) => (ref ? columnId(ref) : '');
-function refFrom(value: string): Choice {
-  if (!value) return null;
-  const [field, a, b] = value.split(':') as [ImportField, string?, string?];
-  if (field === 'attribute')
-    return b
-      ? { field, attributeKey: a as string, locale: b as 'bn' | 'en' }
-      : { field, attributeKey: a as string };
-  return a ? { field, locale: a as 'bn' | 'en' } : { field };
-}
-
 /**
  * A column's name in the problem lists: the file's own header for a column
  * it has, else the export's header in the user's language.
@@ -248,6 +251,8 @@ function Mapping(props: MappingProps) {
   return <MappingForm {...props} defaultLang={store.data?.defaultLocale ?? 'bn'} />;
 }
 
+const ATTRIBUTE_TYPES = ['choice', 'multi_choice', 'number', 'text', 'boolean'] as const;
+
 function MappingForm({
   parsed,
   score,
@@ -257,11 +262,36 @@ function MappingForm({
   defaultLang,
 }: MappingProps & { defaultLang: 'bn' | 'en' }) {
   const { t, locale } = useLocale();
+  const say = t as (key: string, params?: Record<string, string | number>) => string;
   const queryClient = useQueryClient();
   const attributes = useQuery(attributesQuery);
   const canStock = usePermission('inventory.write');
-  const [choices, setChoices] = useState<Choice[]>(() =>
-    matchHeaders(parsed.header, { defaultLocale: defaultLang, rows: parsed.rows }),
+  const storeId = lastStore();
+  const storeAttributes: KnownAttribute[] = (attributes.data ?? []).map((a) => ({
+    key: a.key,
+    type: a.type,
+    name: a.name,
+  }));
+  const knownKeys = new Set(storeAttributes.map((a) => a.key));
+  const automatic = () =>
+    matchAttributeColumns(
+      parsed.header,
+      matchHeaders(parsed.header, { defaultLocale: defaultLang, rows: parsed.rows }),
+      storeAttributes,
+    );
+  // A file shaped like one this store imported before is matched the same way.
+  const [remembered] = useState(() =>
+    storeId ? recallMapping(storeId, 'products', parsed.header) : null,
+  );
+  const [choices, setChoices] = useState<Choice[]>(() => remembered ?? automatic());
+  const [fromMemory, setFromMemory] = useState(remembered !== null);
+  // The file's rows as the wizard has them: problems are fixed here, not in the file.
+  const [rows, setRows] = useState<string[][]>(() => parsed.rows.map((r) => [...r]));
+  const [edited, setEdited] = useState(false);
+  // New attributes (F15): names from the headers, types guessed from the cells.
+  const [attributeNames, setAttributeNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [attributeTypes, setAttributeTypes] = useState<ReadonlyMap<string, AttributeTypeGuess>>(
+    new Map(),
   );
   const [dry, setDry] = useState<DryRunResult | null>(null);
   // D2: new products go live unless the seller keeps them as drafts.
@@ -274,47 +304,66 @@ function MappingForm({
       fileHeaders.set(id, parsed.header[i] || t('import.unnamed', { n: i + 1 }));
   });
   const label = (id: string) => columnLabel(id, locale, fileHeaders);
-  const known = new Set((attributes.data ?? []).map((a) => a.key));
-  const unknownAttributes = [
+  const headerOf = (i: number) => parsed.header[i] || t('import.unnamed', { n: i + 1 });
+
+  // Attributes the file's columns name that the store doesn't have: created on import.
+  const newAttributes = [
     ...new Set(
-      choices
-        .filter((c) => c?.field === 'attribute' && !known.has(c.attributeKey ?? ''))
-        .map((c) => c?.attributeKey as string),
+      choices.flatMap((c) =>
+        c?.field === 'attribute' && !knownKeys.has(c.attributeKey ?? '')
+          ? [c.attributeKey as string]
+          : [],
+      ),
     ),
-  ];
+  ].map((key) => {
+    const columns = choices.flatMap((c, i) =>
+      c?.field === 'attribute' && c.attributeKey === key ? [i] : [],
+    );
+    // A column per language is a text; else the cells say.
+    const guess: AttributeTypeGuess = columns.some((i) => choices[i]?.locale)
+      ? 'text'
+      : guessAttributeType(rows.flatMap((r) => columns.map((i) => r[i] ?? '')));
+    return {
+      key,
+      name: attributeNames.get(key) ?? key,
+      type: attributeTypes.get(key) ?? guess,
+    };
+  });
   const hasStock = choices.some((c) => c?.field === 'stock');
 
-  // An option's values read as a variant column ("Size"), named after the file's header.
-  const targetLabel = (ref: ColumnRef) => {
-    const slot = /^option([123])Value$/.exec(ref.field)?.[1];
-    return slot
-      ? t('import.variantColumn', { n: Number(slot), lang: ref.locale ?? defaultLang })
-      : exportHeader(ref, locale);
+  const menuLabel = (item: MenuItem) => {
+    if ('text' in item.label) return item.label.text;
+    const { key, params = {} } = item.label;
+    if (key === 'import.field.exportHeader') {
+      const ref = refFrom(params.ref ?? '');
+      return ref ? exportHeader(ref, locale) : (params.ref ?? '');
+    }
+    const words = Object.fromEntries(
+      Object.entries(params).map(([k, v]) => [k, v.startsWith('import.lang.') ? say(v) : v]),
+    );
+    return say(key, words);
   };
 
-  // Every column the file could map to, for the choosers.
-  const targets: ColumnRef[] = [
-    ...IMPORT_FIELDS.filter((f) => f !== 'attribute').flatMap((field): ColumnRef[] =>
-      isLocalizedField(field)
-        ? [
-            { field, locale: 'bn' },
-            { field, locale: 'en' },
-          ]
-        : [{ field }],
-    ),
-    ...(attributes.data ?? []).flatMap((a): ColumnRef[] =>
-      a.key === 'brand'
-        ? []
-        : a.type === 'text'
-          ? [
-              { field: 'attribute', attributeKey: a.key, locale: 'bn' },
-              { field: 'attribute', attributeKey: a.key, locale: 'en' },
-            ]
-          : [{ field: 'attribute', attributeKey: a.key }],
-    ),
-  ];
+  const choose = (i: number, value: string) => {
+    let next: Choice;
+    if (value === NEW_VARIANT) {
+      const slot = freeSlot(choices, i);
+      next = slot ? { field: `option${slot}Value` as ImportField, locale: defaultLang } : null;
+    } else if (value === NEW_ATTRIBUTE) {
+      const key = attributeKeyFor(parsed.header[i] ?? '', [
+        ...knownKeys,
+        ...choices.flatMap((c, j) => (j !== i && c?.attributeKey ? [c.attributeKey] : [])),
+      ]);
+      setAttributeNames(new Map(attributeNames).set(key, headerOf(i)));
+      next = { field: 'attribute', attributeKey: key };
+    } else {
+      next = refFrom(value);
+    }
+    setChoices(choices.map((c, j) => (j === i ? next : c)));
+    changed();
+  };
 
-  const mappedRows = () => mapRows(parsed.rows, choices, parsed.header);
+  const mappedRows = () => mapRows(rows, choices, parsed.header);
 
   // "X new, Y updated": the server's matching, before anything is sent.
   const match = useMutation({
@@ -343,6 +392,7 @@ function MappingForm({
       status: publish ? 'active' : 'draft',
     });
     setDry(result);
+    setEdited(false);
     match.reset();
     if (result.products.length) match.mutate(result.products);
   };
@@ -350,24 +400,37 @@ function MappingForm({
     setDry(null);
     match.reset();
   };
-
-  const createAttribute = useMutation({
-    mutationFn: async ({ key, type }: { key: string; type: string }) =>
-      unwrap(
-        await api.POST('/v1/admin/attributes', {
-          body: {
-            key,
-            type: type as never,
-            translations: { [defaultLang]: { name: key } } as never,
-          },
-        }),
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: attributesQuery.queryKey }),
-  });
+  const edit = (row: number, col: number, value: string) => {
+    setRows(
+      rows.map((r, i) => {
+        if (i !== row) return r;
+        const next = [...r];
+        while (next.length <= col) next.push('');
+        next[col] = value;
+        return next;
+      }),
+    );
+    setEdited(true);
+  };
 
   const start = useMutation({
     mutationFn: async () => {
       if (!dry) throw new Error('no dry run');
+      // F15: the new attributes first, named after their columns.
+      for (const a of newAttributes) {
+        unwrap(
+          await api.POST('/v1/admin/attributes', {
+            body: {
+              key: a.key,
+              type: a.type as never,
+              translations: { [defaultLang]: { name: a.name } } as never,
+            },
+          }),
+        );
+      }
+      if (newAttributes.length)
+        await queryClient.invalidateQueries({ queryKey: attributesQuery.queryKey });
+      if (storeId) rememberMapping(storeId, 'products', parsed.header, choices);
       const chunks = chunkProducts(dry.products, CHUNK);
       setProgress(t('import.staging', { done: 0, total: chunks.length }));
       const job = unwrap(
@@ -415,67 +478,95 @@ function MappingForm({
           {t('import.mapping', { file: parsed.fileName, rows: parsed.rows.length })}
         </h2>
         <SheetChoice parsed={parsed} onChange={onSheet} score={score} />
-        <p className="text-sm text-muted-foreground">{t('import.mappingIntro')}</p>
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-          {parsed.header.map((header, i) => (
-            <li
-              key={`${header}-${i}`}
-              className="grid gap-2 p-3 md:grid-cols-[1fr_1fr] md:items-center"
-            >
-              <span className="text-sm">
-                <span className="font-medium">{header || t('import.unnamed', { n: i + 1 })}</span>
-                <span className="block truncate text-muted-foreground">
-                  {parsed.rows[0]?.[i] ?? ''}
-                </span>
-              </span>
-              <Select
-                ariaLabel={t('import.mapTo', { column: header || String(i + 1) })}
-                className="w-auto"
-                value={refValue(choices[i] ?? null)}
-                onChange={(next) => {
-                  setChoices(choices.map((c, j) => (j === i ? refFrom(next) : c)));
+        {fromMemory ? (
+          <Notice>
+            <span className="flex flex-wrap items-center gap-2">
+              {t('import.remembered')}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setChoices(automatic());
+                  setFromMemory(false);
                   changed();
                 }}
-                options={[
-                  { value: '', label: t('import.ignore') },
-                  // A recognized attribute column the store doesn't have yet keeps its choice.
-                  ...(choices[i]?.field === 'attribute' &&
-                  !known.has(choices[i]?.attributeKey ?? '')
-                    ? [
-                        {
-                          value: refValue(choices[i] ?? null),
-                          label: exportHeader(choices[i] as ColumnRef, locale),
-                        },
-                      ]
-                    : []),
-                  ...targets.map((ref) => ({
-                    value: columnId(ref),
-                    label: targetLabel(ref),
-                  })),
-                ]}
-              />
-            </li>
-          ))}
+              >
+                {t('import.matchAgain')}
+              </Button>
+            </span>
+          </Notice>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('import.mappingIntro')}</p>
+        )}
+        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+          {parsed.header.map((header, i) => {
+            const menu = columnMenu({
+              index: i,
+              header: headerOf(i),
+              choices,
+              defaultLang,
+              userLang: locale,
+              attributes: storeAttributes,
+              newAttributes: new Set(newAttributes.map((a) => a.key)),
+            });
+            const samples = rows
+              .map((r) => String(r[i] ?? '').trim())
+              .filter(Boolean)
+              .slice(0, 3);
+            return (
+              <li
+                key={`${header}-${i}`}
+                className="grid gap-2 p-3 md:grid-cols-[1fr_1fr] md:items-center"
+              >
+                <span className="min-w-0 text-sm">
+                  <span className="font-medium">{headerOf(i)}</span>
+                  <span className="block truncate text-muted-foreground">
+                    {samples.join(' · ')}
+                  </span>
+                </span>
+                <Select
+                  ariaLabel={t('import.mapTo', { column: header || String(i + 1) })}
+                  className="w-auto"
+                  value={refValue(choices[i] ?? null)}
+                  onChange={(next) => choose(i, next)}
+                  options={[
+                    { value: '', label: t('import.ignore') },
+                    ...menu.map((item) => ({
+                      value: item.value,
+                      label: menuLabel(item),
+                      group: say(`import.group.${item.group}`),
+                      disabled: item.disabled,
+                    })),
+                  ]}
+                />
+              </li>
+            );
+          })}
         </ul>
-        {unknownAttributes.map((key) => (
-          <Notice key={key}>
-            <span className="flex flex-wrap items-center gap-2">
-              {t('import.unknownAttribute', { key })}
-              {(['choice', 'multi_choice', 'number', 'text', 'boolean'] as const).map((type) => (
-                <Button
-                  key={type}
-                  variant="secondary"
-                  disabled={createAttribute.isPending}
-                  onClick={() => createAttribute.mutate({ key, type })}
-                >
-                  {t('import.createAs', { type: t(`attributes.type.${type}`) })}
-                </Button>
+        {newAttributes.length > 0 && (
+          <Notice>
+            <span className="flex flex-col gap-2">
+              <span>{t('import.newAttributes')}</span>
+              {newAttributes.map((a) => (
+                <span key={a.key} className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{a.name}</span>
+                  <Select
+                    ariaLabel={t('import.newAttributeType', { name: a.name })}
+                    className="w-auto"
+                    value={a.type}
+                    onChange={(type) =>
+                      setAttributeTypes(
+                        new Map(attributeTypes).set(a.key, type as AttributeTypeGuess),
+                      )
+                    }
+                    options={ATTRIBUTE_TYPES.map((type) => ({
+                      value: type,
+                      label: t(`attributes.type.${type}`),
+                    }))}
+                  />
+                </span>
               ))}
             </span>
           </Notice>
-        ))}
-        {createAttribute.isError && (
-          <Notice tone="error">{saveErrorMessage(createAttribute.error, t)}</Notice>
         )}
         {hasStock && !canStock && <Notice>{t('import.noStockPermission')}</Notice>}
         {(missingTitle || missingPrice) && <Notice tone="error">{t('import.needColumns')}</Notice>}
@@ -508,10 +599,7 @@ function MappingForm({
           <Button variant="ghost" onClick={onCancel}>
             {t('action.cancel')}
           </Button>
-          <Button
-            disabled={missingTitle || missingPrice || unknownAttributes.length > 0}
-            onClick={check}
-          >
+          <Button disabled={missingTitle || missingPrice} onClick={check}>
             {t('import.check')}
           </Button>
         </div>
@@ -546,12 +634,22 @@ function MappingForm({
               {t('import.matchConflicts', { count: match.data.conflicts })}
             </Notice>
           )}
+          <ProductPreview products={dry.products} defaultLang={defaultLang} />
           {dry.errors.length > 0 && (
             <>
               <Notice tone="error">
                 {t('import.rowErrors', { count: dry.errors.length, rows: dry.skippedRows })}
               </Notice>
-              <ErrorTable errors={dry.errors.slice(0, 100)} label={label} />
+              <FixProblems
+                problems={dry.errors}
+                choices={choices}
+                rows={rows}
+                firstRow={parsed.firstRow}
+                label={label}
+                edited={edited}
+                onEdit={edit}
+                onCheck={check}
+              />
             </>
           )}
           {dry.warnings.length > 0 && (
@@ -583,15 +681,18 @@ function MappingForm({
           )}
           {start.isError && <Notice tone="error">{saveErrorMessage(start.error, t)}</Notice>}
           {progress && <p role="status">{progress}</p>}
-          <div>
-            <Button
-              disabled={!dry.products.length || start.isPending}
-              onClick={() => start.mutate()}
-            >
-              {dry.errors.length
-                ? t('import.startValid', { count: dry.products.length })
-                : t('import.start', { count: dry.products.length })}
-            </Button>
+          <div className="flex flex-col gap-1">
+            <div>
+              <Button
+                disabled={!dry.products.length || start.isPending || edited}
+                onClick={() => start.mutate()}
+              >
+                {dry.errors.length
+                  ? t('import.startValid', { count: dry.products.length })
+                  : t('import.start', { count: dry.products.length })}
+              </Button>
+            </div>
+            {edited && <p className="text-sm text-muted-foreground">{t('import.checkFirst')}</p>}
           </div>
         </section>
       )}
@@ -599,24 +700,7 @@ function MappingForm({
   );
 }
 
-export type RowError = {
-  row: number;
-  column?: string;
-  field?: string;
-  code: string;
-  /** A product import problem, worded by the admin in the user's language. */
-  key?: ImportMessageKey;
-  params?: Record<string, string | number>;
-  message: string;
-};
-
-/** A problem in the user's language when the admin has words for it, else as sent. */
-const problemText = (e: RowError, t: ReturnType<typeof useLocale>['t']) => {
-  if (e.key) return t(`importProblem.${e.key}`, e.params);
-  // A job's errors keep the English words: find the problem again by them.
-  const known = importMessageKey(e.message);
-  return known ? t(`importProblem.${known.key}`, known.params) : e.message;
-};
+export type { RowError };
 
 /** Problems (or changes) by row; `label` names a column by its ID. */
 export function ErrorTable({
