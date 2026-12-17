@@ -133,6 +133,10 @@ export async function listOrders(
     const digits = q.replace(/\D/g, '');
     const parts: SQL[] = [];
     if (n !== null && digits.length <= 9) parts.push(sql`o.number = ${n}`);
+    // An imported order by the number it had before (generic-import-plan §4.7).
+    parts.push(
+      sql`(o.metadata ? 'importNumber' and o.metadata->>'importNumber' = ${q.replace(/^#/, '')})`,
+    );
     // Phone search needs customers.read, or numbers could be found by guessing.
     if (personal && digits.length >= 4)
       parts.push(sql`o.phone like ${`%${digits.replace(/^0/, '')}%`}`);

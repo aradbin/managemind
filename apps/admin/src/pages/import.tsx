@@ -66,6 +66,7 @@ import { lastStore } from '../lib/store';
 import { cn } from '../lib/utils';
 import { customerFieldLabel } from './customer-import';
 import { download, toCsv } from './export';
+import { orderFieldLabel } from './order-import';
 
 const CHUNK = 10;
 /** Products per "new or updated" question: the API's MATCH_LIMIT. */
@@ -846,13 +847,15 @@ export function JobProgress({
 }: {
   jobId: string;
   onNew: () => void;
-  kind?: 'products' | 'customers';
+  kind?: 'products' | 'customers' | 'orders';
 }) {
   const { t, locale } = useLocale();
   const label =
     kind === 'products'
       ? (id: string) => columnLabel(id, locale)
-      : (id: string) => customerFieldLabel(id, t);
+      : kind === 'orders'
+        ? (id: string) => orderFieldLabel(id, t)
+        : (id: string) => customerFieldLabel(id, t);
   const queryClient = useQueryClient();
   const job = useQuery({
     queryKey: ['import', jobId],
@@ -891,8 +894,9 @@ export function JobProgress({
   });
   useEffect(() => {
     if (job.data?.status !== 'done') return;
-    if (kind === 'customers') {
+    if (kind !== 'products') {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+      if (kind === 'orders') queryClient.invalidateQueries({ queryKey: ['orders'] });
       return;
     }
     queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -930,7 +934,9 @@ export function JobProgress({
         <p role="status">
           {kind === 'customers'
             ? t('customerImport.processed', { processed: j.processed, total: j.total })
-            : t('import.processed', { processed: j.processed, total: j.total })}
+            : kind === 'orders'
+              ? t('orderImport.processed', { processed: j.processed, total: j.total })
+              : t('import.processed', { processed: j.processed, total: j.total })}
         </p>
       </div>
       <p>{t('import.counts', { created: j.created, updated: j.updated, failed: j.failed })}</p>
@@ -974,6 +980,8 @@ export function JobProgress({
             <Button asChild variant="secondary">
               {kind === 'customers' ? (
                 <Link to="/customers">{t('import.seeCustomers')}</Link>
+              ) : kind === 'orders' ? (
+                <Link to="/orders">{t('orderImport.seeOrders')}</Link>
               ) : (
                 <Link to="/products">{t('import.seeProducts')}</Link>
               )}

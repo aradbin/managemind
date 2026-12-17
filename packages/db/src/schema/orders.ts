@@ -400,6 +400,10 @@ export const orders = store.table(
     index('orders_tenant_delivery_idx').on(t.tenantId, t.deliveryStatus, sql`placed_at desc`),
     index('orders_tenant_customer_idx').on(t.tenantId, t.customerId, sql`placed_at desc`),
     index('orders_tenant_phone_idx').on(t.tenantId, t.phone, sql`placed_at desc`),
+    // An imported order's old number (generic-import-plan §4.7), to find it by the number customers know.
+    index('orders_import_number_idx')
+      .on(t.tenantId, sql`(metadata->>'importNumber')`)
+      .where(sql`metadata ? 'importNumber'`),
     index('orders_shopper_idx')
       .on(t.tenantId, t.shopperUserId, sql`placed_at desc`)
       .where(sql`shopper_user_id is not null`),

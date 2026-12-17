@@ -6534,11 +6534,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The latest imports of one kind (catalog.read, or customers.read) */
+        /** The latest imports of one kind (catalog.read, customers.read, or orders.read) */
         get: {
             parameters: {
                 query?: {
-                    kind?: "products" | "customers";
+                    kind?: "products" | "customers" | "orders";
                 };
                 header?: never;
                 path?: never;
@@ -6558,7 +6558,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create an import job (catalog.write, or customers.write; stock columns need inventory.write; accepts Idempotency-Key) */
+        /** Create an import job (catalog.write; customers.write; orders.write with customers.write; stock columns need inventory.write; accepts Idempotency-Key) */
         post: {
             parameters: {
                 query?: never;
@@ -6570,7 +6570,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        kind?: "products" | "customers";
+                        kind?: "products" | "customers" | "orders";
                         fileName: string;
                         chunkCount: number;
                         total: number;
@@ -19281,7 +19281,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "products" | "customers";
+            kind: "products" | "customers" | "orders";
             /** @enum {string} */
             status: "staging" | "running" | "images" | "done" | "failed" | "cancelled";
             fileName: string;

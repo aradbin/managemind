@@ -39,6 +39,7 @@ import { emit } from '../outbox';
 import { recordCostCorrections } from '../purchasing/costs';
 import { type DbClient, type TenantTx, type WithTenantOptions, withTenant } from '../tenant';
 import { writeProductsTogether } from './batch';
+import { processOrderChunk } from './orders';
 import {
   attachUploadedPhotos,
   attributeInputs,
@@ -68,8 +69,8 @@ export interface ImportMessage {
 
 export type ImportJob = {
   id: string;
-  /** Products (Phase 2) or customers (phase-4-plan §3.10). */
-  kind: 'products' | 'customers';
+  /** Products (Phase 2), customers (phase-4-plan §3.10) or past orders (generic-import-plan §4.7). */
+  kind: 'products' | 'customers' | 'orders';
   status: 'staging' | 'running' | 'images' | 'done' | 'failed' | 'cancelled';
   fileName: string;
   chunkCount: number;
@@ -114,6 +115,7 @@ export const MATCH_LIMIT = 1000;
 const KIND_PERMISSIONS = {
   products: { read: 'catalog.read', write: 'catalog.write' },
   customers: { read: 'customers.read', write: 'customers.write' },
+  orders: { read: 'orders.read', write: 'orders.write' },
 } as const;
 
 export async function getImportJob(tx: TenantTx, actor: Actor, id: string): Promise<ImportJob> {
@@ -136,7 +138,7 @@ export async function listImportJobs(
 }
 
 const createInput = z.object({
-  kind: z.enum(['products', 'customers']).default('products'),
+  kind: z.enum(['products', 'customers', 'orders']).default('products'),
   fileName: z.string().trim().min(1).max(255),
   chunkCount: z.int().min(1).max(1_000),
   total: z.int().min(1).max(100_000),
@@ -152,6 +154,8 @@ export async function createImportJob(
 ): Promise<ImportJob> {
   const data = parseInput(createInput, input);
   authorize(actor, KIND_PERMISSIONS[data.kind].write);
+  // Past orders bring their customers with them.
+  if (data.kind === 'orders') authorize(actor, 'customers.write');
   if (data.stock) authorize(actor, 'inventory.write');
   const [row] = await tx.db
     .insert(j)
@@ -370,7 +374,11 @@ export async function completeImportImage(
 }
 
 /** Stores row errors, keeping at most 1,000 per job; error_count counts them all. */
-async function recordErrors(tx: TenantTx, jobId: string, errors: ImportError[]): Promise<void> {
+export async function recordErrors(
+  tx: TenantTx,
+  jobId: string,
+  errors: ImportError[],
+): Promise<void> {
   if (!errors.length) return;
   const { rows } = await tx.db.execute<{ n: number }>(
     sql`select count(*)::int as n from store.import_errors where job_id = ${jobId}`,
@@ -430,6 +438,7 @@ export async function processImportChunk(
       }
       const list = Array.isArray(products) ? products : [];
       if (job.kind === 'customers') return processCustomerChunk(tx, job, message, list);
+      if (job.kind === 'orders') return processOrderChunk(tx, job, message, list);
       const store = await storeCatalogContext(tx);
       const errors: ImportError[] = [];
       const valid: ImportProduct[] = [];
@@ -1013,49 +1022,7 @@ async function processCustomerChunk(
       message: w.message,
     })),
   );
-  const rows = grouped.customers;
-  let created = 0;
-  let updated = 0;
-  if (rows.length) {
-    const { rows: written } = await tx.db.execute<{ inserted: boolean }>(sql`
-      insert into store.customers (phone, name, email, tags, note)
-      select x.phone, x.name, x.email, coalesce(x.tags, '{}'), x.note
-        from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-          as x(phone text, name text, email text, tags text[], note text)
-      on conflict (tenant_id, phone) where deleted_at is null do update set
-        name = excluded.name,
-        email = coalesce(excluded.email, store.customers.email),
-        tags = array(select distinct t from unnest(store.customers.tags || excluded.tags) t limit 20),
-        note = coalesce(excluded.note, store.customers.note)
-      returning (xmax = 0) as inserted`);
-    created = written.filter((w) => w.inserted).length;
-    updated = written.length - created;
-    const addresses = rows.flatMap((r) =>
-      r.addresses.map((a, n) => ({ phone: r.phone, name: r.name, n, ...a })),
-    );
-    if (addresses.length) {
-      // In the file's order, after the customer's own: the first is the
-      // default when it has none, and at most 10 in all.
-      await tx.db.execute(sql`
-        with x as (
-          select c.id as customer_id, x.name, x.phone, x."divisionId", x."districtId", x."areaId", x.line, x.n
-            from jsonb_to_recordset(${JSON.stringify(addresses)}::jsonb)
-              as x(phone text, name text, "divisionId" smallint, "districtId" smallint, "areaId" int, line text, n int)
-            join store.customers c on c.phone = x.phone and c.deleted_at is null
-           where not exists (select 1 from store.customer_addresses a
-                              where a.customer_id = c.id and a.area_id = x."areaId" and a.line = x.line)
-        ), ranked as (
-          select x.*,
-                 (select count(*) from store.customer_addresses a where a.customer_id = x.customer_id)::int as had,
-                 (row_number() over (partition by x.customer_id order by x.n))::int as k
-            from x
-        )
-        insert into store.customer_addresses (customer_id, name, phone, division_id, district_id, area_id, line, is_default)
-        select customer_id, name, phone, "divisionId", "districtId", "areaId", line, had = 0 and k = 1
-          from ranked
-         where had + k <= ${ADDRESSES_PER_CUSTOMER}`);
-    }
-  }
+  const { created, updated } = await writeImportedCustomers(tx, grouped.customers, 'replace');
   await recordErrors(tx, job.id, errors);
   const next = message.chunk + 1;
   const last = next >= job.chunkCount;
@@ -1093,4 +1060,59 @@ async function processCustomerChunk(
     });
   }
   return last ? null : { ...message, chunk: next };
+}
+
+/**
+ * Customers from an import, by phone, with their addresses after any they
+ * have (the first the default when they have none, at most 10 in all). A
+ * customer import replaces a known customer's name (`replace`); an order
+ * import keeps it (`keep`), adding only what is missing.
+ */
+export async function writeImportedCustomers(
+  tx: TenantTx,
+  rows: readonly ImportCustomer[],
+  mode: 'replace' | 'keep',
+): Promise<{ created: number; updated: number }> {
+  let created = 0;
+  let updated = 0;
+  if (!rows.length) return { created, updated };
+  const { rows: written } = await tx.db.execute<{ inserted: boolean }>(sql`
+    insert into store.customers (phone, name, email, tags, note)
+    select x.phone, x.name, x.email, coalesce(x.tags, '{}'), x.note
+      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+        as x(phone text, name text, email text, tags text[], note text)
+    on conflict (tenant_id, phone) where deleted_at is null do update set
+      name = ${mode === 'replace' ? sql`excluded.name` : sql`store.customers.name`},
+      email = ${mode === 'replace' ? sql`coalesce(excluded.email, store.customers.email)` : sql`coalesce(store.customers.email, excluded.email)`},
+      tags = array(select distinct t from unnest(store.customers.tags || excluded.tags) t limit 20),
+      note = ${mode === 'replace' ? sql`coalesce(excluded.note, store.customers.note)` : sql`coalesce(store.customers.note, excluded.note)`}
+    returning (xmax = 0) as inserted`);
+  created = written.filter((w) => w.inserted).length;
+  updated = written.length - created;
+  const addresses = rows.flatMap((r) =>
+    r.addresses.map((a, n) => ({ phone: r.phone, name: r.name, n, ...a })),
+  );
+  if (addresses.length) {
+    // In the file's order, after the customer's own: the first is the
+    // default when it has none, and at most 10 in all.
+    await tx.db.execute(sql`
+      with x as (
+        select c.id as customer_id, x.name, x.phone, x."divisionId", x."districtId", x."areaId", x.line, x.n
+          from jsonb_to_recordset(${JSON.stringify(addresses)}::jsonb)
+            as x(phone text, name text, "divisionId" smallint, "districtId" smallint, "areaId" int, line text, n int)
+          join store.customers c on c.phone = x.phone and c.deleted_at is null
+         where not exists (select 1 from store.customer_addresses a
+                            where a.customer_id = c.id and a.area_id = x."areaId" and a.line = x.line)
+      ), ranked as (
+        select x.*,
+               (select count(*) from store.customer_addresses a where a.customer_id = x.customer_id)::int as had,
+               (row_number() over (partition by x.customer_id order by x.n))::int as k
+          from x
+      )
+      insert into store.customer_addresses (customer_id, name, phone, division_id, district_id, area_id, line, is_default)
+      select customer_id, name, phone, "divisionId", "districtId", "areaId", line, had = 0 and k = 1
+        from ranked
+       where had + k <= ${ADDRESSES_PER_CUSTOMER}`);
+  }
+  return { created, updated };
 }

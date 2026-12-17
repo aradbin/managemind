@@ -1,0 +1,3 @@
+ALTER TABLE "store"."import_jobs" DROP CONSTRAINT "import_jobs_kind_valid";--> statement-breakpoint
+CREATE INDEX "orders_import_number_idx" ON "store"."orders" USING btree ("tenant_id",(metadata->>'importNumber')) WHERE metadata ? 'importNumber';--> statement-breakpoint
+ALTER TABLE "store"."import_jobs" ADD CONSTRAINT "import_jobs_kind_valid" CHECK ("store"."import_jobs"."kind" in ('products', 'customers', 'orders'));

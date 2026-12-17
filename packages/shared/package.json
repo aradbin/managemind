@@ -23,6 +23,7 @@
     "./geo": "./src/geo/index.ts",
     "./orders": "./src/orders/index.ts",
     "./orders/customer-import": "./src/orders/customer-import.ts",
+    "./orders/order-import": "./src/orders/order-import.ts",
     "./geo/version": "./src/geo/version.ts",
     "./notifications": "./src/notifications/index.ts",
     "./credentials": "./src/credentials.ts",

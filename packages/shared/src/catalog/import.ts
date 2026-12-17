@@ -752,6 +752,29 @@ export const IMPORT_MESSAGES = {
   customerArea: 'the area did not match the list; the address is kept in the note',
   customerNameDiffers: 'the same phone has the name {name} on row {row}; that name is kept',
   customerTooManyAddresses: 'the customer already has {max} addresses; this one is left out',
+  // Order history imports (generic-import-plan §4.7).
+  orderAmount: 'not an amount; write a number like 1450',
+  orderDate: 'the date can’t be read; write it like 14/03/2025',
+  orderDateRange: 'the date is in the future or before 2000',
+  orderQuantity: 'the quantity is a whole number from 1 to {max}',
+  orderTooManyLines: 'at most {max} products in one order',
+  orderStatus: 'unknown status; write delivered, cancelled, returned or pending',
+  orderPayment: 'unknown payment method; cash on delivery is used',
+  orderSource: 'unknown source; the one chosen for the import is used',
+  orderPhoneDiffers: 'another phone than the order’s on row {row}; that one is kept',
+  orderProduct: 'a product is needed',
+  orderPricesShared: 'no price for each product: the amount is shared between them by quantity',
+  orderNoPrice: 'no price, and no total to work it out from',
+  orderDiscountFromTotal: 'the total is {amount} less than the products: taken as a discount',
+  orderDeliveryFromTotal:
+    'the total is {amount} more than the products: taken as the delivery charge',
+  orderTotalMismatch:
+    'the total {total} doesn’t match the products, delivery and discount ({computed})',
+  orderDiscountTooBig: 'the discount is more than the products’ total',
+  orderOpenSkipped: 'not delivered yet: left out',
+  orderOpenCompleted: 'not delivered yet: imported as completed',
+  // The server's, as it writes orders (`processOrderChunk`).
+  orderAlreadyImported: 'this order was imported before; left out',
 } as const;
 export type ImportMessageKey = keyof typeof IMPORT_MESSAGES;
 

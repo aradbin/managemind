@@ -724,4 +724,28 @@ export const catalogEn = {
     'The same phone has the name {name} on row {row}; that name is kept.',
   'importProblem.customerTooManyAddresses':
     'This customer already has {max} addresses, so this one is left out.',
+  'importProblem.orderAmount': 'This isn’t an amount. Write a number like 1450.',
+  'importProblem.orderDate': 'The date can’t be read. Write it like 14/03/2025.',
+  'importProblem.orderDateRange': 'The date is in the future or before 2000.',
+  'importProblem.orderQuantity': 'The quantity is a whole number from 1 to {max}.',
+  'importProblem.orderTooManyLines': 'An order can have at most {max} products.',
+  'importProblem.orderStatus': 'Unknown status. Write delivered, cancelled, returned or pending.',
+  'importProblem.orderPayment': 'Unknown payment method, so cash on delivery is used.',
+  'importProblem.orderSource': 'Unknown source, so the one chosen for the import is used.',
+  'importProblem.orderPhoneDiffers':
+    'Another phone than the order’s on row {row}; that one is kept.',
+  'importProblem.orderProduct': 'A product is needed.',
+  'importProblem.orderPricesShared':
+    'No price for each product, so the amount is shared between them by quantity.',
+  'importProblem.orderNoPrice': 'No price, and no total to work it out from.',
+  'importProblem.orderDiscountFromTotal':
+    'The total is {amount} less than the products, so the difference is a discount.',
+  'importProblem.orderDeliveryFromTotal':
+    'The total is {amount} more than the products, so the difference is the delivery charge.',
+  'importProblem.orderTotalMismatch':
+    'The total {total} doesn’t match the products, delivery and discount ({computed}).',
+  'importProblem.orderDiscountTooBig': 'The discount is more than the products’ total.',
+  'importProblem.orderOpenSkipped': 'Not delivered yet, so it’s left out.',
+  'importProblem.orderOpenCompleted': 'Not delivered yet, imported as completed.',
+  'importProblem.orderAlreadyImported': 'This order was imported before, so it’s left out.',
 } as const;

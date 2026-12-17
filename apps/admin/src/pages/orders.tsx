@@ -7,7 +7,7 @@ import { formatNumber } from '@managemind/shared/i18n';
 import { formatPhone } from '@managemind/shared/phone';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Check, CircleX, FileText, Flag, Plus, Printer, Truck, X } from 'lucide-react';
+import { Check, CircleX, FileText, FileUp, Flag, Plus, Printer, Truck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type Column, DataList } from '../components/data-list';
 import {
@@ -101,6 +101,9 @@ export function OrdersPage() {
   const search = useSearch({ strict: false }) as OrderSearch;
   const navigate = useNavigate();
   const canWrite = usePermission('orders.write');
+  // Past orders bring their customers with them (generic-import-plan §4.7).
+  const canCustomers = usePermission('customers.write');
+  const canImport = canWrite && canCustomers;
   const [q, setQ] = useState(search.q ?? '');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulkBooking, setBulkBooking] = useState(false);
@@ -346,6 +349,14 @@ export function OrdersPage() {
           <>
             <span className="hidden md:contents">
               <OrderExportButton filters={listFilters} selected={ids} />
+              {canImport && (
+                <Button variant="secondary" asChild>
+                  <Link to="/orders/import">
+                    <FileUp aria-hidden />
+                    {t('orders.import')}
+                  </Link>
+                </Button>
+              )}
             </span>
             {canWrite && (
               <Button asChild>

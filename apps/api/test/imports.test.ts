@@ -7,6 +7,13 @@ import { createTenant, type ImportMessage, systemActor } from '@managemind/core'
 import { connect } from '@managemind/db/testing';
 import { chunkProducts, dryRunImport, type MappedRow } from '@managemind/shared/catalog/import';
 import { mapCustomerHeaders, parseCustomerRow } from '@managemind/shared/orders/customer-import';
+import {
+  groupOrders,
+  matchOrderColumns,
+  orderColumns,
+  orderContext,
+  parseOrderRow,
+} from '@managemind/shared/orders/order-import';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { handleImportDeadLetters, handleImportQueue } from '../src/jobs';
@@ -870,5 +877,54 @@ describe('customer imports (phase-4-plan §3.10)', () => {
     expect(kinds.body.map((j: Json) => j.id)).toEqual([job.body.id]);
     const products = await api('GET', '/imports');
     expect(products.body.some((j: Json) => j.id === job.body.id)).toBe(false);
+  });
+});
+
+describe('order history imports (generic-import-plan §4.7)', () => {
+  it('imports past orders, found by their old number', async () => {
+    const table = [
+      ['Order ID', 'Date', 'Name', 'Phone', 'Address', 'Product', 'Qty', 'Amount', 'Status'],
+      [
+        'OLD-77',
+        '02/01/2025',
+        'Salma',
+        '01711-000077',
+        'House 1, Dhanmondi, Dhaka',
+        'Blue Kurti x2',
+        '',
+        '2,460/-',
+        'Delivered',
+      ],
+      ['OLD-78', '03/01/2025', 'Salma', '01711-000077', '', 'Blue Kurti', '1', '1200', 'returned'],
+    ];
+    const [header = [], ...rows] = table;
+    const columns = orderColumns(matchOrderColumns(header, rows));
+    const grouped = groupOrders(
+      rows.map((r, i) => parseOrderRow(r, columns, i + 2, orderContext(rows, columns))),
+      { open: 'skip', source: 'facebook' },
+    );
+    expect(grouped.errors).toEqual([]);
+    const job = await api('POST', '/imports', {
+      kind: 'orders',
+      fileName: 'orders.csv',
+      chunkCount: 1,
+      total: grouped.orders.length,
+    });
+    expect(job.status).toBe(201);
+    expect((await api('PUT', `/imports/${job.body.id}/chunks/0`, grouped.orders)).status).toBe(204);
+    expect((await api('POST', `/imports/${job.body.id}/start`)).status).toBe(200);
+    await drain();
+    expect((await api('GET', `/imports/${job.body.id}`)).body).toMatchObject({
+      kind: 'orders',
+      status: 'done',
+      created: 2,
+      failed: 0,
+    });
+    const found = await api('GET', '/orders?q=OLD-77');
+    expect(found.body.items.map((o: Json) => [o.status, o.total])).toEqual([
+      ['completed', 246_000],
+    ]);
+    const kinds = await api('GET', '/imports?kind=orders');
+    expect(kinds.body.map((j: Json) => j.id)).toEqual([job.body.id]);
   });
 });

@@ -20,6 +20,7 @@ import {
 } from '@managemind/core';
 import { AppError, objectKey } from '@managemind/shared';
 import { CUSTOMER_IMPORT_LIMITS } from '@managemind/shared/orders/customer-import';
+import { ORDER_IMPORT_LIMITS } from '@managemind/shared/orders/order-import';
 import type { Context } from 'hono';
 import { inStore, type StaffEnv } from './context';
 
@@ -33,7 +34,7 @@ export const chunkKey = (tenantId: string, jobId: string, n: number) =>
 const Job = z
   .object({
     id: z.uuid(),
-    kind: z.enum(['products', 'customers']),
+    kind: z.enum(['products', 'customers', 'orders']),
     status: z.enum(['staging', 'running', 'images', 'done', 'failed', 'cancelled']),
     fileName: z.string(),
     chunkCount: z.number().int(),
@@ -77,18 +78,18 @@ export const IMPORT_ROUTES = {
   imports: r({
     method: 'get',
     path: '/imports',
-    summary: 'The latest imports of one kind (catalog.read, or customers.read)',
-    request: { query: z.object({ kind: z.enum(['products', 'customers']).optional() }) },
+    summary: 'The latest imports of one kind (catalog.read, customers.read, or orders.read)',
+    request: { query: z.object({ kind: z.enum(['products', 'customers', 'orders']).optional() }) },
     responses: json(z.array(Job), 'Imports'),
   }),
   createImport: r({
     method: 'post',
     path: '/imports',
     summary:
-      'Create an import job (catalog.write, or customers.write; stock columns need inventory.write; accepts Idempotency-Key)',
+      'Create an import job (catalog.write; customers.write; orders.write with customers.write; stock columns need inventory.write; accepts Idempotency-Key)',
     request: body(
       z.object({
-        kind: z.enum(['products', 'customers']).optional(),
+        kind: z.enum(['products', 'customers', 'orders']).optional(),
         fileName: z.string().trim().min(1).max(255),
         chunkCount: z.number().int().min(1).max(1000),
         total: z.number().int().min(1).max(100_000),
@@ -263,11 +264,22 @@ export function registerImports(admin: OpenAPIHono<StaffEnv>): void {
       throw new AppError('payload_too_large');
     const products = c.req.valid('json');
     const job = await inStore(c, (tx) => getImportJob(tx, actor(c), id), write);
-    if (!actor(c).permissions.has(job.kind === 'customers' ? 'customers.write' : 'catalog.write'))
-      throw new AppError('forbidden');
+    const needs =
+      job.kind === 'customers'
+        ? ['customers.write']
+        : job.kind === 'orders'
+          ? ['orders.write', 'customers.write']
+          : ['catalog.write'];
+    if (!needs.every((p) => actor(c).permissions.has(p as never))) throw new AppError('forbidden');
     if (job.kind === 'products' && products.length > PRODUCTS_PER_CHUNK)
       throw new AppError('validation_failed', {
         fields: [{ path: '', code: 'too_big', message: `at most ${PRODUCTS_PER_CHUNK} products` }],
+      });
+    if (job.kind === 'orders' && products.length > ORDER_IMPORT_LIMITS.chunk)
+      throw new AppError('validation_failed', {
+        fields: [
+          { path: '', code: 'too_big', message: `at most ${ORDER_IMPORT_LIMITS.chunk} orders` },
+        ],
       });
     if (job.status !== 'staging')
       throw new AppError('illegal_transition', { detail: `the import is ${job.status}` });
