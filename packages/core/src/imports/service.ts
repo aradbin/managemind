@@ -6,22 +6,17 @@
 // row error and the rest of the chunk still lands. Stock goes through the
 // inventory service's setOnHand with an idempotency key per row.
 import { schema } from '@managemind/db';
-import { AppError, toLatinDigits, uuidv7 } from '@managemind/shared';
+import { AppError, uuidv7 } from '@managemind/shared';
 import {
-  BRAND_ATTRIBUTE_KEY,
   CATALOG_LIMITS,
   isCatalogSlug,
   normalizeKey,
   optionsKey,
-  type ProductAttributeInput,
 } from '@managemind/shared/catalog';
 import {
-  type ImportMessageKey,
   type ImportProduct,
-  type ImportVariant,
   importMessage,
   importProduct,
-  parseBooleanCell,
 } from '@managemind/shared/catalog/import';
 import { type ImportCustomer, importCustomer } from '@managemind/shared/orders/customer-import';
 import { and, eq, sql } from 'drizzle-orm';
@@ -29,20 +24,30 @@ import { z } from 'zod';
 import { type Actor, auditActor, authorize, systemActor } from '../access';
 import { recordAudit } from '../audit';
 import { storeEntitlements } from '../billing/entitlements';
-import {
-  ensureAttributeValue,
-  replaceProductAttributes,
-  replaceProductTags,
-} from '../catalog/attributes';
-import { writeNameTranslations } from '../catalog/collections';
-import { type Locale, parseInput, pgError, storeCatalogContext } from '../catalog/common';
+import { replaceProductAttributes, replaceProductTags } from '../catalog/attributes';
+import { type Locale, parseInput, storeCatalogContext } from '../catalog/common';
 import { refreshPriceRange } from '../catalog/prices';
 import { countProducts } from '../catalog/products';
 import { chooseSlug, recordSlugChange } from '../catalog/slugs';
-import { type OnHandTarget, setOnHand } from '../inventory/service';
+import { setOnHand } from '../inventory/service';
 import { emit } from '../outbox';
-import { type CostChange, recordCostCorrections } from '../purchasing/costs';
+import { recordCostCorrections } from '../purchasing/costs';
 import { type DbClient, type TenantTx, type WithTenantOptions, withTenant } from '../tenant';
+import { writeProductsTogether } from './batch';
+import {
+  attributeInputs,
+  type ChunkContext,
+  categoryLeaves,
+  existingProduct,
+  type ImportError,
+  lookupProducts,
+  productKeys,
+  RowError,
+  toRowError,
+  variantValues,
+} from './write-shared';
+
+export type { ImportError } from './write-shared';
 
 const j = schema.importJobs;
 const MAX_STORED_ERRORS = 1_000;
@@ -222,8 +227,6 @@ export async function failImport(tx: TenantTx, id: string, error: string): Promi
     .where(and(eq(j.id, id), sql`${j.status} in ('staging', 'running', 'images')`));
 }
 
-export type ImportError = { row: number; field: string; code: string; message: string };
-
 export async function listImportErrors(
   tx: TenantTx,
   actor: Actor,
@@ -393,48 +396,6 @@ async function productsLeft(tx: TenantTx): Promise<number | null> {
   return Math.max(0, max - (await countProducts(tx)));
 }
 
-interface ChunkContext {
-  jobId: string;
-  locale: Locale;
-  vatCategories: string[];
-  withCost: boolean;
-  withStock: boolean;
-  /** Live variants by lowercased SKU. */
-  skus: Map<string, { variantId: string; productId: string }>;
-  /** Products by their default-language slug: an exported handle finds its product again. */
-  handles: Map<string, string>;
-  /**
-   * Products not archived, by their default-language name (`normalizeKey`):
-   * a seller's sheet, with no handle or SKU, finds its products by name.
-   */
-  titles: Map<string, string[]>;
-  /** Warnings the chunk's products gave, recorded with its errors. */
-  warnings: ImportError[];
-  attributes: Map<string, { id: string; type: string }>;
-  categories: Map<string, string>;
-  stock: OnHandTarget[];
-  /** Costs the chunk set, for the cost history (phase-8-plan §3.3). */
-  costs: CostChange[];
-  /** New products the plan still allows (phase-5b-plan §3.5); null is unlimited. */
-  productsLeft: number | null;
-}
-
-/**
- * An error in one product, reported on its row, in the words of
- * IMPORT_MESSAGES: the admin finds the key again and shows its own.
- */
-class RowError extends Error {
-  constructor(
-    readonly row: number,
-    readonly field: string,
-    readonly code: string,
-    key: ImportMessageKey,
-    params?: Record<string, string | number>,
-  ) {
-    super(importMessage(key, params));
-  }
-}
-
 /**
  * Processes one chunk: validates every product again (the browser's dry run
  * is not a trust boundary), writes the valid ones, records row errors and
@@ -484,7 +445,18 @@ export async function processImportChunk(
       let updated = 0;
       let failed = list.length - valid.length;
       const productIds: string[] = [];
-      for (const product of valid) {
+      // Together first (§4.3); one at a time when the database refuses the batch.
+      const together = valid.length ? await writeProductsTogether(tx, ctx, valid) : null;
+      if (together) {
+        for (const r of together.written) {
+          if (r.created) created += 1;
+          else updated += 1;
+          productIds.push(r.productId);
+        }
+        failed += together.failed.length;
+        errors.push(...together.failed);
+      }
+      for (const product of together ? [] : valid) {
         await tx.db.execute(sql`savepoint import_product`);
         const stockBefore = ctx.stock.length;
         const costsBefore = ctx.costs.length;
@@ -548,132 +520,6 @@ export async function processImportChunk(
     },
     options,
   );
-}
-
-function toRowError(e: unknown, product: ImportProduct): ImportError {
-  if (e instanceof RowError)
-    return { row: e.row, field: e.field, code: e.code, message: e.message };
-  if (e instanceof AppError) {
-    const field = e.fields?.[0];
-    return {
-      row: product.row,
-      field: field?.path ?? '',
-      code: e.code,
-      message: field?.message ?? e.detail ?? e.message,
-    };
-  }
-  const { code, constraint } = pgError(e);
-  if (code === '23505' && constraint === 'variants_sku_unique') {
-    return {
-      row: product.row,
-      field: 'sku',
-      code: 'sku_taken',
-      message: importMessage('skuTaken'),
-    };
-  }
-  if (code?.startsWith('23')) {
-    return {
-      row: product.row,
-      field: '',
-      code: 'invalid',
-      message: importMessage('databaseRefused', { reason: constraint ?? code }),
-    };
-  }
-  throw e;
-}
-
-const isRowHandle = (handle: string) => /^row-\d+$/.test(handle);
-
-/** What identifies a file's product: its handle, its default-language name and its SKUs. */
-interface ProductKeys {
-  handle: string;
-  title: string;
-  skus: string[];
-}
-
-const productKeys = (product: ImportProduct, locale: Locale): ProductKeys => ({
-  handle: product.handle,
-  title: product.translations[locale]?.title ?? '',
-  skus: product.variants.flatMap((v) => (v.sku ? [v.sku] : [])),
-});
-
-/** A product the file names only by its title: no handle, no SKU. */
-const byName = (keys: ProductKeys) => isRowHandle(keys.handle) && !keys.skus.length;
-
-/** The store's products a file's products may be: by SKU, by handle, by name. */
-async function lookupProducts(
-  tx: TenantTx,
-  locale: Locale,
-  products: ProductKeys[],
-): Promise<Pick<ChunkContext, 'skus' | 'handles' | 'titles'>> {
-  const skus = [...new Set(products.flatMap((p) => p.skus.map((s) => s.toLowerCase())))];
-  // "row-12" is the dry run's name for a product without a handle, not a slug.
-  const handles = products.map((p) => p.handle).filter((h) => isCatalogSlug(h) && !isRowHandle(h));
-  const titles = [
-    ...new Set(
-      products
-        .filter(byName)
-        .map((p) => normalizeKey(p.title))
-        .filter(Boolean),
-    ),
-  ];
-  const [skuRows, handleRows, titleRows] = await Promise.all([
-    skus.length
-      ? tx.db.execute<{ variant_id: string; product_id: string; sku: string }>(sql`
-          select id as variant_id, product_id, lower(sku) as sku from store.variants
-           where archived_at is null and lower(sku) = any(${sql.param(skus)}::text[])`)
-      : Promise.resolve({ rows: [] }),
-    handles.length
-      ? tx.db.execute<{ product_id: string; slug: string }>(sql`
-          select product_id, slug from store.product_translations
-           where locale = ${locale} and slug = any(${sql.param(handles)}::text[])`)
-      : Promise.resolve({ rows: [] }),
-    titles.length
-      ? tx.db.execute<{ product_id: string; title: string }>(sql`
-          select t.product_id, t.title from store.product_translations t
-            join store.products p on p.id = t.product_id
-           where t.locale = ${locale} and p.status <> 'archived'
-             and lower(t.title) = any(${sql.param(titles)}::text[])`)
-      : Promise.resolve({ rows: [] }),
-  ]);
-  const byTitle = new Map<string, string[]>();
-  for (const r of titleRows.rows) {
-    const key = normalizeKey(r.title);
-    byTitle.set(key, [...(byTitle.get(key) ?? []), r.product_id]);
-  }
-  return {
-    skus: new Map(
-      skuRows.rows.map((r) => [r.sku, { variantId: r.variant_id, productId: r.product_id }]),
-    ),
-    handles: new Map(handleRows.rows.map((r) => [r.slug, r.product_id])),
-    titles: byTitle,
-  };
-}
-
-/**
- * Which of the store's products a file's product is: the one its SKUs belong
- * to, else the one with its handle as slug, else, for a product named only
- * by its title, the one with that name. Null for a new product.
- */
-function existingProduct(
-  found: Pick<ChunkContext, 'skus' | 'handles' | 'titles'>,
-  keys: ProductKeys,
-): { productId: string | null } | { problem: 'skuOwners' | 'sameNameInStore'; sku?: string } {
-  const owners = new Set<string>();
-  let other: string | undefined;
-  for (const sku of keys.skus) {
-    const owner = found.skus.get(sku.toLowerCase())?.productId;
-    if (!owner) continue;
-    if (owners.size && !owners.has(owner)) other ??= sku;
-    owners.add(owner);
-  }
-  if (owners.size > 1) return { problem: 'skuOwners', ...(other ? { sku: other } : {}) };
-  const owner = [...owners][0] ?? found.handles.get(keys.handle);
-  if (owner) return { productId: owner };
-  if (!byName(keys)) return { productId: null };
-  const same = found.titles.get(normalizeKey(keys.title)) ?? [];
-  if (same.length > 1) return { problem: 'sameNameInStore' };
-  return { productId: same[0] ?? null };
 }
 
 /**
@@ -742,24 +588,10 @@ async function chunkContext(
     warnings: [],
     attributes: new Map(attributeRows.map((a) => [a.key, { id: a.id, type: a.type }])),
     categories: new Map(),
+    attributeValues: new Map(),
     productsLeft: await productsLeft(tx),
     stock: [],
     costs: [],
-  };
-}
-
-/** The variant columns an import sets; cost prices only for importers with catalog.cost. */
-function variantValues(ctx: ChunkContext, v: ImportVariant) {
-  return {
-    sku: v.sku,
-    barcode: v.barcode,
-    price: v.price,
-    compareAtPrice: v.compareAtPrice,
-    ...(ctx.withCost ? { costPrice: v.costPrice } : {}),
-    weightGrams: v.weightGrams,
-    ...(v.trackInventory !== null ? { trackInventory: v.trackInventory } : {}),
-    ...(v.allowBackorder !== null ? { allowBackorder: v.allowBackorder } : {}),
-    lowStockThreshold: v.lowStockThreshold,
   };
 }
 
@@ -1124,45 +956,12 @@ async function linkCategories(
   productId: string,
   product: ImportProduct,
 ): Promise<void> {
-  const ids: string[] = [];
-  for (const path of product.categories) {
-    let parent: string | null = null;
-    for (const [depth, name] of path.entries()) {
-      const cacheKey = `${parent ?? ''}/${normalizeKey(name)}`;
-      let id = ctx.categories.get(cacheKey);
-      if (!id) {
-        const { rows }: { rows: { id: string }[] } = await tx.db.execute<{ id: string }>(sql`
-          select k.id from store.categories k
-          join store.category_translations t on t.category_id = k.id and t.locale = ${ctx.locale}
-          where k.parent_id is not distinct from ${parent}::uuid and lower(t.name) = ${normalizeKey(name)}
-          order by k.position limit 1`);
-        id = rows[0]?.id;
-        if (!id) {
-          id = uuidv7();
-          const { rows: pos } = await tx.db.execute<{ position: number }>(
-            sql`select coalesce(max(position) + 1, 0)::int as position from store.categories where parent_id is not distinct from ${parent}::uuid`,
-          );
-          await tx.db
-            .insert(schema.categories)
-            .values({ id, parentId: parent, depth, position: pos[0]?.position ?? 0 });
-          await writeNameTranslations(tx, 'category', id, { [ctx.locale]: { name } }, ctx.locale);
-          await emit(tx, 'catalog.category.changed', {
-            aggregateType: 'category',
-            aggregateId: id,
-            payload: { change: 'created' },
-          });
-        }
-        ctx.categories.set(cacheKey, id);
-      }
-      parent = id;
-    }
-    if (parent) ids.push(parent);
-  }
+  const ids = await categoryLeaves(tx, ctx, product.categories);
   await tx.db.execute(sql`
     insert into store.product_categories (product_id, category_id, position)
     select ${productId}, c.id,
            coalesce((select max(position) + 1 from store.product_categories x where x.category_id = c.id), 0)
-      from unnest(${sql.param([...new Set(ids)])}::uuid[]) as c(id)
+      from unnest(${sql.param(ids)}::uuid[]) as c(id)
     on conflict do nothing`);
 }
 
@@ -1173,55 +972,8 @@ async function writeAttributes(
   productId: string,
   product: ImportProduct,
 ): Promise<void> {
-  const inputs = new Map<string, ProductAttributeInput>();
-  if (product.brand) {
-    const brand = ctx.attributes.get(BRAND_ATTRIBUTE_KEY);
-    if (!brand) throw new AppError('internal', { detail: 'no brand attribute' });
-    const valueId = await ensureAttributeValue(tx, brand.id, ctx.locale, product.brand);
-    inputs.set(brand.id, { type: 'choice', attributeId: brand.id, valueIds: [valueId] });
-  }
-  for (const column of product.attributes) {
-    const attribute = ctx.attributes.get(column.key);
-    const field = `attribute:${column.key}${column.locale ? `:${column.locale}` : ''}`;
-    if (!attribute)
-      throw new RowError(product.row, field, 'not_found', 'attributeUnknown', { key: column.key });
-    const locale = column.locale ?? ctx.locale;
-    const type = attribute.type;
-    if (type === 'choice' || type === 'multi_choice') {
-      if (type === 'choice' && column.values.length > 1) {
-        throw new RowError(product.row, field, 'invalid', 'oneValueOnly');
-      }
-      const valueIds: string[] = [];
-      for (const label of column.values)
-        valueIds.push(await ensureAttributeValue(tx, attribute.id, locale, label));
-      const before = inputs.get(attribute.id);
-      const merged =
-        before && 'valueIds' in before ? [...new Set([...before.valueIds, ...valueIds])] : valueIds;
-      inputs.set(attribute.id, { type, attributeId: attribute.id, valueIds: merged });
-    } else if (type === 'number') {
-      const text = toLatinDigits(column.values[0] ?? '').replace(/,/g, '');
-      const value = Number(text);
-      if (column.values.length !== 1 || !text || !Number.isFinite(value)) {
-        throw new RowError(product.row, field, 'invalid', 'notNumber');
-      }
-      inputs.set(attribute.id, { type: 'number', attributeId: attribute.id, number: value });
-    } else if (type === 'boolean') {
-      const value = parseBooleanCell(column.values[0] ?? '');
-      if (value === undefined || column.values.length !== 1) {
-        throw new RowError(product.row, field, 'invalid', 'yesNo');
-      }
-      inputs.set(attribute.id, { type: 'boolean', attributeId: attribute.id, value });
-    } else {
-      const before = inputs.get(attribute.id);
-      const text = before?.type === 'text' ? before.text : {};
-      inputs.set(attribute.id, {
-        type: 'text',
-        attributeId: attribute.id,
-        text: { ...text, [locale]: column.values.join(', ') },
-      });
-    }
-  }
-  if (inputs.size) await replaceProductAttributes(tx, productId, [...inputs.values()], ctx.locale);
+  const inputs = await attributeInputs(tx, ctx, product);
+  if (inputs.length) await replaceProductAttributes(tx, productId, inputs, ctx.locale);
 }
 
 // ---- Customers (phase-4-plan §3.10) --------------------------------------------------

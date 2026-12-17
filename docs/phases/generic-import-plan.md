@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1 and 2 (§4.1, §4.2) are built (Dec 17); faster imports (§4.3) are next.
+- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1, 2 and faster imports (§4.1–§4.3) are built (Dec 17); easier matching and fixing (§4.4) is next.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -125,6 +125,27 @@ Each step is one PR with its tests. Estimates are the agent's guesses.
 - **F9:** the import runs the publish rule. A product that asks to be active but has no price above zero, or no title in the store's language, stays a draft with a warning. This applies to the Publish answer too.
 
 ### 4.3 Faster imports (1–2 days)
+
+**Built (Dec 17).** A chunk's products are written together (`writeProductsTogether`, `core/imports/batch.ts`):
+
+- **Load:** one locked read of the products the chunk updates, and one query for their slugs, options, values and live variants, the slugs their names would take, and the categories and attribute values they name.
+- **Plan:** each product is worked out in memory by the same rules as one at a time (`writeProduct`): matching, slugs (a taken handle gives way to the title's, the chunk's own slugs count as taken), options and values, variants by SKU then combination, the publish rule, cost history, categories, tags, attributes and images. A product that breaks a rule gets its error on its row and is left out alone.
+- **Write:** each table once for the chunk, parents first, and the outbox events in one insert per kind (`emitMany`).
+- **Fallback:** if the database refuses the batch, it is rolled back and the chunk is written one product at a time, which reports the refusal on the product's own row. The same product twice in one chunk (by match or SKU, only from a file that skipped the dry run) goes one at a time from the start, since the second must see the first's writes.
+- What both paths share moved to `core/imports/write-shared.ts`. Brand and attribute columns are all checked before any value is created, so a product with a bad column leaves no new value behind.
+
+**Measured** (round trips to the database, the preview's cost at about 190 ms each; the API test counts them):
+
+| 500-product fixture | Before | After | Per chunk |
+|---|---|---|---|
+| New products | 18,331 | 2,193 | ~367 → ~44 |
+| Updates | 18,062 | 1,610 | ~361 → ~32 |
+
+At 190 ms a trip that's about 7 minutes for 500 new products on the preview, from about 58. What's left per chunk is mostly the job's own work, which was already one statement each: the transaction and job lock, the lookups, the stock ledger, the job's progress, the audit row and the outbox. New categories and attribute values still cost a few trips each, the first time a file names them.
+
+**Tests:** the same 10-product file imported together and one at a time (forced by a tag the test database refuses) gives the same products, variants, options, slugs, categories, tags, attributes, images and stock, new and updated; a refused chunk fails only the refused product; the same SKU in two products of a chunk still updates the first; and the 500-product tests cap the round trips (3,000 new, 2,250 updates). Not yet measured on the preview itself.
+
+**Planned:**
 
 - **F12:** batch the write path so each chunk inserts each table's rows at once: about 10 round trips per chunk instead of about 360 (phase-2-report §3). Products still fail one by one: a chunk validates first, writes the valid products in batches, and falls back to one product at a time only for a chunk whose batch fails.
 - The 500-product fixture is the measure: minutes on the preview, not 50, and no chunk stopped for CPU.
