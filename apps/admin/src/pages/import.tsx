@@ -15,6 +15,8 @@ import {
   IMPORT_HEADERS,
   type ImportField,
   type ImportMessageKey,
+  type ImportProduct,
+  importMessageKey,
   isLocalizedField,
   mapRows,
   matchHeaders,
@@ -28,6 +30,7 @@ import { Notice } from '../components/notice';
 import { usePermission } from '../components/permission-gate';
 import { Button } from '../components/ui/button';
 import { cardPadded, cardTitle } from '../components/ui/card';
+import { RadioCard } from '../components/ui/choice';
 import { useLocale } from '../i18n';
 import { ApiError, api, unwrap } from '../lib/api';
 import { attributesQuery, type ImportJob, storeSettingsQuery } from '../lib/catalog';
@@ -38,6 +41,8 @@ import { cn } from '../lib/utils';
 import { download, toCsv } from './export';
 
 const CHUNK = 10;
+/** Products per "new or updated" question: the API's MATCH_LIMIT. */
+const MATCH_PART = 1000;
 const IMAGE_CONCURRENCY = 3;
 
 import { Select } from '../components/ui/select';
@@ -259,6 +264,8 @@ function MappingForm({
     matchHeaders(parsed.header, { defaultLocale: defaultLang, rows: parsed.rows }),
   );
   const [dry, setDry] = useState<DryRunResult | null>(null);
+  // D2: new products go live unless the seller keeps them as drafts.
+  const [publish, setPublish] = useState(true);
   const [progress, setProgress] = useState<string | null>(null);
   const fileHeaders = new Map<string, string>();
   choices.forEach((choice, i) => {
@@ -276,6 +283,14 @@ function MappingForm({
     ),
   ];
   const hasStock = choices.some((c) => c?.field === 'stock');
+
+  // An option's values read as a variant column ("Size"), named after the file's header.
+  const targetLabel = (ref: ColumnRef) => {
+    const slot = /^option([123])Value$/.exec(ref.field)?.[1];
+    return slot
+      ? t('import.variantColumn', { n: Number(slot), lang: ref.locale ?? defaultLang })
+      : exportHeader(ref, locale);
+  };
 
   // Every column the file could map to, for the choosers.
   const targets: ColumnRef[] = [
@@ -299,7 +314,42 @@ function MappingForm({
     ),
   ];
 
-  const mappedRows = () => mapRows(parsed.rows, choices);
+  const mappedRows = () => mapRows(parsed.rows, choices, parsed.header);
+
+  // "X new, Y updated": the server's matching, before anything is sent.
+  const match = useMutation({
+    mutationFn: async (products: ImportProduct[]) => {
+      const matches: ('new' | 'existing' | 'conflict')[] = [];
+      for (let i = 0; i < products.length; i += MATCH_PART) {
+        const part = products.slice(i, i + MATCH_PART).map((p) => ({
+          handle: p.handle,
+          title: p.translations[defaultLang]?.title ?? '',
+          skus: p.variants.flatMap((v) => (v.sku ? [v.sku] : [])),
+        }));
+        const res = unwrap(await api.POST('/v1/admin/imports/match', { body: { products: part } }));
+        matches.push(...res.matches);
+      }
+      return {
+        created: matches.filter((m) => m === 'new').length,
+        updated: matches.filter((m) => m === 'existing').length,
+        conflicts: matches.filter((m) => m === 'conflict').length,
+      };
+    },
+  });
+  const check = () => {
+    const result = dryRunImport(mappedRows(), {
+      defaultLocale: defaultLang,
+      firstRow: parsed.firstRow,
+      status: publish ? 'active' : 'draft',
+    });
+    setDry(result);
+    match.reset();
+    if (result.products.length) match.mutate(result.products);
+  };
+  const changed = () => {
+    setDry(null);
+    match.reset();
+  };
 
   const createAttribute = useMutation({
     mutationFn: async ({ key, type }: { key: string; type: string }) =>
@@ -384,7 +434,7 @@ function MappingForm({
                 value={refValue(choices[i] ?? null)}
                 onChange={(next) => {
                   setChoices(choices.map((c, j) => (j === i ? refFrom(next) : c)));
-                  setDry(null);
+                  changed();
                 }}
                 options={[
                   { value: '', label: t('import.ignore') },
@@ -400,7 +450,7 @@ function MappingForm({
                     : []),
                   ...targets.map((ref) => ({
                     value: columnId(ref),
-                    label: exportHeader(ref, locale),
+                    label: targetLabel(ref),
                   })),
                 ]}
               />
@@ -429,20 +479,38 @@ function MappingForm({
         )}
         {hasStock && !canStock && <Notice>{t('import.noStockPermission')}</Notice>}
         {(missingTitle || missingPrice) && <Notice tone="error">{t('import.needColumns')}</Notice>}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t('import.publish')}</legend>
+          <div className="grid gap-2 md:grid-cols-2">
+            <RadioCard
+              name="publish"
+              checked={publish}
+              onChange={() => {
+                setPublish(true);
+                changed();
+              }}
+              label={t('import.publishNow')}
+              hint={t('import.publishNowHint')}
+            />
+            <RadioCard
+              name="publish"
+              checked={!publish}
+              onChange={() => {
+                setPublish(false);
+                changed();
+              }}
+              label={t('import.keepDrafts')}
+              hint={t('import.keepDraftsHint')}
+            />
+          </div>
+        </fieldset>
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" onClick={onCancel}>
             {t('action.cancel')}
           </Button>
           <Button
             disabled={missingTitle || missingPrice || unknownAttributes.length > 0}
-            onClick={() =>
-              setDry(
-                dryRunImport(mappedRows(), {
-                  defaultLocale: defaultLang,
-                  firstRow: parsed.firstRow,
-                }),
-              )
-            }
+            onClick={check}
           >
             {t('import.check')}
           </Button>
@@ -464,6 +532,20 @@ function MappingForm({
               variants: dry.products.reduce((n, p) => n + p.variants.length, 0),
             })}
           </p>
+          {match.isPending && <p role="status">{t('import.matching')}</p>}
+          {match.data && (
+            <p>
+              {t('import.matchCounts', {
+                created: match.data.created,
+                updated: match.data.updated,
+              })}
+            </p>
+          )}
+          {match.data && match.data.conflicts > 0 && (
+            <Notice tone="error">
+              {t('import.matchConflicts', { count: match.data.conflicts })}
+            </Notice>
+          )}
           {dry.errors.length > 0 && (
             <>
               <Notice tone="error">
@@ -529,8 +611,12 @@ export type RowError = {
 };
 
 /** A problem in the user's language when the admin has words for it, else as sent. */
-const problemText = (e: RowError, t: ReturnType<typeof useLocale>['t']) =>
-  e.key ? t(`importProblem.${e.key}`, e.params) : e.message;
+const problemText = (e: RowError, t: ReturnType<typeof useLocale>['t']) => {
+  if (e.key) return t(`importProblem.${e.key}`, e.params);
+  // A job's errors keep the English words: find the problem again by them.
+  const known = importMessageKey(e.message);
+  return known ? t(`importProblem.${known.key}`, known.params) : e.message;
+};
 
 /** Problems (or changes) by row; `label` names a column by its ID. */
 export function ErrorTable({
@@ -634,6 +720,17 @@ export function JobProgress({
       job.data && job.data.errorCount > 0 && !['running', 'staging'].includes(job.data.status),
     ),
   });
+  // Products imported without a price wait at ৳0 as drafts (D1): the list can show them.
+  const noPrice = useQuery({
+    queryKey: ['products', 'no-price', jobId, job.data?.status],
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/v1/admin/products', {
+          params: { query: { noPrice: 'true', status: 'any', limit: 1 } },
+        }),
+      ).total,
+    enabled: kind === 'products' && job.data?.status === 'done',
+  });
   useEffect(() => {
     if (job.data?.status !== 'done') return;
     if (kind === 'customers') {
@@ -657,6 +754,9 @@ export function JobProgress({
   }
   const j = job.data;
   const percent = j.total ? Math.round((j.processed / j.total) * 100) : 0;
+  // Warnings (code "warning") are kept with the errors: changes, not failures.
+  const problems = (errors.data?.items ?? []).filter((e) => e.code !== 'warning');
+  const changes = (errors.data?.items ?? []).filter((e) => e.code === 'warning');
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">
@@ -679,19 +779,27 @@ export function JobProgress({
       {j.status === 'done' && j.images.done + j.images.failed > 0 && (
         <p>{t('import.imagesDone', { done: j.images.done, failed: j.images.failed })}</p>
       )}
-      {errors.data && errors.data.total > 0 && (
+      {problems.length > 0 && (
         <>
-          <Notice tone="error">{t('import.jobErrors', { count: errors.data.total })}</Notice>
-          <ErrorTable errors={errors.data.items.slice(0, 100)} label={label} />
-          <div>
-            <Button
-              variant="secondary"
-              onClick={() => downloadErrors(j.fileName, errors.data.items, t, label)}
-            >
-              {t('import.downloadErrors')}
-            </Button>
-          </div>
+          <Notice tone="error">{t('import.jobErrors', { count: problems.length })}</Notice>
+          <ErrorTable errors={problems.slice(0, 100)} label={label} />
         </>
+      )}
+      {changes.length > 0 && (
+        <>
+          <Notice>{t('import.jobWarnings', { count: changes.length })}</Notice>
+          <ErrorTable errors={changes.slice(0, 100)} label={label} caption={t('import.changes')} />
+        </>
+      )}
+      {errors.data && errors.data.total > 0 && (
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => downloadErrors(j.fileName, errors.data.items, t, label)}
+          >
+            {t('import.downloadErrors')}
+          </Button>
+        </div>
       )}
       <div className="flex flex-wrap gap-2">
         {['staging', 'running', 'images'].includes(j.status) && (
@@ -708,6 +816,13 @@ export function JobProgress({
                 <Link to="/products">{t('import.seeProducts')}</Link>
               )}
             </Button>
+            {kind === 'products' && (noPrice.data ?? 0) > 0 && (
+              <Button asChild variant="secondary">
+                <Link to="/products" search={{ noPrice: true }}>
+                  {t('import.seeNoPrice')}
+                </Link>
+              </Button>
+            )}
             <Button onClick={onNew}>{t('import.another')}</Button>
           </>
         )}

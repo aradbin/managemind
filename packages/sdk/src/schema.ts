@@ -4355,6 +4355,7 @@ export interface paths {
                     tag?: string;
                     attributeValueId?: string;
                     lowStock?: "true" | "false";
+                    noPrice?: "true" | "false";
                     sort?: "title" | "-title" | "price" | "-price" | "variants" | "-variants" | "stock" | "-stock";
                     counts?: "true" | "false";
                     after?: string;
@@ -6585,6 +6586,52 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ImportJob"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/imports/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Before an import: which of the file’s products are new and which update the store’s (catalog.read) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        products: {
+                            handle: string;
+                            title: string;
+                            skus: string[];
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description One answer per product, in order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportMatches"];
                     };
                 };
             };
@@ -19256,6 +19303,9 @@ export interface components {
             };
             createdAt: string;
             finishedAt: string | null;
+        };
+        ImportMatches: {
+            matches: ("new" | "existing" | "conflict")[];
         };
         ThemeState: {
             draft: components["schemas"]["Theme"];

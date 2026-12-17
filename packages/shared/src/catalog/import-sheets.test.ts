@@ -13,7 +13,7 @@ function importSheet(table: string[][], defaultLocale: 'bn' | 'en' = 'bn') {
     findHeaderRow(table, (cells) => headerScore(cells, defaultLocale)),
   );
   const refs = matchHeaders(header, { defaultLocale, rows });
-  return dryRunImport(mapRows(rows, refs), { defaultLocale, firstRow });
+  return dryRunImport(mapRows(rows, refs, header), { defaultLocale, firstRow });
 }
 
 const summary = (result: ReturnType<typeof importSheet>) => ({
@@ -121,8 +121,11 @@ describe('sheets sellers keep, matched with no help', () => {
     ]);
     expect(result.products.map((p) => p.images)).toEqual([
       ['https://x.test/a.jpg', 'https://x.test/b.jpg'],
+      ['https://x.test/c.jpg'],
     ]);
-    expect(summary(result).errors).toEqual([[3, 'price', 'notPrice']]);
+    expect(summary(result).errors).toEqual([]);
+    expect(result.products[1]?.status).toBe('draft');
+    expect(result.warnings.map((w) => [w.row, w.key])).toEqual([[3, 'noPrice']]);
   });
 
   it('C1: a custom store’s export, with an empty sale price on some rows', () => {
@@ -175,10 +178,145 @@ describe('sheets sellers keep, matched with no help', () => {
   });
 
   // Step 2 (generic-import-plan §4.2) brings these in.
-  it.todo('FB4: sizes listed in one cell ("M, L, XL")');
-  it.todo('FB5: one row per size and colour, the name repeated');
-  it.todo('FB8: products without a price, imported as drafts');
-  it.todo('C2: variants as rows under a parent ID, "Size: M" cells');
+  const variants = (result: ReturnType<typeof importSheet>) =>
+    result.products.map((p) => [
+      p.translations.bn?.title ?? p.translations.en?.title,
+      p.options.map((o) => o.name.bn ?? o.name.en),
+      p.variants.map((v) => [v.values.map((x) => x.bn ?? x.en).join('/'), v.price, v.stock]),
+    ]);
+
+  it('FB4: sizes listed in one cell ("M, L, XL")', () => {
+    const result = importSheet([
+      ['Name', 'Size', 'Price', 'Stock'],
+      ['Cotton Panjabi', 'M, L, XL', '1450', '30'],
+      ['Kids Frock', '2Y, 4Y, 6Y', '650', ''],
+    ]);
+    expect(result.errors).toEqual([]);
+    expect(variants(result)).toEqual([
+      [
+        'Cotton Panjabi',
+        ['Size'],
+        [
+          ['M', 145_000, null],
+          ['L', 145_000, null],
+          ['XL', 145_000, null],
+        ],
+      ],
+      [
+        'Kids Frock',
+        ['Size'],
+        [
+          ['2Y', 65_000, null],
+          ['4Y', 65_000, null],
+          ['6Y', 65_000, null],
+        ],
+      ],
+    ]);
+    // One stock count can't be split between three sizes: left empty, and said.
+    expect(result.warnings.map((w) => [w.row, w.column, w.key])).toEqual([
+      [2, 'stock', 'listedStock'],
+    ]);
+  });
+
+  it('FB5: one row per size and colour, the name repeated', () => {
+    const result = importSheet([
+      ['Name', 'Size', 'Color', 'Price', 'Stock'],
+      ['Cotton Panjabi', 'M', 'White', '1450', '5'],
+      ['Cotton Panjabi', 'L', 'White', '1450', '4'],
+      ['Silk Saree', '', '', '3200', '4'],
+      ['Cotton Panjabi', 'M', 'Black', '1450', '3'],
+    ]);
+    expect(result.errors).toEqual([]);
+    expect(variants(result)).toEqual([
+      [
+        'Cotton Panjabi',
+        ['Size', 'Color'],
+        [
+          ['M/White', 145_000, 5],
+          ['L/White', 145_000, 4],
+          ['M/Black', 145_000, 3],
+        ],
+      ],
+      ['Silk Saree', [], [['', 320_000, 4]]],
+    ]);
+  });
+
+  it('FB5b: Bangla variant headers and unnamed columns guessed from their values', () => {
+    const result = importSheet([
+      ['পণ্যের নাম', 'সাইজ', '', 'দাম'],
+      ['পাঞ্জাবি', 'M', 'লাল', '১৪৫০'],
+      ['পাঞ্জাবি', 'L', 'কালো', '১৪৫০'],
+    ]);
+    expect(result.errors).toEqual([]);
+    expect(variants(result)).toEqual([
+      [
+        'পাঞ্জাবি',
+        ['সাইজ', 'রং'],
+        [
+          ['M/লাল', 145_000, null],
+          ['L/কালো', 145_000, null],
+        ],
+      ],
+    ]);
+  });
+
+  it('FB8: products without a price, imported as drafts', () => {
+    const result = importSheet([
+      ['Name', 'Price', 'Stock'],
+      ['Cotton Panjabi', '1450', '12'],
+      ['Bridal Lehenga', 'inbox', '1'],
+      ['Silk Saree', '', '4'],
+    ]);
+    expect(summary(result)).toEqual({
+      products: [
+        ['Cotton Panjabi', [[145_000, null, 12]]],
+        ['Bridal Lehenga', [[0, null, 1]]],
+        ['Silk Saree', [[0, null, 4]]],
+      ],
+      errors: [],
+    });
+    expect(result.warnings.map((w) => [w.row, w.key])).toEqual([
+      [3, 'noPrice'],
+      [4, 'noPrice'],
+    ]);
+  });
+
+  it('C2: variants as rows under a parent ID, "Size: M" cells', () => {
+    const result = importSheet(
+      [
+        ['product_id', 'product_name', 'variant', 'sku', 'price', 'stock'],
+        ['10', 'Cotton Panjabi', 'Size: M', 'PNJ-M', '1450', '5'],
+        ['10', 'Cotton Panjabi', 'Size: L', 'PNJ-L', '1450', '4'],
+        ['11', 'Silk Saree', '', 'SAR-1', '3200', '4'],
+        ['12', 'Linen Shirt', 'Size: M / Color: Blue', 'LIN-MB', '1200', '2'],
+        ['12', 'Linen Shirt', 'Size: L / Color: Blue', 'LIN-LB', '1200', '1'],
+      ],
+      'en',
+    );
+    expect(result.errors).toEqual([]);
+    expect(variants(result)).toEqual([
+      [
+        'Cotton Panjabi',
+        ['Size'],
+        [
+          ['M', 145_000, 5],
+          ['L', 145_000, 4],
+        ],
+      ],
+      ['Silk Saree', [], [['', 320_000, 4]]],
+      [
+        'Linen Shirt',
+        ['Size', 'Color'],
+        [
+          ['M/Blue', 120_000, 2],
+          ['L/Blue', 120_000, 1],
+        ],
+      ],
+    ]);
+    // The group ID isn't a URL: the products get their own from their names.
+    expect(result.products.map((p) => p.handle)).toEqual(['row-2', 'row-4', 'row-5']);
+    expect(result.products[0]?.variants.map((v) => v.sku)).toEqual(['PNJ-M', 'PNJ-L']);
+  });
 });
 
 describe('customer sheets, matched with no help', () => {

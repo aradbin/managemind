@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { parseInteger, toLatinDigits } from '../digits';
 import { parseAmount } from '../money';
 import { richTextFromMarkdown } from '../rich-text';
-import { HEADER_ALIASES, OFFER_PRICE_ALIASES } from './import-headers';
+import { HEADER_ALIASES, OFFER_PRICE_ALIASES, VARIANT_NAME_ALIASES } from './import-headers';
 import { CATALOG_LIMITS as L } from './limits';
 import { richTextDoc } from './rich-text-schema';
 import {
@@ -34,6 +34,7 @@ type Locale = (typeof LOCALE_VALUES)[number];
 
 export const IMPORT_FIELDS = [
   'handle',
+  'group',
   'title',
   'slug',
   'description',
@@ -50,6 +51,7 @@ export const IMPORT_FIELDS = [
   'option2Value',
   'option3Name',
   'option3Value',
+  'variant',
   'sku',
   'barcode',
   'price',
@@ -88,6 +90,7 @@ export const IMPORT_HEADERS: Record<
   { en: string; bn: string }
 > = {
   handle: { en: 'Handle', bn: 'হ্যান্ডেল' },
+  group: { en: 'Product group ID', bn: 'পণ্যের গ্রুপ আইডি' },
   title: { en: 'Title', bn: 'নাম' },
   slug: { en: 'URL slug', bn: 'ইউআরএল' },
   description: { en: 'Description', bn: 'বিবরণ' },
@@ -104,6 +107,7 @@ export const IMPORT_HEADERS: Record<
   option2Value: { en: 'Option2 value', bn: 'অপশন২ মান' },
   option3Name: { en: 'Option3 name', bn: 'অপশন৩ নাম' },
   option3Value: { en: 'Option3 value', bn: 'অপশন৩ মান' },
+  variant: { en: 'Variant', bn: 'ভ্যারিয়েন্ট' },
   sku: { en: 'SKU', bn: 'এসকেইউ' },
   barcode: { en: 'Barcode', bn: 'বারকোড' },
   price: { en: 'Price', bn: 'দাম' },
@@ -124,6 +128,11 @@ export interface ColumnRef {
   locale?: Locale;
   /** For `attribute` columns: the attribute's key. */
   attributeKey?: string;
+  /**
+   * For an option's value column with no name column ("Size"): the option's
+   * name. Without it, the column's header names the option (`mapRows`).
+   */
+  name?: string;
 }
 
 export const columnId = (ref: ColumnRef): string =>
@@ -159,7 +168,12 @@ export const HEADER_CONFLICTS: string[] = [];
   for (const [field, names] of Object.entries(HEADER_ALIASES)) {
     for (const name of names) add(name, field as ImportField);
   }
+  for (const name of VARIANT_NAME_ALIASES) {
+    if (HEADER_INDEX.has(headerKey(name)))
+      HEADER_CONFLICTS.push(`${headerKey(name)}: ${HEADER_INDEX.get(headerKey(name))}, option`);
+  }
 }
+const VARIANT_NAME_KEYS = new Set<string>(VARIANT_NAME_ALIASES.map(headerKey));
 const OFFER_PRICE_KEYS = new Set<string>(OFFER_PRICE_ALIASES.map(headerKey));
 
 const ATTRIBUTE_PREFIX = /^(?:attribute|বৈশিষ্ট্য)\s*:\s*/iu;
@@ -241,9 +255,35 @@ export function matchHeader(
   return locale ? { field, locale } : { field };
 }
 
+/**
+ * A header naming one option's values ("Size", "রং (en)"): the option's
+ * name as written and the values' language, if the header says it; else null.
+ */
+export function optionHeader(header: string): { name: string; locale?: Locale } | null {
+  let text = cleanText(header);
+  let lang: Locale | undefined;
+  const suffix = LANGUAGE_SUFFIX.exec(text);
+  if (suffix) {
+    lang = LANGUAGE_WORDS.get((suffix[1] ?? suffix[2] ?? '').toLowerCase());
+    text = text.slice(0, suffix.index);
+  }
+  if (!VARIANT_NAME_KEYS.has(headerKey(text))) return null;
+  const name = optionName(text);
+  return lang ? { name, locale: lang } : { name };
+}
+
+/** An option's name from a column's header: "Size*" and "size:" name "Size" and "size". */
+const optionName = (header: string) =>
+  cleanText(header.replace(LANGUAGE_SUFFIX, ''))
+    .replace(/[*:]+$/u, '')
+    .trim();
+
 /** How many of a row's cells are headers we know: finds the header row below title rows. */
 export const headerScore = (cells: readonly unknown[], defaultLocale: Locale): number =>
-  cells.filter((cell) => matchHeader(String(cell ?? ''), { defaultLocale })).length;
+  cells.filter((cell) => {
+    const text = String(cell ?? '');
+    return matchHeader(text, { defaultLocale }) || optionHeader(text);
+  }).length;
 
 const IMAGE_HOSTS =
   /(^|\.)(drive\.google\.com|googleusercontent\.com|dropbox\.com|dropboxusercontent\.com|ibb\.co|imgur\.com|fbcdn\.net|cloudinary\.com|imagekit\.io|postimg\.cc|imgbb\.com)$/i;
@@ -273,11 +313,98 @@ function isImageColumn(rows: readonly (readonly unknown[])[], i: number): boolea
   return links / cells.length >= 0.8;
 }
 
+/** Sizes as sellers write them: "M", "XXL", "2XL", "Free size", "4Y", "6-7 years". */
+const SIZE_VALUE =
+  /^(?:x{0,3}s|m|x{0,4}l|[2-6]xl|free(?: size)?|ফ্রি(?: সাইজ)?|\d{1,2}(?:\s*-\s*\d{1,2})?\s*(?:y|yr|yrs|years?|m|months?|বছর|মাস))$/iu;
+/** Colours in English and Bangla, with "light"/"dark" or "off" before them. */
+const COLOUR_VALUE = new RegExp(
+  `^(?:(?:light|dark|deep|off|sky|navy|হালকা|গাঢ়|অফ)\\s+)?(?:${[
+    'red',
+    'blue',
+    'black',
+    'white',
+    'green',
+    'yellow',
+    'pink',
+    'purple',
+    'orange',
+    'grey',
+    'gray',
+    'brown',
+    'maroon',
+    'navy',
+    'golden',
+    'gold',
+    'silver',
+    'cream',
+    'beige',
+    'olive',
+    'violet',
+    'magenta',
+    'teal',
+    'mint',
+    'peach',
+    'lavender',
+    'multicolou?r',
+    'লাল',
+    'নীল',
+    'কালো',
+    'সাদা',
+    'সবুজ',
+    'হলুদ',
+    'গোলাপি',
+    'বেগুনি',
+    'কমলা',
+    'ধূসর',
+    'খয়েরি',
+    'মেরুন',
+    'সোনালি',
+    'সোনালী',
+    'রুপালি',
+    'হোয়াইট',
+    'ব্ল্যাক',
+    'রেড',
+    'ব্লু',
+    'নেভি',
+    'পিংক',
+    'গ্রিন',
+  ].join('|')})(?:\\s+(?:blue|green|white))?$`,
+  'iu',
+);
+
+/** Separators of several values in one cell: "M, L, XL", "M | L", "লাল; কালো". */
+const VALUE_LIST = /\s*[,،;|]\s*/u;
+
+/**
+ * Whether a column's cells (the first 30 filled) are sizes or colours, one or
+ * several per cell: "size", "colour" or null.
+ */
+function optionColumnKind(
+  rows: readonly (readonly unknown[])[],
+  i: number,
+): 'size' | 'colour' | null {
+  const cells: string[] = [];
+  for (const row of rows) {
+    const cell = cleanText(toLatinDigits(String(row[i] ?? '')));
+    if (cell) cells.push(cell);
+    if (cells.length >= 30) break;
+  }
+  if (cells.length < 2) return null;
+  const share = (test: RegExp) =>
+    cells.filter((cell) => cell.split(VALUE_LIST).every((v) => test.test(v))).length / cells.length;
+  if (share(SIZE_VALUE) >= 0.8) return 'size';
+  if (share(COLOUR_VALUE) >= 0.8) return 'colour';
+  return null;
+}
+
 /**
  * The wizard's first matching of a file's columns: `matchHeader` for each,
  * then what the headers alone can't settle.
  *
  * - A column the headers don't name whose cells are image links is photos.
+ * - "Size", "Color", "রং" columns, and unnamed columns of sizes or colours,
+ *   are options' values, named after the header, in the option slots the
+ *   file's own "Option1 value" columns leave free.
  * - With two price columns, the offer price ("Offer price", "Sale price")
  *   is the price and the other the compare-at price; a lone compare-at
  *   column ("Regular price", "MRP") is the price.
@@ -296,6 +423,32 @@ export function matchHeaders(
       if (!ref && isImageColumn(rows, i)) refs[i] = { field: 'images' };
     });
   }
+  const usedSlots = new Set(
+    refs.flatMap((r) => {
+      const slot = r && /^option([123])(?:Name|Value)$/.exec(r.field)?.[1];
+      return slot ? [Number(slot)] : [];
+    }),
+  );
+  const freeSlots = [1, 2, 3].filter((n) => !usedSlots.has(n));
+  headers.forEach((header, i) => {
+    if (refs[i]) return;
+    let option = optionHeader(header);
+    if (!option && rows && !HEADER_INDEX.has(headerKey(header))) {
+      const kind = optionColumnKind(rows, i);
+      const own = optionName(header);
+      if (kind === 'size')
+        option = { name: own || (options.defaultLocale === 'bn' ? 'সাইজ' : 'Size') };
+      if (kind === 'colour')
+        option = { name: own || (options.defaultLocale === 'bn' ? 'রং' : 'Color') };
+    }
+    const slot = option && freeSlots.shift();
+    if (!option || !slot) return;
+    refs[i] = {
+      field: `option${slot}Value` as ImportField,
+      locale: option.locale ?? options.defaultLocale,
+      name: option.name,
+    };
+  });
   const priceColumns = refs.flatMap((r, i) => (r?.field === 'price' ? [i] : []));
   if (priceColumns.length > 1 && !refs.some((r) => r?.field === 'compareAtPrice')) {
     const isOffer = (i: number) => {
@@ -325,11 +478,24 @@ export function matchHeaders(
  * A file's rows as the dry run reads them: the cell text under each mapped
  * column's ID. Several columns of a list field are joined with commas; for
  * any other field, a later filled cell wins.
+ *
+ * An option's value column with no name column ("Size") names the option
+ * after its `name`, else its header: a row with a value gets the name too.
+ * A "Variant" column's header is under `VARIANT_NAME`, for plain values.
  */
 export function mapRows(
   rows: readonly (readonly unknown[])[],
   refs: readonly (ColumnRef | null)[],
+  headers: readonly string[] = [],
 ): MappedRow[] {
+  const ids = new Set(refs.map((r) => (r ? columnId(r) : '')));
+  const names = refs.map((ref, i) => {
+    if (ref?.field === 'variant') return optionName(headers[i] ?? '');
+    const slot = ref && /^option([123])Value$/.exec(ref.field)?.[1];
+    if (!ref || !slot || ids.has(`option${slot}Name:${ref.locale}`)) return null;
+    const own = ref.name || optionName(headers[i] ?? '');
+    return own || (ref.locale === 'bn' ? `ভ্যারিয়েন্ট ${slot}` : `Variant ${slot}`);
+  });
   return rows.map((row) => {
     const out: Record<string, string> = {};
     refs.forEach((ref, i) => {
@@ -339,10 +505,18 @@ export function mapRows(
       const before = out[id];
       if (before?.trim() && !value.trim()) return;
       out[id] = before?.trim() && LIST_FIELDS.has(ref.field) ? `${before}, ${value}` : value;
+      const name = names[i];
+      if (name && value.trim()) {
+        if (ref.field === 'variant') out[VARIANT_NAME] = name;
+        else out[id.replace('Value', 'Name')] = name;
+      }
     });
     return out;
   });
 }
+
+/** Where `mapRows` puts a "Variant" column's header. */
+export const VARIANT_NAME = 'variant#name';
 
 /** The export header of a column, in the user's language. */
 export function exportHeader(ref: ColumnRef, lang: Locale): string {
@@ -394,6 +568,11 @@ export const importProduct = z
     handle: z.string().trim().min(1).max(L.slugLength),
     row,
     status: productStatus,
+    /**
+     * Whether the file gave the status. When it didn't, an existing product
+     * keeps its own, and `status` (the wizard's choice) is for new ones.
+     */
+    statusGiven: z.boolean().default(true),
     translations: perLocale(
       z.object({
         title: cleanString(L.titleLength),
@@ -496,7 +675,6 @@ export const IMPORT_MESSAGES = {
   optionValueRequired: 'an option value in the store’s language is needed',
   needsOptions: 'a product with several rows needs options',
   tooManyVariants: 'at most {max} variants per product',
-  priceRequired: 'a price is needed',
   notPrice: 'not a price',
   notWholeNumber: 'not a whole number',
   yesNo: 'yes or no',
@@ -513,11 +691,76 @@ export const IMPORT_MESSAGES = {
   invalid: 'not valid',
   pricesSwapped: 'the compare-at price was below the price, so the two were swapped',
   compareSameAsPrice: 'the compare-at price is the same as the price, so it is left out',
+  noPrice: 'no price: imported as a draft at ৳0; add a price before publishing',
+  sameName:
+    'the same name as row {row}; rows of one product need a Size, Color or other variant column',
+  tooManyOptions: 'at most {max} options (such as size and color) per product',
+  listedCodes: 'one SKU or barcode can’t belong to several variants, so it is left out',
+  listedStock: 'the stock can’t be split between the listed values, so it is left empty',
+  // The server's, as it writes products (`processImportChunk`).
+  publishNeedsPrice: 'a product without a price stays a draft',
+  sameNameInStore: 'several products in the store have this name; add a SKU column to say which',
+  skuOwners: 'these SKUs belong to different products',
+  vatUnknown: 'not one of the store’s VAT categories',
+  productDeleted: 'the product was deleted',
+  planLimit: 'the plan allows no more products',
+  slugTaken: 'another product uses this URL',
+  skuTaken: 'another product uses this SKU',
+  optionsDiffer: 'the options differ from the existing product’s',
+  valueWithoutOption: 'a value without its option',
+  tooManyValues: 'too many values for this option',
+  combinationTaken: 'another variant has this combination',
+  attributeUnknown: 'no attribute with the key {key}',
+  oneValueOnly: 'one value only',
+  notNumber: 'not a number',
+  databaseRefused: 'refused by the database ({reason})',
 } as const;
 export type ImportMessageKey = keyof typeof IMPORT_MESSAGES;
 
 const fill = (text: string, params: Record<string, string | number> = {}) =>
   text.replace(/\{(\w+)\}/g, (all, name: string) => String(params[name] ?? all));
+
+/** A problem's English words, as stored with a job's errors. */
+export const importMessage = (
+  key: ImportMessageKey,
+  params?: Record<string, string | number>,
+): string => fill(IMPORT_MESSAGES[key], params);
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+const MESSAGE_PATTERNS = (Object.entries(IMPORT_MESSAGES) as [ImportMessageKey, string][]).map(
+  ([key, text]) => {
+    const names: string[] = [];
+    const source = text
+      .split(/(\{\w+\})/)
+      .map((part) => {
+        const name = /^\{(\w+)\}$/.exec(part)?.[1];
+        if (!name) return escapeRegExp(part);
+        names.push(name);
+        return '(.+?)';
+      })
+      .join('');
+    return { key, names, pattern: new RegExp(`^${source}$`, 'u') };
+  },
+);
+
+/**
+ * Which problem a stored message is, with its placeholders' values: a job's
+ * errors keep only the English words, and the admin shows its own.
+ */
+export function importMessageKey(
+  message: string,
+): { key: ImportMessageKey; params: Record<string, string> } | null {
+  for (const { key, names, pattern } of MESSAGE_PATTERNS) {
+    const match = pattern.exec(message);
+    if (!match) continue;
+    const params: Record<string, string> = {};
+    names.forEach((name, i) => {
+      params[name] = match[i + 1] ?? '';
+    });
+    return { key, params };
+  }
+  return null;
+}
 
 /** The key of a message the product schema's own checks give (`importProduct`). */
 const SCHEMA_MESSAGE_KEYS = new Map<string, ImportMessageKey>(
@@ -596,50 +839,88 @@ export interface DryRunResult {
   skippedRows: number;
 }
 
+export interface DryRunOptions {
+  defaultLocale: Locale;
+  /** The spreadsheet row of rows[0]: 2 when row 1 is the header. */
+  firstRow?: number;
+  /**
+   * The status of a product whose row gives none: the wizard's "publish
+   * now or keep as drafts" (generic-import-plan D2). Draft by default.
+   */
+  status?: ProductStatus;
+}
+
+type SheetRow = { n: number; cells: MappedRow };
+
+const hasOptionValue = (cells: MappedRow) =>
+  Object.entries(cells).some(
+    ([column, value]) =>
+      (/^option[123]Value:/.test(column) || column === 'variant') && value?.trim(),
+  );
+
 /**
  * Groups mapped rows into products and checks every cell: the import's dry
- * run. `firstRow` is the spreadsheet row of rows[0] (2 when row 1 is the
- * header). A product with any error is left out whole, so a half-imported
+ * run. A product with any error is left out whole, so a half-imported
  * product never appears.
+ *
+ * Rows are one product when they have the same handle (our export) or
+ * product group ID ("product_id", "parent"); else the same name, wherever
+ * they are in the file; a row with no name but a variant continues the
+ * product above. Rows with the same name, no variants and a SKU each are
+ * different products that share a name.
  */
-export function dryRunImport(
-  rows: readonly MappedRow[],
-  options: { defaultLocale: Locale; firstRow?: number },
-): DryRunResult {
+export function dryRunImport(rows: readonly MappedRow[], options: DryRunOptions): DryRunResult {
   const firstRow = options.firstRow ?? 2;
   const errors: ImportRowError[] = [];
   const warnings: ImportRowError[] = [];
-  const groups = new Map<string, { rows: { n: number; cells: MappedRow }[] }>();
+  let groups = new Map<string, { handle: string; byTitle: boolean; rows: SheetRow[] }>();
 
-  // Without a handle, a row with option values continues the product above
-  // when its title is blank or the same: sheets made by hand rarely have a
-  // handle column. Otherwise the row is a product of its own.
   const titleColumn = columnId({ field: 'title', locale: options.defaultLocale });
-  let previous: { key: string; title: string } | null = null;
+  let previous: string | null = null;
   rows.forEach((cells, i) => {
     const n = firstRow + i;
     if (Object.values(cells).every((v) => !v?.trim())) return; // blank row
     const handle = cleanText(cells.handle ?? '').toLowerCase();
-    const title = cleanText(cells[titleColumn] ?? '');
-    const hasOptionValue = Object.entries(cells).some(
-      ([column, value]) => /^option[123]Value:/.test(column) && value?.trim(),
-    );
-    const continues = !handle && previous && hasOptionValue && (!title || title === previous.title);
-    const key = handle || (continues && previous ? previous.key : `row-${n}`);
-    previous = handle ? null : { key, title: continues && previous ? previous.title : title };
-    const group = groups.get(key) ?? { rows: [] };
+    const groupId = normalizeKey(cells.group ?? '');
+    const title = normalizeKey(cells[titleColumn] ?? '');
+    let key: string;
+    if (handle) key = `h\u0000${handle}`;
+    else if (groupId) key = `g\u0000${groupId}`;
+    else if (title) key = `t\u0000${title}`;
+    else if (previous && hasOptionValue(cells)) key = previous;
+    else key = `r\u0000${n}`;
+    previous = key;
+    const group = groups.get(key) ?? {
+      handle: handle || `row-${n}`,
+      byTitle: key.startsWith('t\u0000'),
+      rows: [],
+    };
     group.rows.push({ n, cells });
     groups.set(key, group);
   });
+  // Same name, no variants, a SKU on every row: products that share a name.
+  const split = new Map<string, { handle: string; byTitle: boolean; rows: SheetRow[] }>();
+  for (const [key, group] of groups) {
+    const apart =
+      group.byTitle &&
+      group.rows.length > 1 &&
+      !group.rows.some(({ cells }) => hasOptionValue(cells)) &&
+      group.rows.every(({ cells }) => cleanText(cells.sku ?? ''));
+    if (!apart) split.set(key, group);
+    else
+      for (const r of group.rows)
+        split.set(`r\u0000${r.n}`, { handle: `row-${r.n}`, byTitle: false, rows: [r] });
+  }
+  groups = split;
 
   const products: ImportProduct[] = [];
   const skusInFile = new Map<string, number>();
   let skippedRows = 0;
 
-  for (const [handle, group] of groups) {
+  for (const group of groups.values()) {
     const before = errors.length;
     const warned = warnings.length;
-    const product = buildProduct(handle, group.rows, options.defaultLocale, errors, warnings);
+    const product = buildProduct(group, options, errors, warnings);
     for (const v of product?.variants ?? []) {
       if (!v.sku) continue;
       const seen = skusInFile.get(v.sku.toLowerCase());
@@ -681,13 +962,42 @@ export function dryRunImport(
   return { products, errors: errors.sort(byRow), warnings: warnings.sort(byRow), skippedRows };
 }
 
+/**
+ * A "Variant" cell's options: "Size: M / Color: Red" names its own;
+ * a plain value ("M", "M, L") is one option named `fallback`.
+ */
+export function parseVariantCell(
+  cell: string,
+  fallback: string,
+): { name: string; value: string }[] {
+  const text = cleanText(cell);
+  if (!text) return [];
+  if (!/[:=]/u.test(text)) return [{ name: fallback, value: text }];
+  // Split before each "name:", so "Size: M, L / Color: Red" keeps "M, L" together.
+  return text.split(/\s*[/|;,]\s*(?=[^/|;,:=]+[:=])/u).flatMap((part) => {
+    const at = part.search(/[:=]/u);
+    const name = cleanText(at < 0 ? '' : part.slice(0, at));
+    const value = cleanText(at < 0 ? part : part.slice(at + 1));
+    return value ? [{ name: name || fallback, value }] : [];
+  });
+}
+
+/** Every combination of the lists, first list slowest: [[a, b], [1, 2]] -> a1 a2 b1 b2. */
+function combinations<T>(lists: readonly (readonly T[])[]): T[][] {
+  return lists.reduce<T[][]>(
+    (combos, list) => combos.flatMap((combo) => list.map((item) => [...combo, item])),
+    [[]],
+  );
+}
+
 function buildProduct(
-  handle: string,
-  rows: { n: number; cells: MappedRow }[],
-  defaultLocale: Locale,
+  group: { handle: string; byTitle: boolean; rows: SheetRow[] },
+  options: DryRunOptions,
   errors: ImportRowError[],
   warnings: ImportRowError[],
 ): ImportProduct | null {
+  const { handle, rows } = group;
+  const defaultLocale = options.defaultLocale;
   const first = rows[0];
   if (!first) return null;
   const error = (
@@ -703,7 +1013,21 @@ function buildProduct(
     const value = cleanText(first.cells[column] ?? '');
     for (const { n, cells } of rows.slice(1)) {
       const other = cleanText(cells[column] ?? '');
-      if (other && other !== value) error(n, column, 'conflict', 'differsFromFirstRow');
+      // Case and spacing aside: "Panjabi" and " panjabi" are the same name.
+      if (other && normalizeKey(other) !== normalizeKey(value))
+        error(n, column, 'conflict', 'differsFromFirstRow');
+    }
+    return value;
+  };
+  /** Like `productCell`, from the first row that has it. */
+  const anyRowCell = (column: string): string => {
+    let value = '';
+    for (const { n, cells } of rows) {
+      const own = cleanText(cells[column] ?? '');
+      if (!own) continue;
+      if (!value) value = own;
+      else if (normalizeKey(own) !== normalizeKey(value))
+        error(n, column, 'conflict', 'differsFromFirstRow');
     }
     return value;
   };
@@ -739,8 +1063,9 @@ function buildProduct(
   }
 
   const statusCell = productCell('status');
-  const status = statusCell ? STATUS_WORDS[normalizeKey(statusCell)] : 'draft';
-  if (!status) error(first.n, 'status', 'invalid', 'statusWords');
+  const statusGiven = statusCell ? STATUS_WORDS[normalizeKey(statusCell)] : undefined;
+  if (statusCell && !statusGiven) error(first.n, 'status', 'invalid', 'statusWords');
+  let status: ProductStatus = statusGiven ?? options.status ?? 'draft';
 
   const categories = splitList(productCell('categories')).map((path) =>
     path.split('>').map(cleanText).filter(Boolean),
@@ -760,46 +1085,94 @@ function buildProduct(
     error(first.n, 'images', 'too_many', 'tooManyImages', { max: L.imagesPerProduct });
   }
 
-  // Options: names from the first row; each row gives its values.
-  const optionCount = [1, 2, 3].filter((i) =>
-    LOCALE_VALUES.some((lang) => cleanText(first.cells[`option${i}Name:${lang}`] ?? '')),
-  ).length;
-  const options: ImportProduct['options'] = [];
-  for (let i = 1; i <= optionCount; i++) {
-    const name: Partial<Record<Locale, string>> = {};
+  // Options: the file's option columns ("Option1 value", "Size"), then the
+  // ones a "Variant" column names ("Size: M / Color: Red"). Each row's value
+  // per option, by language.
+  type Label = Partial<Record<Locale, string>>;
+  const opts: { name: Label; column: string; values: Label[] }[] = [];
+  for (const slot of [1, 2, 3]) {
+    const valueColumn = (lang: Locale) => `option${slot}Value:${lang}`;
+    const named = LOCALE_VALUES.some((lang) =>
+      cleanText(first.cells[`option${slot}Name:${lang}`] ?? ''),
+    );
+    const valued = rows.some(({ cells }) =>
+      LOCALE_VALUES.some((lang) => cleanText(cells[valueColumn(lang)] ?? '')),
+    );
+    if (!named && !valued) continue;
+    const name: Label = {};
     for (const lang of LOCALE_VALUES) {
-      const value = productCell(`option${i}Name:${lang}`);
+      const value = anyRowCell(`option${slot}Name:${lang}`);
       if (value) name[lang] = value;
     }
     if (!name[defaultLocale]) {
-      error(first.n, `option${i}Name:${defaultLocale}`, 'required', 'optionNameRequired');
+      error(first.n, `option${slot}Name:${defaultLocale}`, 'required', 'optionNameRequired');
     }
-    options.push({ name });
+    opts.push({
+      name,
+      column: valueColumn(defaultLocale),
+      values: rows.map(({ cells }) => {
+        const value: Label = {};
+        for (const lang of LOCALE_VALUES) {
+          const label = cleanText(cells[valueColumn(lang)] ?? '');
+          if (label) value[lang] = label;
+        }
+        return value;
+      }),
+    });
   }
-  if (optionCount === 0 && rows.length > 1) {
+  rows.forEach(({ cells }, r) => {
+    const fallback = cleanText(cells[VARIANT_NAME] ?? '') || IMPORT_HEADERS.variant[defaultLocale];
+    for (const { name, value } of parseVariantCell(cells.variant ?? '', fallback)) {
+      let opt = opts.find((o) => normalizeKey(o.name[defaultLocale] ?? '') === normalizeKey(name));
+      if (!opt) {
+        opt = { name: { [defaultLocale]: name }, column: 'variant', values: rows.map(() => ({})) };
+        opts.push(opt);
+      }
+      const values = opt.values;
+      if (!values[r]?.[defaultLocale]) values[r] = { [defaultLocale]: value };
+    }
+  });
+  const extra = opts[L.optionsPerProduct];
+  if (extra) {
+    error(first.n, extra.column, 'too_many', 'tooManyOptions', { max: L.optionsPerProduct });
+  }
+  if (opts.length === 0 && rows.length > 1) {
     for (const { n } of rows.slice(1)) {
-      error(n, 'handle', 'conflict', 'needsOptions');
+      if (group.byTitle) {
+        error(n, columnId({ field: 'title', locale: defaultLocale }), 'duplicate', 'sameName', {
+          row: first.n,
+        });
+      } else error(n, 'handle', 'conflict', 'needsOptions');
     }
-  }
-  if (rows.length > L.variantsPerProduct) {
-    error(first.n, 'handle', 'too_many', 'tooManyVariants', { max: L.variantsPerProduct });
   }
 
   const variants: ImportVariant[] = [];
-  for (const { n, cells } of rows) {
+  let unpriced = false;
+  rows.forEach(({ n, cells }, r) => {
     const cell = (column: string) => cleanText(cells[column] ?? '');
-    const values: Partial<Record<Locale, string>>[] = [];
-    for (let i = 1; i <= optionCount; i++) {
-      const value: Partial<Record<Locale, string>> = {};
-      for (const lang of LOCALE_VALUES) {
-        const label = cell(`option${i}Value:${lang}`);
-        if (label) value[lang] = label;
+    // Each option's labels on this row: several when the cell lists them ("M, L, XL").
+    const lists = opts.slice(0, L.optionsPerProduct).map((opt) => {
+      const value = opt.values[r] ?? {};
+      const main = (value[defaultLocale] ?? '').split(VALUE_LIST).filter(Boolean);
+      if (!main.length) {
+        error(n, opt.column, 'required', 'optionValueRequired');
+        return [value];
       }
-      if (!value[defaultLocale]) {
-        error(n, `option${i}Value:${defaultLocale}`, 'required', 'optionValueRequired');
-      }
-      values.push(value);
-    }
+      const others = LOCALE_VALUES.filter((l) => l !== defaultLocale).map(
+        (lang) => [lang, (value[lang] ?? '').split(VALUE_LIST).filter(Boolean)] as const,
+      );
+      return main.map((label, i) => {
+        const out: Label = { [defaultLocale]: label };
+        // Another language's labels go with them only when they list as many.
+        for (const [lang, list] of others) {
+          const other = list.length === main.length ? list[i] : undefined;
+          if (other) out[lang] = other;
+        }
+        return out;
+      });
+    });
+    const combos = combinations(lists);
+
     const amount = (column: string): number | null => {
       const text = cell(column);
       if (!text) return null;
@@ -835,14 +1208,15 @@ function buildProduct(
     const barcodeValue = barcodeText ? barcode.safeParse(barcodeText) : null;
     if (barcodeValue && !barcodeValue.success) error(n, 'barcode', 'invalid', 'barcodeCharacters');
 
-    let price = amount('price');
+    // A price with no digits ("inbox", "call", "-") is no price (D1).
+    const priceText = cell('price');
+    const priceWord = Boolean(priceText) && !/\p{Nd}/u.test(priceText);
+    let price = priceWord ? null : amount('price');
     let compareAtPrice = amount('compareAtPrice');
-    if (!cell('price')) {
-      // A row whose only price is the full one (an empty "sale price") sells at it.
-      if (compareAtPrice !== null) {
-        price = compareAtPrice;
-        compareAtPrice = null;
-      } else if (!cell('compareAtPrice')) error(n, 'price', 'required', 'priceRequired');
+    // A row whose only price is the full one (an empty "sale price") sells at it.
+    if ((!priceText || priceWord) && compareAtPrice !== null) {
+      price = compareAtPrice;
+      compareAtPrice = null;
     }
     // Regular and offer prices matched the wrong way round: the lower is the price.
     if (price !== null && compareAtPrice !== null && compareAtPrice <= price) {
@@ -854,12 +1228,25 @@ function buildProduct(
         warnings.push(problem(n, 'compareAtPrice', 'warning', 'compareSameAsPrice'));
       }
     }
+    // No price (blank, a word, or 0): imported at ৳0, and the product stays a draft.
+    const badPrice = Boolean(priceText) && !priceWord && price === null;
+    if (!badPrice && !price) {
+      unpriced = true;
+      warnings.push(problem(n, 'price', 'warning', 'noPrice'));
+    }
 
-    variants.push({
+    // Several variants from one row: their SKU, barcode and stock can't be shared.
+    let stock = whole('stock');
+    const listed = combos.length > 1;
+    if (listed && (skuValue || barcodeValue)) {
+      warnings.push(problem(n, skuValue ? 'sku' : 'barcode', 'warning', 'listedCodes'));
+    }
+    if (listed && stock !== null) {
+      warnings.push(problem(n, 'stock', 'warning', 'listedStock'));
+      stock = null;
+    }
+    const shared = {
       row: n,
-      values,
-      sku: skuValue?.success ? skuValue.data : null,
-      barcode: barcodeValue?.success ? barcodeValue.data : null,
       price: price ?? 0,
       compareAtPrice,
       costPrice: amount('costPrice'),
@@ -867,10 +1254,23 @@ function buildProduct(
       trackInventory: flag('trackInventory'),
       allowBackorder: flag('allowBackorder'),
       lowStockThreshold: whole('lowStockThreshold'),
-      stock: whole('stock'),
       image: cell('variantImage') || null,
-    });
+    };
+    for (const values of combos) {
+      variants.push({
+        ...shared,
+        values,
+        sku: !listed && skuValue?.success ? skuValue.data : null,
+        barcode: !listed && barcodeValue?.success ? barcodeValue.data : null,
+        stock,
+      });
+    }
+  });
+  if (variants.length > L.variantsPerProduct) {
+    error(first.n, 'handle', 'too_many', 'tooManyVariants', { max: L.variantsPerProduct });
   }
+  // A product that can't be bought at a price isn't shown in the shop (D1, F9).
+  if (unpriced && status === 'active') status = 'draft';
 
   // Attributes: every "Attribute: <key>" column, with its language if it has one.
   const attributes: ImportProduct['attributes'] = [];
@@ -886,13 +1286,14 @@ function buildProduct(
   return {
     handle,
     row: first.n,
-    status: status ?? 'draft',
+    status,
+    statusGiven: Boolean(statusGiven),
     translations,
     categories,
     tags: tagList.slice(0, L.tagsPerProduct),
     brand: productCell('brand') || null,
     vatCategory: productCell('vatCategory').toLowerCase() || null,
-    options,
+    options: opts.slice(0, L.optionsPerProduct).map((o) => ({ name: o.name })),
     variants,
     images,
     attributes,

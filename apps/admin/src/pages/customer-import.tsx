@@ -9,6 +9,7 @@ import {
   mapCustomerHeaders,
   parseCustomerRow,
 } from '@managemind/shared/orders/customer-import';
+import { isBlankRow } from '@managemind/shared/spreadsheet';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -103,6 +104,7 @@ function Review({
     parsed.rows.slice(0, CUSTOMER_IMPORT_LIMITS.rows).forEach((cells, i) => {
       // The row as the spreadsheet numbers it, below the header row.
       const row = parsed.firstRow + i;
+      if (isBlankRow(cells)) return;
       const r = parseCustomerRow(cells, columns, row);
       errors.push(...r.errors.map((e) => ({ row, ...e })));
       warnings.push(...r.warnings.map((e) => ({ row, ...e })));

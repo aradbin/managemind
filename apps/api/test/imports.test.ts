@@ -98,9 +98,16 @@ async function drain(max = 1_000) {
 /** The whole browser side: dry run, job, staged chunks, start; then the queue. */
 async function runImport(
   rows: MappedRow[],
-  options: { chunkSize?: number; tamper?: (chunks: unknown[][]) => void } = {},
+  options: {
+    chunkSize?: number;
+    tamper?: (chunks: unknown[][]) => void;
+    status?: 'draft' | 'active';
+  } = {},
 ) {
-  const dry = dryRunImport(rows, { defaultLocale: 'bn' });
+  const dry = dryRunImport(rows, {
+    defaultLocale: 'bn',
+    ...(options.status ? { status: options.status } : {}),
+  });
   const chunks: unknown[][] = chunkProducts(dry.products, options.chunkSize ?? 10);
   options.tamper?.(chunks);
   const job = await api('POST', '/imports', {
@@ -368,6 +375,86 @@ describe('import errors and delivery', () => {
     const job = await api('POST', '/imports', { fileName: 'x.csv', chunkCount: 2, total: 2 });
     expect((await api('POST', `/imports/${job.body.id}/start`)).status).toBe(422);
     expect((await api('POST', `/imports/${job.body.id}/cancel`)).body.status).toBe('cancelled');
+  });
+});
+
+describe('sellers’ sheets: names, status and prices (generic-import-plan §4.2)', () => {
+  const productByTitle = async (title: string) =>
+    (
+      await owner.query<{ status: string; prices: number[] }>(
+        `select p.status, array_agg(v.price::int order by v.price) as prices
+           from store.products p
+           join store.product_translations t on t.product_id = p.id and t.locale = 'bn'
+           join store.variants v on v.product_id = p.id and v.archived_at is null
+          where p.tenant_id = $1 and t.title = $2
+          group by p.id`,
+        [tenantId, title],
+      )
+    ).rows;
+  const job = async (id: string) => (await api('GET', `/imports/${id}`)).body;
+  const errors = async (id: string) =>
+    (await api('GET', `/imports/${id}/errors`)).body.items.map((e: Json) => [
+      e.row,
+      e.field,
+      e.code,
+      e.message,
+    ]);
+
+  it('finds a product again by its name when the sheet has no handle or SKU', async () => {
+    const first = await runImport([{ 'title:bn': 'নামে খোঁজা', price: '100' }], {
+      status: 'active',
+    });
+    expect(await job(first.id)).toMatchObject({ created: 1, updated: 0, failed: 0 });
+    const again = await runImport([{ 'title:bn': ' নামে  খোঁজা ', price: '120' }]);
+    expect(await job(again.id)).toMatchObject({ created: 0, updated: 1, failed: 0 });
+    // One product, its price updated, still live: the file gave no status.
+    expect(await productByTitle('নামে খোঁজা')).toEqual([{ status: 'active', prices: [12_000] }]);
+  });
+
+  it('refuses a name two of the store’s products share, and says why', async () => {
+    await runImport([
+      { handle: 'twin-a', 'title:bn': 'যমজ', price: '10' },
+      { handle: 'twin-b', 'title:bn': 'যমজ', price: '10' },
+    ]);
+    const run = await runImport([{ 'title:bn': 'যমজ', price: '15' }]);
+    expect(await job(run.id)).toMatchObject({ created: 0, updated: 0, failed: 1 });
+    expect(await errors(run.id)).toEqual([
+      [
+        2,
+        'title:bn',
+        'conflict',
+        'several products in the store have this name; add a SKU column to say which',
+      ],
+    ]);
+  });
+
+  it('keeps a live product with a new unpriced variant as a draft, with a warning (F9)', async () => {
+    const size = (value: string) => ({ 'option1Name:bn': 'সাইজ', 'option1Value:bn': value });
+    await runImport([{ 'title:bn': 'দামি জামা', ...size('M'), price: '500', status: 'active' }]);
+    const run = await runImport([{ 'title:bn': 'দামি জামা', ...size('L'), price: 'inbox' }]);
+    expect(await job(run.id)).toMatchObject({ created: 0, updated: 1, failed: 0 });
+    expect(await productByTitle('দামি জামা')).toEqual([{ status: 'draft', prices: [0, 50_000] }]);
+    expect(await errors(run.id)).toEqual([
+      [2, 'price', 'warning', 'a product without a price stays a draft'],
+    ]);
+    // The product list finds it among those that need a price.
+    const list = await api('GET', '/products?noPrice=true&status=any');
+    expect(list.body.items.map((p: Json) => p.titles.bn)).toContain('দামি জামা');
+    expect(list.body.items.map((p: Json) => p.titles.bn)).not.toContain('নামে খোঁজা');
+  });
+
+  it('tells the wizard which products are new and which update the store’s', async () => {
+    const res = await api('POST', '/imports/match', {
+      products: [
+        { handle: 'row-2', title: 'একেবারে নতুন', skus: [] },
+        { handle: 'row-3', title: 'নামে খোঁজা', skus: [] },
+        { handle: 'row-4', title: 'যমজ', skus: [] },
+        { handle: 'row-5', title: 'যমজ', skus: ['FX-1-1'] },
+        { handle: 'twin-a', title: 'অন্য নাম', skus: [] },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.matches).toEqual(['new', 'existing', 'conflict', 'existing', 'existing']);
   });
 });
 

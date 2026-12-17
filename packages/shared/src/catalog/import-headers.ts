@@ -8,6 +8,22 @@
 /** Aliases by field. The export's own headers (IMPORT_HEADERS) are recognized as well. */
 export const HEADER_ALIASES = {
   handle: ['handle', 'product handle'],
+  // Rows with the same ID are one product's variants; the ID isn't kept.
+  group: [
+    'product id',
+    'parent',
+    'parent id',
+    'parent product',
+    'parent product id',
+    'parent sku',
+    'group',
+    'group id',
+    'product group',
+    'product group id',
+    'item group',
+    'পণ্যের আইডি',
+    'প্রোডাক্ট আইডি',
+  ],
   title: [
     'title',
     'name',
@@ -86,6 +102,20 @@ export const HEADER_ALIASES = {
   option2Value: ['option2 value'],
   option3Name: ['option3 name'],
   option3Value: ['option3 value'],
+  // Cells like "Size: M / Color: Red", or plain values named after the column.
+  variant: [
+    'variant',
+    'variants',
+    'variant name',
+    'variant title',
+    'variation',
+    'variations',
+    'options',
+    'ভ্যারিয়েন্ট',
+    'ভেরিয়েন্ট',
+    'ভ্যারিয়েশন',
+    'অপশন',
+  ],
   sku: [
     'sku',
     'variant sku',
@@ -277,4 +307,31 @@ export const OFFER_PRICE_ALIASES = [
   'ছাড়ের দাম',
   'ডিসকাউন্ট প্রাইস',
   'offer dam',
+] as const;
+
+/**
+ * Headers of a column whose cells are one option's values: "Size", "রং".
+ * The option takes the header as its name ("Size: M, L, XL").
+ */
+export const VARIANT_NAME_ALIASES = [
+  'size',
+  'sizes',
+  'color',
+  'colors',
+  'colour',
+  'colours',
+  'shade',
+  'shades',
+  'length',
+  'সাইজ',
+  'মাপ',
+  'রং',
+  'রঙ',
+  'কালার',
+  'shaiz',
+  'saiz',
+  'rong',
+  'colour name',
+  'color name',
+  'size name',
 ] as const;

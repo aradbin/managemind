@@ -3,7 +3,11 @@
 // Each parser loads only when a file needs it. Sheets are kept, so the user
 // can pick another, and the header row is found below any title rows
 // (generic-import-plan §4.1).
-import { findHeaderRow, fromHeaderRow } from '@managemind/shared/spreadsheet';
+import {
+  dropTrailingBlankRows,
+  findHeaderRow,
+  fromHeaderRow,
+} from '@managemind/shared/spreadsheet';
 
 /** How well a row fits as an import's header row: how many of its cells the import knows. */
 export type HeaderScore = (cells: readonly unknown[]) => number;
@@ -43,10 +47,10 @@ export async function parseFile(file: File, score?: HeaderScore): Promise<Parsed
   } else {
     const Papa = (await import('papaparse')).default;
     const text = (await file.text()).replace(/^\uFEFF/, '');
-    sheets = [
-      { name: file.name, table: Papa.parse<string[]>(text, { skipEmptyLines: 'greedy' }).data },
-    ];
+    // Blank lines stay, so row numbers in problems match the seller's own file.
+    sheets = [{ name: file.name, table: Papa.parse<string[]>(text).data }];
   }
+  sheets = sheets.map((s) => ({ ...s, table: dropTrailingBlankRows(s.table) }));
   const base = { fileName: file.name, sheets };
   const candidates = sheets.map((_, i) => readSheet(base, i, score));
   const filled = candidates.filter((c) => c.rows.length > 0);

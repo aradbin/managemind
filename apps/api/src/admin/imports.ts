@@ -12,6 +12,8 @@ import {
   listImportErrors,
   listImportImages,
   listImportJobs,
+  MATCH_LIMIT,
+  matchImportProducts,
   runIdempotent,
   startImport,
   unstartImport,
@@ -96,6 +98,32 @@ export const IMPORT_ROUTES = {
     responses: {
       201: { content: { 'application/json': { schema: Job } }, description: 'Created' },
     },
+  }),
+  matchProducts: r({
+    method: 'post',
+    path: '/imports/match',
+    summary:
+      'Before an import: which of the file’s products are new and which update the store’s (catalog.read)',
+    request: body(
+      z.object({
+        products: z
+          .array(
+            z.object({
+              handle: z.string(),
+              title: z.string(),
+              skus: z.array(z.string()),
+            }),
+          )
+          .min(1)
+          .max(MATCH_LIMIT),
+      }),
+    ),
+    responses: json(
+      z
+        .object({ matches: z.array(z.enum(['new', 'existing', 'conflict'])) })
+        .openapi('ImportMatches'),
+      'One answer per product, in order',
+    ),
   }),
   importJob: r({
     method: 'get',
@@ -222,6 +250,9 @@ export function registerImports(admin: OpenAPIHono<StaffEnv>): void {
     );
     return c.json(result.body as never, 201);
   });
+  admin.openapi(R.matchProducts, async (c) =>
+    c.json(await inStore(c, (tx) => matchImportProducts(tx, actor(c), c.req.valid('json'))), 200),
+  );
   admin.openapi(R.importJob, async (c) => {
     const { id } = c.req.valid('param');
     return c.json(await inStore(c, (tx) => getImportJob(tx, actor(c), id)), 200);

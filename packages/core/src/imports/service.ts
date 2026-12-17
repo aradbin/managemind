@@ -16,8 +16,10 @@ import {
   type ProductAttributeInput,
 } from '@managemind/shared/catalog';
 import {
+  type ImportMessageKey,
   type ImportProduct,
   type ImportVariant,
+  importMessage,
   importProduct,
   parseBooleanCell,
 } from '@managemind/shared/catalog/import';
@@ -94,6 +96,9 @@ const toJob = (row: ImportJob): ImportJob => ({
 });
 
 /** What reading and writing each kind of import needs. */
+/** Products one "X new, Y updated" call may ask about: the wizard sends a big file in parts. */
+export const MATCH_LIMIT = 1000;
+
 const KIND_PERMISSIONS = {
   products: { read: 'catalog.read', write: 'catalog.write' },
   customers: { read: 'customers.read', write: 'customers.write' },
@@ -398,6 +403,13 @@ interface ChunkContext {
   skus: Map<string, { variantId: string; productId: string }>;
   /** Products by their default-language slug: an exported handle finds its product again. */
   handles: Map<string, string>;
+  /**
+   * Products not archived, by their default-language name (`normalizeKey`):
+   * a seller's sheet, with no handle or SKU, finds its products by name.
+   */
+  titles: Map<string, string[]>;
+  /** Warnings the chunk's products gave, recorded with its errors. */
+  warnings: ImportError[];
   attributes: Map<string, { id: string; type: string }>;
   categories: Map<string, string>;
   stock: OnHandTarget[];
@@ -407,15 +419,19 @@ interface ChunkContext {
   productsLeft: number | null;
 }
 
-/** An error in one product, reported on its row. */
+/**
+ * An error in one product, reported on its row, in the words of
+ * IMPORT_MESSAGES: the admin finds the key again and shows its own.
+ */
 class RowError extends Error {
   constructor(
     readonly row: number,
     readonly field: string,
     readonly code: string,
-    message: string,
+    key: ImportMessageKey,
+    params?: Record<string, string | number>,
   ) {
-    super(message);
+    super(importMessage(key, params));
   }
 }
 
@@ -472,6 +488,7 @@ export async function processImportChunk(
         await tx.db.execute(sql`savepoint import_product`);
         const stockBefore = ctx.stock.length;
         const costsBefore = ctx.costs.length;
+        const warningsBefore = ctx.warnings.length;
         try {
           const result = await writeProduct(tx, ctx, product);
           await tx.db.execute(sql`release savepoint import_product`);
@@ -482,6 +499,7 @@ export async function processImportChunk(
           await tx.db.execute(sql`rollback to savepoint import_product`);
           ctx.stock.length = stockBefore;
           ctx.costs.length = costsBefore;
+          ctx.warnings.length = warningsBefore;
           failed += 1;
           errors.push(toRowError(e, product));
         }
@@ -491,7 +509,8 @@ export async function processImportChunk(
         referenceType: 'import_job',
         referenceId: job.id,
       });
-      await recordErrors(tx, job.id, errors);
+      // Warnings are kept with the errors (code "warning"); they fail nothing.
+      await recordErrors(tx, job.id, [...errors, ...ctx.warnings]);
 
       const next = message.chunk + 1;
       const last = next >= job.chunkCount;
@@ -549,7 +568,7 @@ function toRowError(e: unknown, product: ImportProduct): ImportError {
       row: product.row,
       field: 'sku',
       code: 'sku_taken',
-      message: 'another product uses this SKU',
+      message: importMessage('skuTaken'),
     };
   }
   if (code?.startsWith('23')) {
@@ -557,23 +576,48 @@ function toRowError(e: unknown, product: ImportProduct): ImportError {
       row: product.row,
       field: '',
       code: 'invalid',
-      message: `refused by the database (${constraint ?? code})`,
+      message: importMessage('databaseRefused', { reason: constraint ?? code }),
     };
   }
   throw e;
 }
 
-async function chunkContext(
+const isRowHandle = (handle: string) => /^row-\d+$/.test(handle);
+
+/** What identifies a file's product: its handle, its default-language name and its SKUs. */
+interface ProductKeys {
+  handle: string;
+  title: string;
+  skus: string[];
+}
+
+const productKeys = (product: ImportProduct, locale: Locale): ProductKeys => ({
+  handle: product.handle,
+  title: product.translations[locale]?.title ?? '',
+  skus: product.variants.flatMap((v) => (v.sku ? [v.sku] : [])),
+});
+
+/** A product the file names only by its title: no handle, no SKU. */
+const byName = (keys: ProductKeys) => isRowHandle(keys.handle) && !keys.skus.length;
+
+/** The store's products a file's products may be: by SKU, by handle, by name. */
+async function lookupProducts(
   tx: TenantTx,
-  job: typeof j.$inferSelect,
-  products: ImportProduct[],
-  store: { defaultLocale: Locale; vatCategories: string[] },
-): Promise<ChunkContext> {
-  const skus = products.flatMap((p) =>
-    p.variants.map((v) => v.sku?.toLowerCase()).filter((s): s is string => Boolean(s)),
-  );
-  const handles = products.map((p) => p.handle).filter((h) => isCatalogSlug(h));
-  const [skuRows, handleRows, attributeRows] = await Promise.all([
+  locale: Locale,
+  products: ProductKeys[],
+): Promise<Pick<ChunkContext, 'skus' | 'handles' | 'titles'>> {
+  const skus = [...new Set(products.flatMap((p) => p.skus.map((s) => s.toLowerCase())))];
+  // "row-12" is the dry run's name for a product without a handle, not a slug.
+  const handles = products.map((p) => p.handle).filter((h) => isCatalogSlug(h) && !isRowHandle(h));
+  const titles = [
+    ...new Set(
+      products
+        .filter(byName)
+        .map((p) => normalizeKey(p.title))
+        .filter(Boolean),
+    ),
+  ];
+  const [skuRows, handleRows, titleRows] = await Promise.all([
     skus.length
       ? tx.db.execute<{ variant_id: string; product_id: string; sku: string }>(sql`
           select id as variant_id, product_id, lower(sku) as sku from store.variants
@@ -582,8 +626,104 @@ async function chunkContext(
     handles.length
       ? tx.db.execute<{ product_id: string; slug: string }>(sql`
           select product_id, slug from store.product_translations
-           where locale = ${store.defaultLocale} and slug = any(${sql.param(handles)}::text[])`)
+           where locale = ${locale} and slug = any(${sql.param(handles)}::text[])`)
       : Promise.resolve({ rows: [] }),
+    titles.length
+      ? tx.db.execute<{ product_id: string; title: string }>(sql`
+          select t.product_id, t.title from store.product_translations t
+            join store.products p on p.id = t.product_id
+           where t.locale = ${locale} and p.status <> 'archived'
+             and lower(t.title) = any(${sql.param(titles)}::text[])`)
+      : Promise.resolve({ rows: [] }),
+  ]);
+  const byTitle = new Map<string, string[]>();
+  for (const r of titleRows.rows) {
+    const key = normalizeKey(r.title);
+    byTitle.set(key, [...(byTitle.get(key) ?? []), r.product_id]);
+  }
+  return {
+    skus: new Map(
+      skuRows.rows.map((r) => [r.sku, { variantId: r.variant_id, productId: r.product_id }]),
+    ),
+    handles: new Map(handleRows.rows.map((r) => [r.slug, r.product_id])),
+    titles: byTitle,
+  };
+}
+
+/**
+ * Which of the store's products a file's product is: the one its SKUs belong
+ * to, else the one with its handle as slug, else, for a product named only
+ * by its title, the one with that name. Null for a new product.
+ */
+function existingProduct(
+  found: Pick<ChunkContext, 'skus' | 'handles' | 'titles'>,
+  keys: ProductKeys,
+): { productId: string | null } | { problem: 'skuOwners' | 'sameNameInStore'; sku?: string } {
+  const owners = new Set<string>();
+  let other: string | undefined;
+  for (const sku of keys.skus) {
+    const owner = found.skus.get(sku.toLowerCase())?.productId;
+    if (!owner) continue;
+    if (owners.size && !owners.has(owner)) other ??= sku;
+    owners.add(owner);
+  }
+  if (owners.size > 1) return { problem: 'skuOwners', ...(other ? { sku: other } : {}) };
+  const owner = [...owners][0] ?? found.handles.get(keys.handle);
+  if (owner) return { productId: owner };
+  if (!byName(keys)) return { productId: null };
+  const same = found.titles.get(normalizeKey(keys.title)) ?? [];
+  if (same.length > 1) return { problem: 'sameNameInStore' };
+  return { productId: same[0] ?? null };
+}
+
+/**
+ * Before an import: which of the file's products are new and which update
+ * the store's own (the wizard's "X new, Y updated"), by the rules the
+ * import itself follows.
+ */
+export async function matchImportProducts(
+  tx: TenantTx,
+  actor: Actor,
+  input: unknown,
+): Promise<{ matches: ('new' | 'existing' | 'conflict')[] }> {
+  authorize(actor, 'catalog.read');
+  const { products } = parseInput(matchInput, input);
+  const { defaultLocale } = await storeCatalogContext(tx);
+  const found = await lookupProducts(tx, defaultLocale, products);
+  return {
+    matches: products.map((keys) => {
+      const match = existingProduct(found, keys);
+      if ('problem' in match) return 'conflict';
+      return match.productId ? 'existing' : 'new';
+    }),
+  };
+}
+
+const matchInput = z.object({
+  products: z
+    .array(
+      z.object({
+        handle: z.string().trim().min(1).max(CATALOG_LIMITS.slugLength),
+        title: z.string().max(CATALOG_LIMITS.titleLength),
+        skus: z.array(z.string().max(100)).max(CATALOG_LIMITS.variantsPerProduct),
+      }),
+    )
+    .min(1)
+    .max(MATCH_LIMIT),
+});
+
+async function chunkContext(
+  tx: TenantTx,
+  job: typeof j.$inferSelect,
+  products: ImportProduct[],
+  store: { defaultLocale: Locale; vatCategories: string[] },
+): Promise<ChunkContext> {
+  const [found, attributeRows] = await Promise.all([
+    lookupProducts(
+      tx,
+      store.defaultLocale,
+      products.map((p) => productKeys(p, store.defaultLocale)),
+    ),
     tx.db
       .select({
         id: schema.attributes.id,
@@ -598,10 +738,8 @@ async function chunkContext(
     vatCategories: store.vatCategories,
     withCost: job.withCost,
     withStock: job.withStock,
-    skus: new Map(
-      skuRows.rows.map((r) => [r.sku, { variantId: r.variant_id, productId: r.product_id }]),
-    ),
-    handles: new Map(handleRows.rows.map((r) => [r.slug, r.product_id])),
+    ...found,
+    warnings: [],
     attributes: new Map(attributeRows.map((a) => [a.key, { id: a.id, type: a.type }])),
     categories: new Map(),
     productsLeft: await productsLeft(tx),
@@ -630,56 +768,44 @@ async function writeProduct(
   ctx: ChunkContext,
   product: ImportProduct,
 ): Promise<{ productId: string; created: boolean }> {
-  // Which product: one its SKUs already belong to, or the one with its handle as slug.
-  const owners = new Set<string>();
-  for (const v of product.variants) {
-    const known = v.sku ? ctx.skus.get(v.sku.toLowerCase()) : undefined;
-    if (known) owners.add(known.productId);
-  }
-  if (owners.size > 1) {
-    const v = product.variants.find(
-      (x) => x.sku && ctx.skus.get(x.sku.toLowerCase())?.productId !== [...owners][0],
-    );
-    throw new RowError(
-      v?.row ?? product.row,
-      'sku',
-      'conflict',
-      'these SKUs belong to different products',
-    );
+  // Which product: one its SKUs belong to, the one with its handle as slug, or by name.
+  const match = existingProduct(ctx, productKeys(product, ctx.locale));
+  if ('problem' in match) {
+    const v = product.variants.find((x) => x.sku === match.sku);
+    throw match.problem === 'skuOwners'
+      ? new RowError(v?.row ?? product.row, 'sku', 'conflict', 'skuOwners')
+      : new RowError(product.row, `title:${ctx.locale}`, 'conflict', 'sameNameInStore');
   }
   if (product.vatCategory && !ctx.vatCategories.includes(product.vatCategory)) {
-    throw new RowError(
-      product.row,
-      'vatCategory',
-      'invalid',
-      'not one of the store’s VAT categories',
-    );
+    throw new RowError(product.row, 'vatCategory', 'invalid', 'vatUnknown');
   }
   if (!product.translations[ctx.locale]) {
-    throw new RowError(
-      product.row,
-      `title:${ctx.locale}`,
-      'required',
-      'a title in the store’s language is needed',
-    );
+    throw new RowError(product.row, `title:${ctx.locale}`, 'required', 'titleRequired');
   }
-  const existing = [...owners][0] ?? ctx.handles.get(product.handle);
+  const existing = match.productId ?? undefined;
   const productId = existing ?? uuidv7();
   const p = schema.products;
+  // A file without a status leaves an existing product's as it is.
+  let status = product.status;
   if (existing) {
-    const [row] = await tx.db.select({ id: p.id }).from(p).where(eq(p.id, existing)).for('update');
-    if (!row) throw new RowError(product.row, 'handle', 'not_found', 'the product was deleted');
+    const [row] = await tx.db
+      .select({ id: p.id, status: p.status })
+      .from(p)
+      .where(eq(p.id, existing))
+      .for('update');
+    if (!row) throw new RowError(product.row, 'handle', 'not_found', 'productDeleted');
+    if (!product.statusGiven) status = row.status;
     await tx.db
       .update(p)
       .set({
-        status: product.status,
+        status,
         ...(product.vatCategory ? { vatCategory: product.vatCategory } : {}),
       })
       .where(eq(p.id, existing));
   } else {
     if (ctx.productsLeft !== null) {
       if (ctx.productsLeft <= 0) {
-        throw new RowError(product.row, 'handle', 'plan_limit', 'the plan allows no more products');
+        throw new RowError(product.row, 'handle', 'plan_limit', 'planLimit');
       }
       ctx.productsLeft -= 1;
     }
@@ -689,6 +815,22 @@ async function writeProduct(
   }
   await writeTranslations(tx, ctx, productId, product, !existing);
   const variantIds = await writeVariants(tx, ctx, productId, product, !existing);
+  // The publish rule (F9): a live product needs a price above zero, and the
+  // import gives none of its variants ৳0 while it's live.
+  if (status === 'active') {
+    const { rows } = await tx.db.execute<{ priced: boolean }>(sql`
+      select exists (select 1 from store.variants
+                      where product_id = ${productId} and archived_at is null and price > 0) as priced`);
+    if (!rows[0]?.priced || product.variants.some((v) => v.price === 0)) {
+      await tx.db.update(p).set({ status: 'draft' }).where(eq(p.id, productId));
+      ctx.warnings.push({
+        row: product.row,
+        field: 'price',
+        code: 'warning',
+        message: importMessage('publishNeedsPrice'),
+      });
+    }
+  }
   if (product.categories.length) await linkCategories(tx, ctx, productId, product);
   if (product.tags.length) await replaceProductTags(tx, productId, product.tags);
   await writeAttributes(tx, ctx, productId, product);
@@ -787,12 +929,7 @@ async function writeTranslations(
       slug = await chooseSlug(tx, 'product', { ...base, requested: wanted });
     } catch (e) {
       if (!(e instanceof AppError && e.code === 'catalog_slug_taken') || t.slug) {
-        throw new RowError(
-          product.row,
-          `slug:${lang}`,
-          'catalog_slug_taken',
-          'another product uses this URL',
-        );
+        throw new RowError(product.row, `slug:${lang}`, 'catalog_slug_taken', 'slugTaken');
       }
       slug = await chooseSlug(tx, 'product', base);
     }
@@ -871,13 +1008,7 @@ async function writeVariants(
     const same =
       options.length === product.options.length &&
       options.every((o, i) => o.key === nameKey(product.options[i]?.name ?? {}));
-    if (!same)
-      throw new RowError(
-        product.row,
-        'option1Name',
-        'conflict',
-        'the options differ from the existing product’s',
-      );
+    if (!same) throw new RowError(product.row, 'option1Name', 'conflict', 'optionsDiffer');
   } else {
     for (const [i, option] of product.options.entries()) {
       const id = uuidv7();
@@ -902,22 +1033,12 @@ async function writeVariants(
     for (const [i, label] of variant.values.entries()) {
       const option = options[i];
       if (!option)
-        throw new RowError(
-          variant.row,
-          `option${i + 1}Value`,
-          'invalid',
-          'a value without its option',
-        );
+        throw new RowError(variant.row, `option${i + 1}Value`, 'invalid', 'valueWithoutOption');
       const key = normalizeKey(label[lang] ?? '');
       let id = option.values.get(key);
       if (!id) {
         if (option.values.size >= CATALOG_LIMITS.valuesPerOption) {
-          throw new RowError(
-            variant.row,
-            `option${i + 1}Value`,
-            'too_many',
-            'too many values for this option',
-          );
+          throw new RowError(variant.row, `option${i + 1}Value`, 'too_many', 'tooManyValues');
         }
         id = uuidv7();
         await tx.db
@@ -967,7 +1088,7 @@ async function writeVariants(
         // Matched by SKU: the row may move it to another combination.
         const holder = byKey.get(key);
         if (holder && holder !== id) {
-          throw new RowError(row.row, 'sku', 'conflict', 'another variant has this combination');
+          throw new RowError(row.row, 'sku', 'conflict', 'combinationTaken');
         }
       }
       await tx.db
@@ -1063,17 +1184,12 @@ async function writeAttributes(
     const attribute = ctx.attributes.get(column.key);
     const field = `attribute:${column.key}${column.locale ? `:${column.locale}` : ''}`;
     if (!attribute)
-      throw new RowError(
-        product.row,
-        field,
-        'not_found',
-        `no attribute with the key ${column.key}`,
-      );
+      throw new RowError(product.row, field, 'not_found', 'attributeUnknown', { key: column.key });
     const locale = column.locale ?? ctx.locale;
     const type = attribute.type;
     if (type === 'choice' || type === 'multi_choice') {
       if (type === 'choice' && column.values.length > 1) {
-        throw new RowError(product.row, field, 'invalid', 'one value only');
+        throw new RowError(product.row, field, 'invalid', 'oneValueOnly');
       }
       const valueIds: string[] = [];
       for (const label of column.values)
@@ -1086,13 +1202,13 @@ async function writeAttributes(
       const text = toLatinDigits(column.values[0] ?? '').replace(/,/g, '');
       const value = Number(text);
       if (column.values.length !== 1 || !text || !Number.isFinite(value)) {
-        throw new RowError(product.row, field, 'invalid', 'not a number');
+        throw new RowError(product.row, field, 'invalid', 'notNumber');
       }
       inputs.set(attribute.id, { type: 'number', attributeId: attribute.id, number: value });
     } else if (type === 'boolean') {
       const value = parseBooleanCell(column.values[0] ?? '');
       if (value === undefined || column.values.length !== 1) {
-        throw new RowError(product.row, field, 'invalid', 'yes or no');
+        throw new RowError(product.row, field, 'invalid', 'yesNo');
       }
       inputs.set(attribute.id, { type: 'boolean', attributeId: attribute.id, value });
     } else {

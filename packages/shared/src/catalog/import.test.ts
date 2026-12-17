@@ -9,12 +9,16 @@ import {
   IMPORT_HEADERS,
   IMPORT_MESSAGES,
   importChunk,
+  importMessage,
+  importMessageKey,
   isImageLink,
   type MappedRow,
   mapRows,
   matchHeader,
   matchHeaders,
   parseBooleanCell,
+  parseVariantCell,
+  VARIANT_NAME,
 } from './import';
 
 describe('headers', () => {
@@ -67,6 +71,143 @@ describe('headers', () => {
     expect(columnId({ field: 'attribute', attributeKey: 'fabric', locale: 'en' })).toBe(
       'attribute:fabric:en',
     );
+  });
+});
+
+describe('stored messages', () => {
+  it('finds every problem again from its English words, with its values', () => {
+    for (const key of Object.keys(IMPORT_MESSAGES) as (keyof typeof IMPORT_MESSAGES)[]) {
+      const params = { max: 50, row: 7, key: 'fabric', reason: 'variants_sku_unique' };
+      const found = importMessageKey(importMessage(key, params));
+      expect(found?.key, key).toBe(key);
+    }
+    expect(importMessageKey('no attribute with the key fabric')).toEqual({
+      key: 'attributeUnknown',
+      params: { key: 'fabric' },
+    });
+    expect(importMessageKey('something else')).toBeNull();
+  });
+});
+
+describe('variant columns', () => {
+  const refs = (headers: string[], rows?: string[][]) =>
+    matchHeaders(headers, { defaultLocale: 'bn', ...(rows ? { rows } : {}) }).map(
+      (r) => r && columnId(r) + (r.name ? `=${r.name}` : ''),
+    );
+
+  it('reads "Size" and "Color" headers as options, in the slots left free', () => {
+    expect(refs(['Name', 'Size', 'Colour (en)', 'রং', 'Length'])).toEqual([
+      'title:bn',
+      'option1Value:bn=Size',
+      'option2Value:en=Colour',
+      'option3Value:bn=রং',
+      null,
+    ]);
+    expect(refs(['Option1 name', 'Option1 value', 'Size'])).toEqual([
+      'option1Name:bn',
+      'option1Value:bn',
+      'option2Value:bn=Size',
+    ]);
+    expect(refs(['Variant', 'Product ID'])).toEqual(['variant', 'group']);
+  });
+
+  it('guesses unnamed size and colour columns from their values, not numbers', () => {
+    const rows = [
+      ['ক', 'M, L', 'Red', '12', 'x'],
+      ['খ', 'XXL', 'off white', '4', 'y'],
+      ['গ', '4Y', 'নীল', '8', 'z'],
+    ];
+    expect(refs(['Name', '', 'Shade it', 'Qty?', 'Note'], rows)).toEqual([
+      'title:bn',
+      'option1Value:bn=সাইজ',
+      'option2Value:bn=Shade it',
+      null,
+      null,
+    ]);
+  });
+
+  it('names an option after its header, only on rows with a value', () => {
+    const header = ['Name', 'Size', 'Variant'];
+    const mapped = mapRows(
+      [
+        ['ক', 'M', 'Red'],
+        ['খ', '', ''],
+      ],
+      matchHeaders(header, { defaultLocale: 'en' }),
+      header,
+    );
+    expect(mapped).toEqual([
+      {
+        'title:en': 'ক',
+        'option1Value:en': 'M',
+        'option1Name:en': 'Size',
+        variant: 'Red',
+        [VARIANT_NAME]: 'Variant',
+      },
+      { 'title:en': 'খ', 'option1Value:en': '', variant: '' },
+    ]);
+  });
+
+  it('reads "Name: value" variant cells', () => {
+    expect(parseVariantCell('Size: M / Color: Red', 'Variant')).toEqual([
+      { name: 'Size', value: 'M' },
+      { name: 'Color', value: 'Red' },
+    ]);
+    expect(parseVariantCell('size=M, L; colour = Navy Blue', 'Variant')).toEqual([
+      { name: 'size', value: 'M, L' },
+      { name: 'colour', value: 'Navy Blue' },
+    ]);
+    expect(parseVariantCell('XL', 'সাইজ')).toEqual([{ name: 'সাইজ', value: 'XL' }]);
+    expect(parseVariantCell('  ', 'Variant')).toEqual([]);
+  });
+
+  it('makes one variant per listed value, both languages together, codes left out', () => {
+    const rows: MappedRow[] = [
+      {
+        'title:en': 'Tee',
+        'option1Name:en': 'Size',
+        'option1Value:en': 'S, M',
+        'option1Name:bn': 'সাইজ',
+        'option1Value:bn': 'ছোট, মাঝারি',
+        variant: 'Color: Red | Blue',
+        sku: 'TEE',
+        price: '300',
+      },
+    ];
+    const { products, errors, warnings } = dryRunImport(rows, { defaultLocale: 'en' });
+    expect(errors).toEqual([]);
+    expect(products[0]?.options.map((o) => o.name)).toEqual([
+      { en: 'Size', bn: 'সাইজ' },
+      { en: 'Color' },
+    ]);
+    expect(products[0]?.variants.map((v) => [v.values, v.sku])).toEqual([
+      [[{ en: 'S', bn: 'ছোট' }, { en: 'Red' }], null],
+      [[{ en: 'S', bn: 'ছোট' }, { en: 'Blue' }], null],
+      [[{ en: 'M', bn: 'মাঝারি' }, { en: 'Red' }], null],
+      [[{ en: 'M', bn: 'মাঝারি' }, { en: 'Blue' }], null],
+    ]);
+    expect(warnings.map((w) => [w.column, w.key])).toEqual([['sku', 'listedCodes']]);
+  });
+
+  it('refuses a fourth option and more variants than a product may have', () => {
+    const fourth = dryRunImport(
+      [
+        {
+          'title:en': 'A',
+          'option1Value:en': 'a',
+          'option1Name:en': 'One',
+          variant: 'Two: b / Three: c / Four: d',
+          price: '1',
+        },
+      ],
+      { defaultLocale: 'en' },
+    );
+    expect(fourth.errors.map((e) => [e.column, e.key])).toEqual([['variant', 'tooManyOptions']]);
+    const many = Array.from({ length: 101 }, (_, i) => `v${i}`).join(', ');
+    const tooMany = dryRunImport([{ 'title:en': 'B', variant: many, price: '1' }], {
+      defaultLocale: 'en',
+    });
+    expect(tooMany.errors.map((e) => e.key)).toEqual(['tooManyVariants']);
   });
 });
 
@@ -281,7 +422,7 @@ describe('dryRunImport', () => {
 
   it('reports errors per row and leaves the whole product out', () => {
     const rows: MappedRow[] = [
-      { ...shirt[0], price: 'free', stock: '-1', trackInventory: 'maybe' },
+      { ...shirt[0], price: '12x', stock: '-1', trackInventory: 'maybe' },
       { ...shirt[1], 'title:bn': 'অন্য নাম', sku: 'CS-M' },
     ];
     const { products, errors, skippedRows } = dryRunImport(rows, { defaultLocale: 'bn' });
@@ -289,8 +430,8 @@ describe('dryRunImport', () => {
     expect(skippedRows).toBe(2);
     expect(errors.map((e) => [e.row, e.column, e.code])).toEqual([
       [2, 'price', 'invalid'],
-      [2, 'trackInventory', 'invalid'],
       [2, 'stock', 'invalid'],
+      [2, 'trackInventory', 'invalid'],
       [3, 'title:bn', 'conflict'],
       [3, 'sku', 'duplicate'],
     ]);
@@ -314,7 +455,7 @@ describe('dryRunImport', () => {
     ]);
   });
 
-  it('refuses several rows without options, duplicate combinations and a missing price', () => {
+  it('refuses several rows without options and duplicate combinations', () => {
     const rows: MappedRow[] = [
       { handle: 'x', 'title:en': 'X', price: '10' },
       { handle: 'x', price: '20' },
@@ -326,20 +467,71 @@ describe('dryRunImport', () => {
         price: '1',
       },
       { handle: 'y', 'option1Value:en': 'm', price: '1' },
-      { handle: 'z', 'title:en': 'Z' },
     ];
     const { products, errors } = dryRunImport(rows, { defaultLocale: 'en' });
     expect(products).toEqual([]);
     expect(errors.map((e) => [e.row, e.column, e.message])).toEqual([
       [3, 'handle', 'a product with several rows needs options'],
       [5, 'values', 'duplicate combination'],
-      [6, 'price', 'a price is needed'],
     ]);
+  });
+
+  it('imports a product without a price as a draft at 0, and says so (D1)', () => {
+    const rows: MappedRow[] = [
+      { 'title:en': 'Blank', price: '', status: 'active' },
+      { 'title:en': 'Inbox', price: 'inbox' },
+      { 'title:en': 'Zero', price: '0' },
+      { 'title:en': 'Dash', price: '-' },
+      { 'title:en': 'Typo', price: '1o0' },
+      {
+        'title:en': 'Half',
+        'option1Name:en': 'Size',
+        'option1Value:en': 'M',
+        price: '500',
+      },
+      { 'title:en': 'Half', 'option1Value:en': 'L', price: '' },
+    ];
+    const { products, errors, warnings } = dryRunImport(rows, {
+      defaultLocale: 'en',
+      status: 'active',
+    });
+    expect(
+      products.map((p) => [p.translations.en?.title, p.status, p.variants.map((v) => v.price)]),
+    ).toEqual([
+      ['Blank', 'draft', [0]],
+      ['Inbox', 'draft', [0]],
+      ['Zero', 'draft', [0]],
+      ['Dash', 'draft', [0]],
+      ['Half', 'draft', [50_000, 0]],
+    ]);
+    expect(warnings.map((w) => [w.row, w.column, w.key])).toEqual([
+      [2, 'price', 'noPrice'],
+      [3, 'price', 'noPrice'],
+      [4, 'price', 'noPrice'],
+      [5, 'price', 'noPrice'],
+      [8, 'price', 'noPrice'],
+    ]);
+    // Text with digits that isn't a price is a mistake, not a missing price.
+    expect(errors.map((e) => [e.row, e.key])).toEqual([[6, 'notPrice']]);
+  });
+
+  it('gives new products the chosen status, and the file’s status wins (D2)', () => {
+    const rows: MappedRow[] = [
+      { 'title:en': 'A', price: '10' },
+      { 'title:en': 'B', price: '10', status: 'draft' },
+    ];
+    const chosen = dryRunImport(rows, { defaultLocale: 'en', status: 'active' }).products;
+    expect(chosen.map((p) => [p.status, p.statusGiven])).toEqual([
+      ['active', false],
+      ['draft', true],
+    ]);
+    const plain = dryRunImport(rows, { defaultLocale: 'en' }).products;
+    expect(plain.map((p) => p.status)).toEqual(['draft', 'draft']);
   });
 
   it('gives each problem a key for the admin’s own words', () => {
     const rows: MappedRow[] = [
-      { handle: 'a', 'title:bn': 'ক', price: 'abc', tags: 'x'.repeat(60) },
+      { handle: 'a', 'title:bn': 'ক', price: '1o0', tags: 'x'.repeat(60) },
       { handle: 'b', 'title:bn': 'খ', price: '10', sku: 'B 1' },
       { handle: 'c', 'title:bn': 'গ', price: '10', sku: 'B-1' },
       { handle: 'd', 'title:bn': 'ঘ', price: '10', sku: 'B-1' },
@@ -403,15 +595,49 @@ describe('dryRunImport', () => {
       { 'title:bn': 'শাড়ি', price: '1800', 'option1Name:bn': 'রং', 'option1Value:bn': 'লাল' },
       { 'title:bn': 'শাড়ি', price: '1800', 'option1Value:bn': 'নীল' },
       { price: '1900', 'option1Value:bn': 'সবুজ' },
-      { 'title:bn': 'শাড়ি', price: '500' },
       { 'title:bn': 'পাঞ্জাবি', price: '950', 'option1Name:bn': 'সাইজ', 'option1Value:bn': 'এম' },
+      { 'title:bn': 'শাড়ি', price: '1800', 'option1Value:bn': 'কালো' },
     ];
     const { products, errors } = dryRunImport(rows, { defaultLocale: 'bn' });
     expect(errors).toEqual([]);
     expect(products.map((p) => [p.handle, p.variants.length])).toEqual([
-      ['row-2', 3],
+      ['row-2', 4],
       ['row-5', 1],
-      ['row-6', 1],
+    ]);
+  });
+
+  it('flags rows with the same name and no variants, unless each has its own SKU', () => {
+    const rows: MappedRow[] = [
+      { 'title:en': 'Panjabi', price: '10' },
+      { 'title:en': 'Saree', price: '10' },
+      { 'title:en': ' panjabi ', price: '12' },
+      { 'title:en': 'Tee', price: '5', sku: 'T-1' },
+      { 'title:en': 'Tee', price: '6', sku: 'T-2' },
+    ];
+    const { products, errors } = dryRunImport(rows, { defaultLocale: 'en' });
+    expect(errors.map((e) => [e.row, e.column, e.key, e.params])).toEqual([
+      [4, 'title:en', 'sameName', { row: 2 }],
+    ]);
+    expect(products.map((p) => [p.handle, p.variants[0]?.sku])).toEqual([
+      ['row-3', null],
+      ['row-5', 'T-1'],
+      ['row-6', 'T-2'],
+    ]);
+  });
+
+  it('groups rows by a product group ID, which never becomes the URL', () => {
+    const rows: MappedRow[] = [
+      { group: '10', 'title:en': 'Panjabi', variant: 'Size: M', price: '10' },
+      { group: '11', 'title:en': 'Saree', price: '20' },
+      { group: '10', 'title:en': 'Panjabi', variant: 'Size: L', price: '10' },
+    ];
+    const { products, errors } = dryRunImport(rows, { defaultLocale: 'en' });
+    expect(errors).toEqual([]);
+    expect(
+      products.map((p) => [p.handle, p.options.map((o) => o.name.en), p.variants.length]),
+    ).toEqual([
+      ['row-2', ['Size'], 2],
+      ['row-3', [], 1],
     ]);
   });
 

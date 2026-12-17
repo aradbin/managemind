@@ -27,6 +27,17 @@ export function findHeaderRow(
   return best;
 }
 
+/** A row with nothing in it: imports skip it, and keep counting it for row numbers. */
+export const isBlankRow = (cells: readonly unknown[]): boolean =>
+  cells.every((cell) => !String(cell ?? '').trim());
+
+/** The table without the blank rows at its end (a CSV's last newline, Excel's empty rows). */
+export function dropTrailingBlankRows<T extends readonly unknown[]>(table: readonly T[]): T[] {
+  let end = table.length;
+  while (end > 0 && isBlankRow(table[end - 1] ?? [])) end--;
+  return table.slice(0, end);
+}
+
 /** A table read from its header row: the header, the rows below it, and the sheet row of the first. */
 export function fromHeaderRow(
   table: readonly (readonly unknown[])[],

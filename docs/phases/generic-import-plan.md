@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Step 1 (§4.1) is built (Dec 17); step 2 is next.
+- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1 and 2 (§4.1, §4.2) are built (Dec 17); faster imports (§4.3) are next.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -94,7 +94,26 @@ Each step is one PR with its tests. Estimates are the agent's guesses.
 - **F4:** when both prices are present and the compare-at price is the lower one, swap them and warn, instead of rejecting.
 - **F10:** errors carry a code and parameters, and the admin renders them from i18n in Bangla or English. The column shows as the user's own header.
 
-### 4.2 Variants and re-imports the way sellers write them (2–3 days)
+### 4.2 Variants and re-imports the way sellers write them (2–3 days) — built Dec 17
+
+**What was built:**
+- **Variant columns.** "Size", "Color", "রং", "সাইজ", "কালার" and similar headers become an option named after the header, in the option slots the file's own "Option1 value" columns leave free (`VARIANT_NAME_ALIASES`, `optionHeader`, `matchHeaders`). A column with no known header whose values are sizes (S–XXL, "Free size", "4Y") or colours (English and Bangla) is guessed the same way. `mapRows` now takes the headers, to name the options.
+- **"Variant" column** (`variant`, `variation`, `options`, `ভ্যারিয়েন্ট`): "Size: M / Color: Red" splits into options (`parseVariantCell`); a plain value is one option named after the column.
+- **Lists in one cell:** "M, L, XL" (also `،`, `;`, `|`; not `/`) gives one variant per value, every combination across options; a second language's labels go along when they list as many. The row's SKU and barcode are left out, and its stock left empty, each with a warning. Over 3 options or 100 variants is an error.
+- **Grouping:** handle, then **product group ID** (`product id`, `parent`, `parent sku`, `group`…; never becomes a URL), then the **same name anywhere in the file** (case and spaces aside), then a nameless row with a variant continues the one above. Same-name rows with no variants are an error ("the same name as row N"), unless each has its own SKU: then they're different products that share a name.
+- **Match by name on the server:** a product with no handle and no SKU updates the store's product with that name (not archived). A name two of the store's products share is an error on that row. `lookupProducts` and `existingProduct` in `core/imports/service.ts` serve both the job and the new `POST /v1/admin/imports/match`, which the wizard calls after the check (1,000 products a call) to show "X new, Y updated" and how many names are ambiguous.
+- **Publish choice (D2):** the wizard asks, Publish preselected; the dry run takes it as `status`. Products carry `statusGiven`: without a Status column an existing product keeps its status, and the choice applies to new ones only.
+- **No price (D1):** a blank price, a word with no digits ("inbox", "call", "-") or 0 imports the variant at ৳0 with a warning, and an active product becomes a draft. Text with digits that isn't a price ("1o0") is still an error. The product list has a "Needs a price" filter (`noPrice`: a live variant at ৳0), and a finished import links to it when there are any.
+- **Publish rule on the server (F9):** a product that would be active with no variant above ৳0, or with an imported variant at ৳0, is saved as a draft and the job records a warning (code `warning`, not counted as failed). The job screen lists warnings apart from errors.
+- **Server errors in Bangla (from §4.1):** every row error the job writes uses an `IMPORT_MESSAGES` text; `importMessageKey` finds the key and values again from the stored words, so the admin shows its own Bangla or English.
+
+**Also fixed:** CSV files kept blank lines out, so rows after a blank line were numbered one too low in problems; they're kept now, and the customer, supplier and expense imports skip blank rows themselves (an .xlsx with a blank row used to give them a false "not a mobile number").
+
+**Tests:** FB4, FB5, FB8 and C2 pass, plus FB5b (Bangla headers and an unnamed colour column). With step 1, all 11 sample product sheets now import without matching columns by hand; FB9's Drive photos still need step 5 (§4.5) to download. API tests cover name matching, a shared name, a kept status, the server's publish rule, the match endpoint and the filter.
+
+**Checked in the browser:** a CSV with a shop name and blank row above the header, "M, L, XL" sizes, a Bangla colour column, "1450/-" and an "inbox" price. 3 products, 8 variants; "3 new" before importing and "0 new, 3 updated" on the second upload; the unpriced lehenga imported as a draft and listed under "Needs a price"; problems on the file's own row numbers.
+
+**Planned:**
 
 - **F2, variant columns:** a column can be mapped as "Variant: <its header>". The header is the option's name ("Size", "রং"), and each cell is a value. Up to 3 per file. The existing `Option1 name` / `Option1 value` columns keep working.
 - **Lists in one cell:** on a product's only row, "M, L, XL" makes one variant per value, combined across variant columns and capped at the store's variants-per-product limit. Price, cost and compare-at apply to each. Stock can't be split, so it's left empty with a warning.

@@ -12,6 +12,7 @@ import {
   parseSupplierRow,
   type RowIssue,
 } from '@managemind/shared/back-office';
+import { isBlankRow } from '@managemind/shared/spreadsheet';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { DropZone, ImportFrame, type Sample, SheetChoice } from '../components/import-frame';
@@ -60,6 +61,7 @@ export function SupplierImportPage() {
     parsed.rows.slice(0, BACK_OFFICE_IMPORT_LIMITS.rows).forEach((cells, i) => {
       // The row as the spreadsheet numbers it, below the header row.
       const row = parsed.firstRow + i;
+      if (isBlankRow(cells)) return;
       const r = parseSupplierRow(cells, columns, row);
       out.errors.push(...issues(row, r.errors));
       out.warnings.push(...issues(row, r.warnings));
@@ -136,6 +138,7 @@ export function ExpenseImportPage() {
     const list = (categories.data ?? []) as ImportCategory[];
     parsed.rows.slice(0, BACK_OFFICE_IMPORT_LIMITS.rows).forEach((cells, i) => {
       const row = parsed.firstRow + i;
+      if (isBlankRow(cells)) return;
       const r = parseExpenseRow(cells, columns, row, list, today);
       out.errors.push(...issues(row, r.errors));
       out.warnings.push(...issues(row, r.warnings));
