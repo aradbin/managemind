@@ -715,4 +715,13 @@ export const catalogEn = {
     'Google Drive didn’t give the photo. Share it with “Anyone with the link”.',
   'importProblem.photoUploadLost':
     'Its uploaded photo is missing. Add the photos and import again.',
+  'importProblem.customerPhone': 'This isn’t a Bangladeshi mobile number.',
+  'importProblem.customerName': 'A name is needed.',
+  'importProblem.customerEmail': 'This isn’t an email address, so it’s left out.',
+  'importProblem.customerArea':
+    'The area wasn’t found in the list, so the address is kept in the note. Couriers need the area: add an area or thana column, or write it in the address.',
+  'importProblem.customerNameDiffers':
+    'The same phone has the name {name} on row {row}; that name is kept.',
+  'importProblem.customerTooManyAddresses':
+    'This customer already has {max} addresses, so this one is left out.',
 } as const;

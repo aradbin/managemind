@@ -126,6 +126,19 @@ describe('remembered matchings', () => {
     expect(recallMapping('store-a', 'products', ['Name', 'Dam'])).toBeNull();
   });
 
+  it('keeps a customer import’s matching, checked by the customer fields', () => {
+    const isField = (c: unknown): c is 'name' | 'phone' => c === 'name' || c === 'phone';
+    rememberMapping('store-a', 'customers', ['Nam', 'Mobile', 'Date'], ['name', 'phone', null]);
+    expect(recallMapping('store-a', 'customers', ['nam', 'mobile', 'date'], isField)).toEqual([
+      'name',
+      'phone',
+      null,
+    ]);
+    // A product import's matching isn't a customer import's.
+    rememberMapping('store-a', 'customers', ['X'], [{ field: 'price' }]);
+    expect(recallMapping('store-a', 'customers', ['X'], isField)).toBeNull();
+  });
+
   it('keeps the 20 most recent, and ignores what it can’t trust', () => {
     for (let i = 0; i < 25; i++) rememberMapping('s', 'products', [`h${i}`], [{ field: 'price' }]);
     expect(recallMapping('s', 'products', ['h0'])).toBeNull();

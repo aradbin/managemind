@@ -7,7 +7,7 @@ import { ImageOff } from 'lucide-react';
 import { useState } from 'react';
 import { useLocale } from '../i18n';
 import { formatPrice } from '../lib/catalog';
-import { type Choice, problemCell, problemText, type RowError } from '../lib/import-mapping';
+import { problemText, type RowError } from '../lib/import-mapping';
 import { StatusBadge } from './ui/badge';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -131,18 +131,17 @@ const FIXABLE = 50;
  */
 export function FixProblems({
   problems,
-  choices,
+  locate,
   rows,
-  firstRow,
   label,
   edited,
   onEdit,
   onCheck,
 }: {
   problems: readonly RowError[];
-  choices: readonly Choice[];
+  /** The cell a problem is about, in `rows`, or null when no cell can fix it. */
+  locate: (problem: { row: number; column: string }) => { row: number; col: number } | null;
   rows: readonly (readonly string[])[];
-  firstRow: number;
   label: (column: string) => string;
   edited: boolean;
   onEdit: (row: number, col: number, value: string) => void;
@@ -159,7 +158,7 @@ export function FixProblems({
       <ul className="flex max-h-[28rem] flex-col divide-y divide-border overflow-auto rounded-md border border-border">
         {shown.map((p, i) => {
           const column = p.column ?? p.field ?? '';
-          const cell = problemCell({ row: p.row, column }, choices, rows, firstRow);
+          const cell = locate({ row: p.row, column });
           const id = `fix-${i}`;
           return (
             <li key={`${p.row}-${column}-${i}`} className="flex flex-col gap-1.5 p-3 text-sm">

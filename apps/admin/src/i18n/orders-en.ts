@@ -427,18 +427,38 @@ export const ordersEn = {
   'customer.addressLabelHint': 'Home, Office…',
   'customer.makeDefault': 'Use this address by default',
 
-  'customerImport.intro':
-    'Add or update customers from a spreadsheet. Customers are matched by phone; a WooCommerce customer export works as it is.',
   'customerImport.title': 'Import customers',
-  'customerImport.columns':
-    'Columns are recognized in English or Bangla: name (or first and last name), phone, email, address, area, district, tags, note.',
   'customerImport.notAllowed': 'Your role can’t import customers.',
   'customerImport.rows': '{count} rows',
-  'customerImport.found': 'Columns found: {columns}',
   'customerImport.missing': 'The file needs a phone column and a name column.',
   'customerImport.tooMany': 'A file can have at most {count} rows. Split it and import each part.',
   'customerImport.summary':
     '{valid} customers ready · {errors} rows with problems are left out · {warnings} warnings',
+  'customerImport.intro':
+    'Add or update customers from a spreadsheet or your order sheet. Customers are matched by phone; rows with the same phone become one customer with each address. A WooCommerce customer export works as it is.',
+  'customerImport.columns':
+    'Columns are recognised in English, Bangla or Banglish: name, phone, address (a whole address in one cell works), area, district, email, tags, note. An order sheet (date, name, phone, address, product, amount) works too.',
+  'customerImport.orderSheet':
+    'This looks like an order sheet. Its customers are imported now, matched by phone; the orders themselves can be imported once order history is available.',
+  'customerImport.orderColumn': 'An order column: left out for now.',
+  'customerImport.combined':
+    '{count} rows had the phone of an earlier row and were added to that customer.',
+  'customerImport.preview': 'How the first customers will be kept',
+  'customerImport.noAddress': 'No address',
+  'customerImport.field.name': 'Name',
+  'customerImport.field.firstName': 'First name',
+  'customerImport.field.lastName': 'Last name',
+  'customerImport.field.phone': 'Mobile number',
+  'customerImport.field.email': 'Email',
+  'customerImport.field.address': 'Address',
+  'customerImport.field.address2': 'Address line 2',
+  'customerImport.field.area': 'Area or thana',
+  'customerImport.field.district': 'District',
+  'customerImport.field.division': 'Division',
+  'customerImport.field.tags': 'Tags',
+  'customerImport.field.note': 'Note',
+  'customerImport.field.addresses': 'Addresses',
+  'customerImport.processed': '{processed} of {total} customers done.',
   'customerImport.start': 'Import {count} customers',
   'import.seeCustomers': 'See the customers',
 

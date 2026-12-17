@@ -422,19 +422,39 @@ export const ordersBn: Record<keyof typeof ordersEn, string> = {
   'customer.addressLabelHint': 'বাসা, অফিস…',
   'customer.makeDefault': 'এই ঠিকানাটি মূল হিসেবে ব্যবহার করুন',
 
-  'customerImport.intro':
-    'স্প্রেডশিট থেকে ক্রেতা যোগ বা হালনাগাদ করুন। ফোন নম্বর দিয়ে ক্রেতা মেলানো হয়; WooCommerce-এর ক্রেতা এক্সপোর্ট যেমন আছে তেমনই চলে।',
   'customerImport.title': 'গ্রাহক ইমপোর্ট',
-  'customerImport.columns':
-    'কলামের নাম বাংলা বা ইংরেজিতে চেনা যায়: নাম (বা নামের প্রথম ও শেষ অংশ), ফোন, ইমেইল, ঠিকানা, এলাকা, জেলা, ট্যাগ, নোট।',
   'customerImport.notAllowed': 'আপনার ভূমিকায় ক্রেতা ইমপোর্ট করা যায় না।',
   'customerImport.rows': '{count}টি সারি',
-  'customerImport.found': 'পাওয়া কলাম: {columns}',
   'customerImport.missing': 'ফাইলে একটি ফোন কলাম আর একটি নাম কলাম লাগবে।',
   'customerImport.tooMany':
     'একটি ফাইলে সর্বোচ্চ {count}টি সারি থাকতে পারে। ভাগ করে প্রতিটি অংশ ইমপোর্ট করুন।',
   'customerImport.summary':
     '{valid} জন ক্রেতা প্রস্তুত · সমস্যার {errors}টি সারি বাদ যাবে · {warnings}টি সতর্কতা',
+  'customerImport.intro':
+    'স্প্রেডশিট বা আপনার অর্ডারের শিট থেকে ক্রেতা যোগ বা হালনাগাদ করুন। ফোন নম্বর দিয়ে ক্রেতা মেলানো হয়; একই ফোনের সারিগুলো প্রতিটি ঠিকানা সহ একজন ক্রেতা হয়। WooCommerce-এর ক্রেতা এক্সপোর্ট যেমন আছে তেমনই চলে।',
+  'customerImport.columns':
+    'কলামের নাম বাংলা, ইংরেজি বা বাংলিশে চেনা যায়: নাম, ফোন, ঠিকানা (এক ঘরে পুরো ঠিকানাও চলে), এলাকা, জেলা, ইমেইল, ট্যাগ, নোট। অর্ডারের শিটও (তারিখ, নাম, ফোন, ঠিকানা, পণ্য, টাকা) চলে।',
+  'customerImport.orderSheet':
+    'এটি অর্ডারের শিট মনে হচ্ছে। এর ক্রেতারা এখন ফোন নম্বর দিয়ে মিলিয়ে ইমপোর্ট হবে; অর্ডারের ইতিহাস চালু হলে অর্ডারগুলোও ইমপোর্ট করা যাবে।',
+  'customerImport.orderColumn': 'অর্ডারের কলাম: আপাতত বাদ থাকবে।',
+  'customerImport.combined':
+    '{count}টি সারিতে আগের কোনো সারির ফোন ছিল, তাই সেগুলো সেই ক্রেতার সঙ্গে যোগ হয়েছে।',
+  'customerImport.preview': 'প্রথম ক্রেতারা যেভাবে থাকবেন',
+  'customerImport.noAddress': 'ঠিকানা নেই',
+  'customerImport.field.name': 'নাম',
+  'customerImport.field.firstName': 'নামের প্রথম অংশ',
+  'customerImport.field.lastName': 'নামের শেষ অংশ',
+  'customerImport.field.phone': 'মোবাইল নম্বর',
+  'customerImport.field.email': 'ইমেইল',
+  'customerImport.field.address': 'ঠিকানা',
+  'customerImport.field.address2': 'ঠিকানার দ্বিতীয় লাইন',
+  'customerImport.field.area': 'এলাকা বা থানা',
+  'customerImport.field.district': 'জেলা',
+  'customerImport.field.division': 'বিভাগ',
+  'customerImport.field.tags': 'ট্যাগ',
+  'customerImport.field.note': 'নোট',
+  'customerImport.field.addresses': 'ঠিকানা',
+  'customerImport.processed': '{total} জন ক্রেতার মধ্যে {processed} জন হয়ে গেছে।',
   'customerImport.start': '{count} জন ক্রেতা ইমপোর্ট করুন',
   'import.seeCustomers': 'ক্রেতাদের দেখুন',
 

@@ -697,4 +697,11 @@ export const catalogBn: Record<keyof typeof catalogEn, string> = {
   'importProblem.facebookLink': 'ফেসবুকের ছবির লিংক কয়েক দিন পর কাজ করে না, তাই তাড়াতাড়ি ইমপোর্ট করুন।',
   'importProblem.driveNotShared': 'গুগল ড্রাইভ ছবিটি দেয়নি। “Anyone with the link” দিয়ে শেয়ার করুন।',
   'importProblem.photoUploadLost': 'এর আপলোড করা ছবিটি পাওয়া যাচ্ছে না। ছবিগুলো যোগ করে আবার ইমপোর্ট করুন।',
+  'importProblem.customerPhone': 'এটি বাংলাদেশি মোবাইল নম্বর নয়।',
+  'importProblem.customerName': 'একটি নাম লাগবে।',
+  'importProblem.customerEmail': 'এটি ইমেইল ঠিকানা নয়, তাই বাদ দেওয়া হয়েছে।',
+  'importProblem.customerArea':
+    'এলাকাটি তালিকায় পাওয়া যায়নি, তাই ঠিকানাটি নোটে রাখা হয়েছে। কুরিয়ারের জন্য এলাকা লাগে: এলাকা বা থানার কলাম যোগ করুন, অথবা ঠিকানায় লিখুন।',
+  'importProblem.customerNameDiffers': 'একই ফোনে {row} নম্বর সারিতে নাম {name}; সেই নামটিই রাখা হয়েছে।',
+  'importProblem.customerTooManyAddresses': 'এই ক্রেতার আগেই {max}টি ঠিকানা আছে, তাই এটি বাদ দেওয়া হয়েছে।',
 };

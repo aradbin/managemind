@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1–5 (§4.1–§4.5) are built (Dec 17); customers (§4.6) are next.
+- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1–6 (§4.1–§4.6) are built (Dec 17); order history (§4.7) is next.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -199,6 +199,24 @@ At 190 ms a trip that's about 7 minutes for 500 new products on the preview, fro
 - **F13** (the browser does the work) stays for now, because resizing in the Worker costs CPU. The page keeps saying to stay open, and continuing after a reload already works.
 
 ### 4.6 Customers (1–2 days)
+
+**Built (Dec 17).**
+
+- **Matching screen (F14):** the customer import has the product import's steps: each column with its first values and a menu of fields in plain words (Basic: name, mobile number, address, area or thana, district; More: first and last name, email, address line 2, division, tags, note). A field belongs to one column, so choosing it again moves it. A column of mobile numbers under a header we don't know is matched as the phone. The matching is remembered per store and file shape, as for products, and the file is checked only when the seller presses Check.
+- **Headers:** more English, Bangla and Banglish names (`kretar nam`, `mobile nambar`, `thikana`, `jela`, `recipient`, `যোগাযোগ`, `এরিয়া`…).
+- **The area found in a whole address:** a sheet with one address cell ("House 7, Road 3, Mirpur 10, Dhaka", "বাসা ১২, ধানমন্ডি ৮, ঢাকা") gets its area from the text (`matchPlaceInText`): the district it names, or the district column, and the last area of that district it names; a district's own-name area (Cumilla Sadar) only when no other is named. Without a district, only when every area named is the same one, so "4th tala, Mirpur" isn't taken for Tala in Satkhira. When nothing is found, the address stays in the note with a warning, as before. Bangla vowel signs are now kept when names are compared, which also makes Bangla area columns stricter and more exact.
+- **One customer a phone (F16):** rows with the same phone become one customer on the row it first appears (`groupCustomers`): its first name and email, every tag and note, and each address, up to 10, the first being the default when the customer has none. A different name on a later row, and an address past the tenth, are warnings on that row. The server groups a chunk the same way and inserts each address in order, after the customer's own, with one default and at most 10 (`processCustomerChunk`). Combined rows are no longer counted as failed.
+- **Order sheets:** a sheet with a phone column and order columns (date, product, quantity, amount, status, order number, delivery charge, in English, Bangla or Banglish) is recognised: the screen says its customers are imported now and its orders with order history (§4.7), and its order columns say "left out for now". Their header names also help find the header row.
+- **Fix in place and preview:** problems open as editable cells and are checked again (the fix list now takes a cell locator, so both imports share it); the first 6 customers are shown with each address, its area and district, and which is the default.
+- **In Bangla:** the customer problems have message keys, so the check and the job's problem list are worded in the seller's language with the file's column names; the job page says customers, not products.
+
+**Tests:** shared tests for addresses in one cell (English, Bangla, district column, Sadar, ambiguous), Banglish headers, the phone column guess, order sheets, grouping by phone and the 10-address limit; core test for a chunk with repeated phones (merged, both addresses, one default, the name warning); admin test for a remembered customer matching.
+
+**Checked in the browser:** an .xlsx order sheet with a title row and a blank row above the headers, English and Bangla one-cell addresses, a repeat buyer, a bad phone and an address with no area. The wizard found the header row, said it was an order sheet, matched name, mobile and address and left the order columns out. The check combined the repeat buyer into one customer with two addresses (Mirpur, the default, and Gulshan), found Dhanmondi in the Bangla address and Cumilla Sadar for "Kandirpar, Comilla", and the bad phone was fixed in place; all 5 customers imported as previewed. At 390 px the page fit the screen.
+
+**Not handled:** "Uttara" alone isn't matched, since the list has Uttara East and Uttara West; such an address stays in the note with a warning.
+
+**Planned:**
 
 - **F14:** the customer import gets the same matching screen and the Banglish header dictionary.
 - **F16:** rows with the same phone are one customer. Their different addresses are all kept (up to the 10 a customer can have), the first being the default, instead of the later rows being rejected.

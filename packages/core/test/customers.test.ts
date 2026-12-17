@@ -16,6 +16,7 @@ import {
   getCustomer,
   getImportJob,
   listCustomers,
+  listImportErrors,
   processImportChunk,
   startImport,
   systemActor,
@@ -164,8 +165,9 @@ describe('the customer import', () => {
     const sheet = [
       ['Old Name Updated', '01711000100', '', 'House 9', 'Dhanmondi', 'Dhaka', 'vip'],
       ['New One', '01711000101', 'new@example.test', 'Road 4', 'Kotwali', 'Chattogram', ''],
-      ['Twice', '01711000101', '', '', '', '', ''],
+      ['Twice', '01711000101', '', 'Shop 2', 'Panchlaish', 'Chattogram', 'wholesale'],
       ['Bad', '12345', '', '', '', '', ''],
+      ['Old Name Updated', '01711000100', '', 'Office 1', 'Gulshan', 'Dhaka', ''],
     ];
     const parsed = sheet.map((cells, i) => parseCustomerRow(cells, cols, i + 2));
     const rows = parsed.map((p) => p.customer).filter(Boolean);
@@ -188,14 +190,15 @@ describe('the customer import', () => {
       status: 'done',
       created: 1,
       updated: 1,
-      failed: 1,
+      failed: 0,
     });
     const found = await run(
       async (tx) =>
         (
           await tx.db.execute(sql`
           select c.phone, c.name, c.email, c.tags,
-                 (select count(*)::int from store.customer_addresses a where a.customer_id = c.id) as addresses
+                 (select json_agg(json_build_object('line', a.line, 'default', a.is_default) order by a.created_at, a.line)
+                    from store.customer_addresses a where a.customer_id = c.id) as addresses
             from store.customers c where c.phone in ('+8801711000100', '+8801711000101') order by c.phone`)
         ).rows,
     );
@@ -205,11 +208,25 @@ describe('the customer import', () => {
         name: 'Old Name Updated',
         email: 'old@example.test',
         tags: expect.arrayContaining(['old', 'vip']),
-        addresses: 1,
+        addresses: [
+          { line: 'House 9', default: true },
+          { line: 'Office 1', default: false },
+        ],
       },
-      // The later row with the same phone won; its address was empty.
-      { phone: '+8801711000101', name: 'Twice', email: null, tags: [], addresses: 0 },
+      // Rows with the same phone are one customer, with each address (§4.6).
+      {
+        phone: '+8801711000101',
+        name: 'New One',
+        email: 'new@example.test',
+        tags: ['wholesale'],
+        addresses: [
+          { line: 'Road 4', default: true },
+          { line: 'Shop 2', default: false },
+        ],
+      },
     ]);
+    const errors = await run((tx) => listImportErrors(tx, owner, job.id));
+    expect(errors.items.map((e) => [e.row, e.code])).toEqual([[4, 'name_differs']]);
   });
 
   it('needs customers.write', async () => {

@@ -53,6 +53,7 @@ import {
   type MenuItem,
   NEW_ATTRIBUTE,
   NEW_VARIANT,
+  problemCell,
   problemText,
   type RowError,
   recallMapping,
@@ -63,6 +64,7 @@ import {
 import { type Photos, PhotoUploadError, readPhotos, uploadPhotos } from '../lib/import-photos';
 import { lastStore } from '../lib/store';
 import { cn } from '../lib/utils';
+import { customerFieldLabel } from './customer-import';
 import { download, toCsv } from './export';
 
 const CHUNK = 10;
@@ -700,9 +702,8 @@ function MappingForm({
               </Notice>
               <FixProblems
                 problems={dry.errors}
-                choices={choices}
+                locate={(p) => problemCell(p, choices, rows, parsed.firstRow)}
                 rows={rows}
-                firstRow={parsed.firstRow}
                 label={label}
                 edited={edited}
                 onEdit={edit}
@@ -848,7 +849,10 @@ export function JobProgress({
   kind?: 'products' | 'customers';
 }) {
   const { t, locale } = useLocale();
-  const label = kind === 'products' ? (id: string) => columnLabel(id, locale) : undefined;
+  const label =
+    kind === 'products'
+      ? (id: string) => columnLabel(id, locale)
+      : (id: string) => customerFieldLabel(id, t);
   const queryClient = useQueryClient();
   const job = useQuery({
     queryKey: ['import', jobId],
@@ -923,7 +927,11 @@ export function JobProgress({
           value={j.status === 'images' || j.status === 'done' ? 100 : percent}
           aria-label={t('import.progress')}
         />
-        <p role="status">{t('import.processed', { processed: j.processed, total: j.total })}</p>
+        <p role="status">
+          {kind === 'customers'
+            ? t('customerImport.processed', { processed: j.processed, total: j.total })
+            : t('import.processed', { processed: j.processed, total: j.total })}
+        </p>
       </div>
       <p>{t('import.counts', { created: j.created, updated: j.updated, failed: j.failed })}</p>
       {j.status === 'failed' && (

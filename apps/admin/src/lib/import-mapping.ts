@@ -206,7 +206,7 @@ const STORAGE = 'mm.import-mappings';
 /** Matchings kept per store and kind of import: the most recent ones. */
 const KEEP = 20;
 
-type Saved = Record<string, { choices: Choice[]; at: number }>;
+type Saved = Record<string, { choices: unknown[]; at: number }>;
 
 /** The file's shape: its headers, case and spacing aside, in order. */
 export const headerSignature = (headers: readonly string[]) =>
@@ -230,11 +230,23 @@ export function recallMapping(
   store: string,
   kind: string,
   headers: readonly string[],
-): Choice[] | null {
+): Choice[] | null;
+export function recallMapping<T>(
+  store: string,
+  kind: string,
+  headers: readonly string[],
+  valid: (choice: unknown) => choice is T,
+): (T | null)[] | null;
+export function recallMapping(
+  store: string,
+  kind: string,
+  headers: readonly string[],
+  valid: (choice: unknown) => boolean = isRef,
+): unknown[] | null {
   const saved = readAll()[store]?.[`${kind}\u0000${headerSignature(headers)}`];
   if (!saved || !Array.isArray(saved.choices) || saved.choices.length !== headers.length)
     return null;
-  if (!saved.choices.every((c) => c === null || isRef(c))) return null;
+  if (!saved.choices.every((c) => c === null || valid(c))) return null;
   return saved.choices;
 }
 
@@ -243,7 +255,7 @@ export function rememberMapping(
   store: string,
   kind: string,
   headers: readonly string[],
-  choices: readonly Choice[],
+  choices: readonly unknown[],
 ): void {
   const all = readAll();
   const key = `${kind}\u0000${headerSignature(headers)}`;

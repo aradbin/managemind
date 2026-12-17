@@ -18,7 +18,12 @@ import {
   importMessage,
   stagedProduct,
 } from '@managemind/shared/catalog/import';
-import { type ImportCustomer, importCustomer } from '@managemind/shared/orders/customer-import';
+import {
+  ADDRESSES_PER_CUSTOMER,
+  groupCustomers,
+  type ImportCustomer,
+  importCustomer,
+} from '@managemind/shared/orders/customer-import';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Actor, auditActor, authorize, systemActor } from '../access';
@@ -973,7 +978,7 @@ async function writeAttributes(
  * from the start (the lesson of Phase 2's product imports, phase-2-report §3):
  * one upsert for the customers and one insert for their new addresses. An
  * existing customer keeps an email it has unless the file brings one, and
- * gains the file's tags.
+ * gains the file's tags and addresses (up to 10; generic-import-plan §4.6).
  */
 async function processCustomerChunk(
   tx: TenantTx,
@@ -982,32 +987,33 @@ async function processCustomerChunk(
   list: unknown[],
 ): Promise<ImportMessage | null> {
   const errors: ImportError[] = [];
-  const byPhone = new Map<string, ImportCustomer>();
+  const valid: ImportCustomer[] = [];
   for (const [i, raw] of list.entries()) {
     const parsed = importCustomer.safeParse(raw);
-    if (!parsed.success) {
-      const row = (raw as { row?: unknown })?.row;
-      const issue = parsed.error.issues[0];
-      errors.push({
-        row: typeof row === 'number' ? row : i + 1,
-        field: issue?.path.join('.') ?? '',
-        code: 'invalid',
-        message: issue?.message ?? 'invalid customer',
-      });
+    if (parsed.success) {
+      valid.push(parsed.data);
       continue;
     }
-    const earlier = byPhone.get(parsed.data.phone);
-    if (earlier) {
-      errors.push({
-        row: earlier.row,
-        field: 'phone',
-        code: 'duplicate',
-        message: `the same phone is on row ${parsed.data.row}, which was used`,
-      });
-    }
-    byPhone.set(parsed.data.phone, parsed.data);
+    const row = (raw as { row?: unknown })?.row;
+    const issue = parsed.error.issues[0];
+    errors.push({
+      row: typeof row === 'number' ? row : i + 1,
+      field: issue?.path.join('.') ?? '',
+      code: 'invalid',
+      message: issue?.message ?? 'invalid customer',
+    });
   }
-  const rows = [...byPhone.values()];
+  // The browser sends one customer a phone (F16); a chunk that doesn't is grouped the same way.
+  const grouped = groupCustomers(valid);
+  errors.push(
+    ...grouped.warnings.map((w) => ({
+      row: w.row,
+      field: w.field,
+      code: w.code,
+      message: w.message,
+    })),
+  );
+  const rows = grouped.customers;
   let created = 0;
   let updated = 0;
   if (rows.length) {
@@ -1024,20 +1030,30 @@ async function processCustomerChunk(
       returning (xmax = 0) as inserted`);
     created = written.filter((w) => w.inserted).length;
     updated = written.length - created;
-    const addresses = rows
-      .filter((r) => r.address)
-      .map((r) => ({ phone: r.phone, name: r.name, ...r.address }));
+    const addresses = rows.flatMap((r) =>
+      r.addresses.map((a, n) => ({ phone: r.phone, name: r.name, n, ...a })),
+    );
     if (addresses.length) {
+      // In the file's order, after the customer's own: the first is the
+      // default when it has none, and at most 10 in all.
       await tx.db.execute(sql`
+        with x as (
+          select c.id as customer_id, x.name, x.phone, x."divisionId", x."districtId", x."areaId", x.line, x.n
+            from jsonb_to_recordset(${JSON.stringify(addresses)}::jsonb)
+              as x(phone text, name text, "divisionId" smallint, "districtId" smallint, "areaId" int, line text, n int)
+            join store.customers c on c.phone = x.phone and c.deleted_at is null
+           where not exists (select 1 from store.customer_addresses a
+                              where a.customer_id = c.id and a.area_id = x."areaId" and a.line = x.line)
+        ), ranked as (
+          select x.*,
+                 (select count(*) from store.customer_addresses a where a.customer_id = x.customer_id)::int as had,
+                 (row_number() over (partition by x.customer_id order by x.n))::int as k
+            from x
+        )
         insert into store.customer_addresses (customer_id, name, phone, division_id, district_id, area_id, line, is_default)
-        select c.id, x.name, x.phone, x."divisionId", x."districtId", x."areaId", x.line,
-               not exists (select 1 from store.customer_addresses a where a.customer_id = c.id)
-          from jsonb_to_recordset(${JSON.stringify(addresses)}::jsonb)
-            as x(phone text, name text, "divisionId" smallint, "districtId" smallint, "areaId" int, line text)
-          join store.customers c on c.phone = x.phone and c.deleted_at is null
-         where not exists (select 1 from store.customer_addresses a
-                            where a.customer_id = c.id and a.area_id = x."areaId" and a.line = x.line)
-           and (select count(*) from store.customer_addresses a where a.customer_id = c.id) < 10`);
+        select customer_id, name, phone, "divisionId", "districtId", "areaId", line, had = 0 and k = 1
+          from ranked
+         where had + k <= ${ADDRESSES_PER_CUSTOMER}`);
     }
   }
   await recordErrors(tx, job.id, errors);
@@ -1050,7 +1066,7 @@ async function processCustomerChunk(
       processed: sql`least(${j.processed} + ${list.length}, ${j.total})`,
       created: sql`${j.created} + ${created}`,
       updated: sql`${j.updated} + ${updated}`,
-      failed: sql`${j.failed} + ${list.length - rows.length}`,
+      failed: sql`${j.failed} + ${list.length - valid.length}`,
       status: last ? 'done' : 'running',
       ...(last ? { finishedAt: sql`now()` } : {}),
       updatedAt: sql`now()`,
@@ -1066,7 +1082,7 @@ async function processCustomerChunk(
       kind: 'customers',
       created,
       updated,
-      failed: list.length - rows.length,
+      failed: list.length - valid.length,
     },
   });
   if (created) {

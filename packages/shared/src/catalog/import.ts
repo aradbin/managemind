@@ -745,6 +745,13 @@ export const IMPORT_MESSAGES = {
   facebookLink: 'a Facebook photo link: these stop working after a few days, so import soon',
   driveNotShared: 'Google Drive didn’t give the photo: share it with “Anyone with the link”',
   photoUploadLost: 'its uploaded photo is missing: add the photos and import again',
+  // Customer imports (generic-import-plan §4.6).
+  customerPhone: 'not a Bangladeshi mobile number',
+  customerName: 'a name is required',
+  customerEmail: 'not an email address; left out',
+  customerArea: 'the area did not match the list; the address is kept in the note',
+  customerNameDiffers: 'the same phone has the name {name} on row {row}; that name is kept',
+  customerTooManyAddresses: 'the customer already has {max} addresses; this one is left out',
 } as const;
 export type ImportMessageKey = keyof typeof IMPORT_MESSAGES;
 
