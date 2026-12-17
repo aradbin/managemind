@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **Planned.** The owner decided D1–D3 (§6) on Dec 17. Nothing is built yet.
+- Status: **Planned.** The owner decided D1–D3 (§6) on Dec 17 and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. D4–D6 are open. Nothing is built yet.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -24,7 +24,7 @@ Industry practice backs this: Shopify and Squarespace keep one import pipeline w
 - a title row or the shop's name above the header; several sheets in one file;
 - photos as Google Drive or Facebook links, pasted into the sheet, or sitting in a folder on the phone.
 
-No client has sent a real file yet. The test set in §4.7 is built from these patterns until real files arrive; each real file joins it.
+No client has sent a real file yet. The test set in §4.9 is built from these patterns until real files arrive; each real file joins it.
 
 ## 3. What fails today
 
@@ -45,7 +45,15 @@ Checked against the code on Dec 17. The probe ran our own sample file, a Shopify
 | F11 | The matching menu lists about 50 technical choices ("Option1 value (bn)") | `Mapping` in `import.tsx` |
 | F12 | About 50 minutes per 500 products on the Free plan, with chunks stopped for CPU | phase-2-report §3 |
 | F13 | The image step runs in the browser tab and accepts only direct image links | `ImageStep` in `import.tsx` |
-| F14 | The customer import has no matching screen and knows few headers | `apps/admin/src/pages/customer-import.tsx`, `packages/shared/src/orders/customer-import.ts` |
+| F14 | The customer import has no matching screen and knows few headers (`full_name` isn't one) | `apps/admin/src/pages/customer-import.tsx`, `packages/shared/src/orders/customer-import.ts` |
+| F15 | An attribute must exist before the import, and only a header written "Attribute: fabric" is recognised; a plain "Fabric" column has to be set up in settings first | `matchHeader`, `writeAttributes` |
+| F16 | A customer gets one address; a second row with the same phone is rejected as a duplicate | `processCustomerChunk` |
+| F17 | Orders can't be imported at all, so a moved store's reports, customer histories and order counts start at zero | no import |
+| F18 | Links to the old site's pages (Google results, Facebook posts) lead nowhere: redirects only cover slugs renamed inside managemind | `slug_redirects` in `packages/db/src/schema/catalog.ts` |
+
+**What can be imported today**, by kind of data: products, variants, brands, categories and tags (✓); attributes, images and stock (partly: F15, F13, main location only); customers (partly: F14, F16); suppliers with opening dues and past expenses (✓). Orders, returns, collections, related products, coupons, delivery zones, pages, staff and redirects can't be. Coupons, delivery zones, pages and staff are a handful of items and stay manual (§7).
+
+A probe on Dec 17 ran 11 typical product sheets and 3 customer sheets through today's code. No product sheet imports with the wizard's own matching: it never recognises a name column. With the best manual matching, 21 of 26 products and 21 of 33 variants come in, and 5 sheets lose data (sizes in one cell are dropped silently, rows per size, "1800/-" prices, unpriced products, "Size: M" cells). Two of the three customer sheets import; the third fails on `full_name`.
 
 ## 4. The steps
 
@@ -65,7 +73,8 @@ Each step is one PR with its tests. Estimates are the agent's guesses.
 
 - **F2, variant columns:** a column can be mapped as "Variant: <its header>". The header is the option's name ("Size", "রং"), and each cell is a value. Up to 3 per file. The existing `Option1 name` / `Option1 value` columns keep working.
 - **Lists in one cell:** on a product's only row, "M, L, XL" makes one variant per value, combined across variant columns and capped at the store's variants-per-product limit. Price, cost and compare-at apply to each. Stock can't be split, so it's left empty with a warning.
-- Rows that continue the product above (blank or repeated name) keep working as today, now with variant columns.
+- **"Name: value" cells:** a variant cell written "Size: M" or "Size: M / Color: Red", as custom stores export them, splits into option names and values.
+- Rows that continue the product above (blank or repeated name) keep working as today, now with variant columns. A parent or group ID column (`product_id`, `parent`) groups rows the way a handle does.
 - **F6, match by name:** with no handle and no SKU, a product matches an existing one by its name in the store's language (normalized), so importing again updates instead of duplicating. Two products in the file with the same name and no variants are flagged. The check step shows "X new, Y updated" before anything is sent. The server matches the same way, in `chunkContext`, so the dry run and the job agree.
 - **F7, D2:** the wizard asks "Publish now or keep as drafts?", with Publish preselected. A Status column in the sheet wins over the answer.
 - **F8, D1:** a product without a price is imported as a hidden draft at price 0, with a warning, and the products list can filter for "needs a price".
@@ -83,6 +92,7 @@ Each step is one PR with its tests. Estimates are the agent's guesses.
 - **Fix in place:** the failing rows open in an editable table; the seller corrects cells and checks again without changing the file.
 - **Paste:** cells copied from Google Sheets or Excel are accepted (tab-separated text), as well as a file.
 - **Remember the matching** per store, keyed by the file's headers, so the next file of the same shape needs no work.
+- **F15, attributes from plain columns:** a column the wizard can't place ("Fabric", "কাপড়", "Material") can be matched as "New attribute: <header>". The wizard asks its type (choice, several choices, number, text, yes/no), guessing from the values, and creates it before the job starts, as it already does for "Attribute: x" headers. An existing attribute is matched by its name in either language, not only by its key.
 - Works at phone width, which the E2E already covers for imports.
 
 ### 4.5 Photos (2–3 days)
@@ -95,11 +105,43 @@ Each step is one PR with its tests. Estimates are the agent's guesses.
 ### 4.6 Customers (1–2 days)
 
 - **F14:** the customer import gets the same matching screen and the Banglish header dictionary.
-- A typical Facebook order sheet (date, name, phone, address, product, amount) is recognised, and its customers are imported, matched by phone. Importing past orders is later work.
+- **F16:** rows with the same phone are one customer. Their different addresses are all kept (up to the 10 a customer can have), the first being the default, instead of the later rows being rejected.
+- A typical Facebook order sheet (date, name, phone, address, product, amount) is recognised, and its customers are imported, matched by phone. Its orders come in with §4.7.
 
-### 4.7 Throughout
+### 4.7 Order history (4–5 days)
 
-- **A test set of messy sheets** in `packages/shared` and the API test: Bangla, English and Banglish headers; one row per product with lists; continuation rows; title rows above the header; two price columns; no price; Drive links. Each step adds the cases it fixes.
+**F17.** Past orders come in as history: they count in reports and customer histories, and they change nothing else.
+
+**The files.** One row per order line, rows of an order sharing an order number; or one row per order with the products in a cell ("Cotton Panjabi x2, Silk Saree"). A Facebook order sheet without order numbers groups by date and phone. Columns: order number, date, customer name, phone, address, product, SKU, variant, quantity, unit price or line amount, delivery charge, discount, total, status, payment method, note. The same dictionary, guessing and matching screen as products (§4.1, §4.4).
+
+**What an imported order is:**
+
+- A normal order with `source` from the sheet (website, facebook, phone, walk-in) or `other`, the tag `imported`, and the job's ID in `metadata`.
+- **The customer** is matched or created by phone, as the customer import does, with the order's address.
+- **Lines** match a variant by SKU, then by product name and variant labels. A line that matches nothing follows D4.
+- **Status** from the sheet's words, in Bangla and English: delivered or completed → completed and paid (a COD order that was delivered was paid); cancelled → cancelled; returned → completed with a returned status; anything else (pending, shipped) → the owner's choice in the wizard, completed or left out, since an open order needs follow-up the import can't do.
+- **Totals** from the lines, the delivery charge and the discount. When the sheet's total disagrees by more than a taka, the row gets a warning and the sheet's total wins, as a rounding line.
+- **Cost** for profit: the sheet's cost if it has one, else the variant's current cost, marked as estimated.
+- **Numbers:** D5.
+
+**What it doesn't do:** no stock movements, no messages to customers or staff, no courier bookings, no promotion usage, no outbox events that trigger any of these, no Meta purchase events. The order service gets an import path that writes orders, lines and payments in batches and skips those effects, rather than calling `placeOrder`.
+
+**Afterwards:** `refreshSummaries` rebuilds the daily report tables for the imported dates, and the month-end stock values stay as they are. Re-importing the same sheet skips orders whose old number (or date, phone and total, without numbers) is already there, so a sheet can be sent again after fixing its errors.
+
+**Limits:** 20,000 orders a file, in the same job and chunk machinery (`import_jobs.kind` gains `orders`). Returns and refunds aren't imported beyond the status.
+
+### 4.8 Redirects from old URLs (1–2 days)
+
+**F18.** Custom-store clients have old product and category links in Google and on Facebook.
+
+- **An "Old URL" column** in the product import (and categories, through their own small sheet) records the old path for the product.
+- **A sheet of old → new links** covers anything else (pages, campaigns).
+- A new `url_redirects` table (old path → product, category or path) beside `slug_redirects`, checked by the storefront only when a page isn't found, so it costs nothing on normal pages. A 301 to the current URL, so a later slug change doesn't break it.
+- The import accepts full URLs and keeps the path and query, since the old domain points at the store once it moves.
+
+### 4.9 Throughout
+
+- **A test set of messy sheets** in `packages/shared` and the API test: Bangla, English and Banglish headers; one row per product with lists; continuation rows; title rows above the header; two price columns; no price; Drive links; "Size: M" cells; customer lists with repeated phones; order sheets with and without order numbers, with unmatched products and with every status word. Each step adds the cases it fixes.
 - The E2E imports one Facebook-style sheet through the wizard at phone width.
 
 ## 5. Order
@@ -110,8 +152,10 @@ Each step is one PR with its tests. Estimates are the agent's guesses.
 4. §4.4 Matching and fixing
 5. §4.5 Photos
 6. §4.6 Customers
+7. §4.7 Order history
+8. §4.8 Redirects
 
-Making files import at all comes first. Speed comes before the screens, so a seller's first import of a few hundred products takes minutes (D3).
+Making files import at all comes first. Speed comes before the screens, so a seller's first import of a few hundred products takes minutes (D3). Orders follow customers, which they depend on (D6).
 
 ## 6. Decisions
 
@@ -119,13 +163,20 @@ Making files import at all comes first. Speed comes before the screens, so a sel
 | --- | --- | --- |
 | D1 | A product with no price | Imported as a hidden draft at price 0, with a warning and a "needs a price" filter. Publishing stays blocked until it has a price above zero |
 | D2 | Publish status of imported products | The wizard asks, with Publish preselected. Products that can't be published stay drafts. A Status column wins |
-| D3 | Order of work | §5: recognise, variants and re-imports, speed, screens, photos, customers |
+| D3 | Order of work | §5: recognise, variants and re-imports, speed, screens, photos, customers. Orders and redirects were added after it |
+
+Open:
+
+| # | Question | Agent's recommendation |
+| --- | --- | --- |
+| D4 | An old order's line whose product no longer exists (every order line must point to a variant) | Create one archived product per unmatched item name, holding the line's title and price. Archived products don't count against the plan's product limit, and reports keep the item's name. The alternative, lines without a variant, changes a not-null column that many queries rely on |
+| D5 | Numbers of imported orders (order numbers are unique per store) | Keep the old number in `metadata`, searchable, and give each imported order a number from the store's counter in date order before the first new order, if the store has none yet; otherwise from the counter as it stands |
+| D6 | Where orders and redirects go in the order of work | After customers, as in §5. Earlier, after step 3, if the first client to move runs a custom store with a long order history |
 
 ## 7. Later
 
 - **WooCommerce and Shopify:** converters that turn their exports into mapped rows, chosen by their header fingerprint, when a client needs them. Then possibly a direct WooCommerce connection through its REST API, the only way to bring orders across without a file.
-- **Past orders** from Facebook order sheets.
-- **Redirects** from a previous site's URLs.
+- **Set up by hand**, a handful of items each: coupons and promotions, delivery zones, pages, staff. Collections and related products too, until a client has many.
 
 ## 8. Inputs wanted
 
