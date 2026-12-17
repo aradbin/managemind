@@ -202,6 +202,43 @@ describe('fetching images by URL', () => {
     expect(hops).toHaveBeenCalledTimes(4);
   });
 
+  it('takes a download site’s generic file when its bytes are a photo (generic-import-plan §4.5)', async () => {
+    const jpeg = new Uint8Array([
+      0xff,
+      0xd8,
+      0xff,
+      0xe0,
+      ...Array.from({ length: 40 }, (_, i) => i),
+    ]);
+    // Drive and Dropbox send a photo as a file of any kind, in pieces.
+    const drive = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(jpeg.slice(0, 3));
+              c.enqueue(jpeg.slice(3, 20));
+              c.enqueue(jpeg.slice(20));
+              c.close();
+            },
+          }),
+          { headers: { 'content-type': 'application/octet-stream' } },
+        ),
+    );
+    const res = await fetchImage('https://drive.google.com/uc?export=download&id=x', drive);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(jpeg);
+    const zip = vi.fn<typeof fetch>(
+      async () =>
+        new Response(new Uint8Array([0x50, 0x4b, 3, 4, 0, 0, 0, 0]), {
+          headers: { 'content-type': 'application/octet-stream' },
+        }),
+    );
+    await expect(fetchImage('https://x.example.test/a', zip)).rejects.toMatchObject({
+      code: 'unsupported_media_type',
+    });
+  });
+
   it('refuses a 4th redirect, other schemes, ports, IPs, non-images and oversized bodies', async () => {
     const loop = vi.fn<typeof fetch>(
       async () => new Response(null, { status: 302, headers: { location: '/again' } }),

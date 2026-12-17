@@ -675,6 +675,163 @@ describe('chunks written together (generic-import-plan §4.3)', () => {
   });
 });
 
+describe('photos uploaded with the sheet (generic-import-plan §4.5)', () => {
+  /** A photo the browser uploaded: its media ID. */
+  async function uploadPhoto(label: string) {
+    const bytes = new Uint8Array(600);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    bytes.set(new TextEncoder().encode(`${label} ${Date.now()} ${Math.random()}`), 8);
+    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    await user.call('PUT', `/api/admin/media/files/${digest}.png`, bytes, {
+      'content-type': 'image/png',
+    });
+    const media = await api('POST', '/media', {
+      mime: 'image/png',
+      width: 400,
+      height: 400,
+      files: [{ width: 400, sha256: digest, bytes: bytes.byteLength }],
+    });
+    expect(media.status).toBe(201);
+    return media.body.id as string;
+  }
+  const job = async (id: string) => (await api('GET', `/imports/${id}`)).body;
+  const productId = async (slug: string) =>
+    (
+      await owner.query<{ id: string }>(
+        `select product_id as id from store.product_translations
+          where tenant_id = $1 and slug = $2`,
+        [tenantId, slug],
+      )
+    ).rows[0]?.id;
+  const photos = async (id: string) =>
+    (await api('GET', `/products/${id}`)).body.media.map((m: Json) => m.mediaId);
+  const variantPhotos = async (id: string) =>
+    (
+      await owner.query<{ sku: string; media: string | null }>(
+        `select sku, image_media_id as media from store.variants
+          where product_id = $1 order by position`,
+        [id],
+      )
+    ).rows.map((v) => [v.sku, v.media]);
+
+  it('attaches them while importing, leaving only links to the image step', async () => {
+    const [a, b, c] = [await uploadPhoto('a'), await uploadPhoto('b'), await uploadPhoto('c')];
+    const run = await runImport(
+      [
+        {
+          handle: 'photo-shirt',
+          'title:bn': 'ছবির শার্ট',
+          sku: 'PH-S',
+          price: '500',
+          'option1Name:bn': 'সাইজ',
+          'option1Value:bn': 'S',
+        },
+        { handle: 'photo-shirt', sku: 'PH-M', price: '500', 'option1Value:bn': 'M' },
+        { handle: 'photo-saree', 'title:bn': 'ছবির শাড়ি', sku: 'PH-SAREE', price: '900' },
+      ],
+      {
+        tamper: ([chunk]) => {
+          const [shirt, saree] = chunk as Json[];
+          shirt.images = [`media:${a}`, `media:${b}`];
+          shirt.variants[1].image = `media:${c}`;
+          saree.images = ['https://example.com/saree.jpg', `media:${a}`];
+        },
+      },
+    );
+    expect(await job(run.id)).toMatchObject({
+      status: 'images',
+      created: 2,
+      failed: 0,
+      images: { pending: 1, done: 4, failed: 0 },
+    });
+    const shirt = await productId('photo-shirt');
+    const saree = await productId('photo-saree');
+    // A variant's own photo comes after the product's.
+    expect(await photos(shirt as string)).toEqual([a, b, c]);
+    expect(await variantPhotos(shirt as string)).toEqual([
+      ['PH-S', null],
+      ['PH-M', c],
+    ]);
+    // The link waits for the browser; the fetched photo goes after the uploaded one.
+    expect(await photos(saree as string)).toEqual([a]);
+    const [link] = (await api('GET', `/imports/${run.id}/images`)).body;
+    expect(link.url).toBe('https://example.com/saree.jpg');
+    expect(
+      (
+        await api('PATCH', `/imports/${run.id}/images/${link.id}`, {
+          status: 'done',
+          mediaId: b,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await photos(saree as string)).toEqual([a, b]);
+    expect(await job(run.id)).toMatchObject({ status: 'done' });
+    expect(
+      await count(
+        `select count(*) as n from store.media where tenant_id = $1
+            and id in ('${a}', '${b}', '${c}') and unused_since is not null`,
+      ),
+    ).toBe(0);
+  });
+
+  it('adds them after a product’s photos on re-import, once each', async () => {
+    const [a, b] = [await uploadPhoto('ra'), await uploadPhoto('rb')];
+    const row: MappedRow = {
+      handle: 'photo-again',
+      'title:bn': 'আবার ছবি',
+      sku: 'PH-AGAIN',
+      price: '300',
+    };
+    await runImport([row], {
+      tamper: ([chunk]) => {
+        (chunk as Json[])[0].images = [`media:${a}`];
+      },
+    });
+    const run = await runImport([row], {
+      tamper: ([chunk]) => {
+        (chunk as Json[])[0].images = [`media:${b}`, `media:${a}`];
+      },
+    });
+    expect(await job(run.id)).toMatchObject({ status: 'done', updated: 1 });
+    expect(await photos((await productId('photo-again')) as string)).toEqual([a, b]);
+  });
+
+  it('fails only the product whose photo was never uploaded, in either write path', async () => {
+    const a = await uploadPhoto('lost');
+    const run = await runImport(
+      [
+        { handle: 'photo-kept', 'title:bn': 'রাখা ছবি', price: '100' },
+        { handle: 'photo-lost', 'title:bn': 'হারানো ছবি', price: '100' },
+      ],
+      {
+        tamper: ([chunk]) => {
+          const [kept, lost] = chunk as Json[];
+          kept.images = [`media:${a}`];
+          lost.images = [`media:${crypto.randomUUID()}`];
+        },
+      },
+    );
+    expect(await job(run.id)).toMatchObject({ status: 'done', created: 1, failed: 1 });
+    expect(await photos((await productId('photo-kept')) as string)).toEqual([a]);
+    expect(await productId('photo-lost')).toBeUndefined();
+    const errors = (await api('GET', `/imports/${run.id}/errors`)).body.items;
+    expect(errors.map((e: Json) => [e.field, e.message])).toEqual([
+      ['images', 'its uploaded photo is missing: add the photos and import again'],
+    ]);
+  });
+
+  it('refuses a photo the browser named but didn’t upload', async () => {
+    const run = await runImport([{ handle: 'photo-file', 'title:bn': 'ফাইল', price: '100' }], {
+      tamper: ([chunk]) => {
+        (chunk as Json[])[0].images = ['file:shirt.jpg'];
+      },
+    });
+    expect(await job(run.id)).toMatchObject({ created: 0, failed: 1 });
+  });
+});
+
 describe('customer imports (phase-4-plan §3.10)', () => {
   it('imports customers through the same job, kept apart from product imports', async () => {
     const header = ['Name', 'Phone', 'Address', 'Area', 'District', 'Tags'];

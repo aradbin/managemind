@@ -36,6 +36,7 @@ import {
   categoryLeaves,
   existingProduct,
   type ImportError,
+  importImageRows,
   isRowHandle,
   productKeys,
   RowError,
@@ -564,30 +565,7 @@ async function planProduct(
       w.tags.push({ productId, tag });
     }
   }
-  w.images.push(
-    ...product.images.map((url, position) => ({
-      jobId: ctx.jobId,
-      productId,
-      url,
-      position,
-      variantId: null,
-      row: product.row,
-    })),
-    ...product.variants.flatMap((v, i) =>
-      v.image
-        ? [
-            {
-              jobId: ctx.jobId,
-              productId,
-              url: v.image,
-              position: 0,
-              variantId: variantIds[i] ?? null,
-              row: v.row,
-            },
-          ]
-        : [],
-    ),
-  );
+  w.images.push(...importImageRows(ctx.jobId, productId, product, variantIds));
   // Only now, with every check passed, do its slugs count as taken.
   for (const key of taken) loaded.slugs.set(key, productId);
   return variantIds;

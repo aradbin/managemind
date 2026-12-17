@@ -16,7 +16,7 @@ import {
 import {
   type ImportProduct,
   importMessage,
-  importProduct,
+  stagedProduct,
 } from '@managemind/shared/catalog/import';
 import { type ImportCustomer, importCustomer } from '@managemind/shared/orders/customer-import';
 import { and, eq, sql } from 'drizzle-orm';
@@ -35,11 +35,13 @@ import { recordCostCorrections } from '../purchasing/costs';
 import { type DbClient, type TenantTx, type WithTenantOptions, withTenant } from '../tenant';
 import { writeProductsTogether } from './batch';
 import {
+  attachUploadedPhotos,
   attributeInputs,
   type ChunkContext,
   categoryLeaves,
   existingProduct,
   type ImportError,
+  importImageRows,
   lookupProducts,
   productKeys,
   RowError,
@@ -427,7 +429,7 @@ export async function processImportChunk(
       const errors: ImportError[] = [];
       const valid: ImportProduct[] = [];
       for (const [i, raw] of list.entries()) {
-        const parsed = importProduct.safeParse(raw);
+        const parsed = stagedProduct.safeParse(raw);
         if (parsed.success) valid.push(parsed.data);
         else {
           const row = (raw as { row?: unknown })?.row;
@@ -476,6 +478,7 @@ export async function processImportChunk(
           errors.push(toRowError(e, product));
         }
       }
+      await attachUploadedPhotos(tx, job.id, productIds);
       if (ctx.stock.length) await setOnHand(tx, systemActor, ctx.stock);
       await recordCostCorrections(tx, systemActor, ctx.costs, 'import', {
         referenceType: 'import_job',
@@ -668,21 +671,8 @@ async function writeProduct(
   await writeAttributes(tx, ctx, productId, product);
 
   // The image step's work list.
-  const ii = schema.importImages;
-  const images = [
-    ...product.images.map((url, position) => ({
-      url,
-      position,
-      variantId: null as string | null,
-      row: product.row,
-    })),
-    ...product.variants.flatMap((v, i) =>
-      v.image ? [{ url: v.image, position: 0, variantId: variantIds[i] ?? null, row: v.row }] : [],
-    ),
-  ];
-  if (images.length) {
-    await tx.db.insert(ii).values(images.map((img) => ({ jobId: ctx.jobId, productId, ...img })));
-  }
+  const images = importImageRows(ctx.jobId, productId, product, variantIds);
+  if (images.length) await tx.db.insert(schema.importImages).values(images);
   if (ctx.withStock) {
     product.variants.forEach((v, i) => {
       const variantId = variantIds[i];

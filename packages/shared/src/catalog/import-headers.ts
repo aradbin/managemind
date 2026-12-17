@@ -285,6 +285,7 @@ export const HEADER_ALIASES = {
     'ইমেজ',
     'chobi',
     'chobir link',
+    'pictures in the sheet',
   ],
   variantImage: ['variant image', 'variant image url', 'variant photo'],
 } as const;

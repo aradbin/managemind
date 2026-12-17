@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1–4 (§4.1–§4.4) are built (Dec 17); photos (§4.5) are next.
+- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1–5 (§4.1–§4.5) are built (Dec 17); customers (§4.6) are next.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -178,6 +178,20 @@ At 190 ms a trip that's about 7 minutes for 500 new products on the preview, fro
 - Works at phone width, which the E2E already covers for imports.
 
 ### 4.5 Photos (2–3 days)
+
+**Built (Dec 17).**
+
+- **Shared links:** a Google Drive file link (`/file/d/<id>/view`, `open?id=`, `uc?id=`) becomes Drive's direct download, and a Dropbox link gets `raw=1` (`directImageUrl`, in the dry run). A Drive or Dropbox *folder* link is a row error ("a link to a folder, not to one photo"). A Facebook photo link is kept, with a warning on the product that it stops working after a few days. When a Drive photo fails in the image step, the problem says to share it with "Anyone with the link" (Drive answers an unshared file with a sign-in page). The image fetch (`POST /media/fetch`) now takes a photo served as `application/octet-stream` or with no type, as Drive and many stores do, by reading its first bytes; anything that isn't a photo is still refused.
+- **Photos added with the sheet:** the drop zone takes the sheet together with photos or a .zip of them, and the matching step has "Add photos or a .zip" and "Add a folder". Zips are read in the browser (`fflate`, now a direct dependency of the admin; hidden files and a Mac's `__MACOSX` are left out). Each photo is matched by the name written in the photo column (extension, case and `-`/`_`/spaces aside); a product with no photo then takes the photos named after its SKUs, else after its name, with numbered copies in order (`GK-1.jpg`, `GK-1 (2).jpg`). A name in the photo column with no such photo is a row error naming it, and photos no product uses are listed after the check. The preview cards show these photos.
+- **Uploaded before staging:** when the import starts, each photo the products use is resized and uploaded once, as the image step does for links, and the products are staged with `media:<id>` in its place (`uploadPhotos`, `lib/import-photos.ts`). A photo that can't be read stops the start before anything is created, names the photos, and offers "Import without these photos"; those already uploaded aren't sent again. On the server the chunk schema refuses a `file:` name (`stagedProduct`), both write paths record an uploaded photo as a done image (`importImageRows`) and attach it to the product and its variant right away, after the product's own photos and at most 10 (`attachUploadedPhotos`). A media ID the store doesn't have fails only that product ("its uploaded photo is missing").
+- **Pictures pasted into an .xlsx:** the workbook's drawings are read (workbook → sheet → drawing → media), and each picture belongs to the row its top-left corner sits on (`readXlsxPictures`, `lib/xlsx-pictures.ts`). They come in as one more column, "Pictures in the sheet", matched to Photos, so they are previewed, uploaded and attached like added photos. Excel's newer "Place in cell" pictures and WPS's cell images aren't read: those sheets import without the pictures.
+- **F13** stays: the browser does the resizing, for links and for added photos.
+
+**Tests:** shared tests for the link rules, photos by cell name, SKU and product name, and the staged-product schema; admin tests for reading photos and zips, uploading each once, the failure list and skipping, and a workbook's pictures by row; API tests for uploaded photos attached in the import (with a link left for the image step), added after a product's photos on re-import, a missing upload failing only its product, a `file:` name refused, and an octet-stream photo accepted.
+
+**Checked in the browser:** an .xlsx with a notes sheet first, a shop name above the headers, three pictures pasted beside two products, and a .zip with two photos named after the third product's SKU plus an unrelated one. The wizard opened the products sheet, matched the pictures column to Photos, showed all three cards with their photos and listed the unrelated photo as unused; the import created the 3 products with 5 photos, the SKU-named photo also on the variant. Phone width wasn't checked for the photo controls.
+
+**Planned:**
 
 - **Shared links:** Google Drive share links (`/file/d/<id>/view`, `open?id=`) and Dropbox links (`?dl=0`) become direct downloads. Facebook image links are accepted with a warning that they expire.
 - **A folder or zip of photos** dropped with the sheet, matched by the file name in the photo column, else by SKU, else by product name.

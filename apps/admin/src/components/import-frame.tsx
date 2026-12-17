@@ -6,6 +6,7 @@ import { ClipboardPaste, Download, FileUp } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useLocale } from '../i18n';
 import { download, toCsv } from '../lib/download';
+import { type Photos, readPhotos } from '../lib/import-photos';
 import { type HeaderScore, type Parsed, parseFile, parsePasted, readSheet } from '../lib/sheet';
 import { cn } from '../lib/utils';
 import { Notice } from './notice';
@@ -121,13 +122,21 @@ export function ImportFrame({
  * finds the header row below any title rows, and the sheet to read in an
  * Excel file.
  */
+const SHEET_TYPES =
+  '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const isSheetFile = (f: File) =>
+  /\.(xlsx|csv|tsv|txt)$/i.test(f.name) || /spreadsheet|csv/.test(f.type);
+
 export function DropZone({
   hint,
   onParsed,
+  onPhotos,
   score,
 }: {
   hint: string;
   onParsed: (p: Parsed) => void;
+  /** Photos dropped or chosen with the sheet (files or a .zip), when the import takes them. */
+  onPhotos?: (photos: Photos) => void;
   score?: HeaderScore;
 }) {
   const { t } = useLocale();
@@ -151,8 +160,21 @@ export function DropZone({
       if (input.current) input.current.value = '';
     }
   }
-  const read = async (file: File | undefined) => {
-    if (file) await take(() => parseFile(file, score), t('import.unreadable'));
+  const read = async (list: FileList | null | undefined) => {
+    const files = [...(list ?? [])];
+    // The sheet, and with it (§4.5) any photos or a .zip of them.
+    const sheet = files.find((f) => isSheetFile(f)) ?? (onPhotos ? undefined : files[0]);
+    if (!sheet) {
+      if (files.length) setError(t('import.noSheet'));
+      if (input.current) input.current.value = '';
+      return;
+    }
+    const rest = files.filter((f) => f !== sheet);
+    await take(async () => {
+      const parsed = await parseFile(sheet, score, { pictures: Boolean(onPhotos) });
+      if (onPhotos && rest.length) onPhotos(await readPhotos(rest));
+      return parsed;
+    }, t('import.unreadable'));
   };
   return (
     <section className={cn(cardPadded, 'gap-3 md:gap-3')} aria-label={t('import.drop')}>
@@ -166,7 +188,7 @@ export function DropZone({
         onDrop={(e) => {
           e.preventDefault();
           setOver(false);
-          void read(e.dataTransfer.files[0]);
+          void read(e.dataTransfer.files);
         }}
         className={cn(
           'flex flex-col items-center gap-2 rounded-[10px] border border-dashed border-input px-4 py-8 text-center',
@@ -184,12 +206,13 @@ export function DropZone({
         <input
           ref={input}
           type="file"
-          accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          accept={onPhotos ? `${SHEET_TYPES},image/*,.zip,application/zip` : SHEET_TYPES}
+          multiple={Boolean(onPhotos)}
           className="sr-only"
           // The button below opens it; screen readers meet only the button.
           tabIndex={-1}
           aria-hidden
-          onChange={(e) => void read(e.target.files?.[0])}
+          onChange={(e) => void read(e.target.files)}
         />
         <div className="mt-1 flex flex-wrap justify-center gap-2">
           <Button disabled={busy} onClick={() => input.current?.click()}>

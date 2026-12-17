@@ -2,7 +2,7 @@
 // §4.4): the first products as the shop will have them, and the problems
 // as a list of the file's cells to correct in place, without changing the
 // file and choosing it again.
-import type { ImportProduct } from '@managemind/shared/catalog/import';
+import { type ImportProduct, photoFile } from '@managemind/shared/catalog/import';
 import { ImageOff } from 'lucide-react';
 import { useState } from 'react';
 import { useLocale } from '../i18n';
@@ -42,9 +42,12 @@ function Photo({ url, alt }: { url: string | undefined; alt: string }) {
 export function ProductPreview({
   products,
   defaultLang,
+  photoUrl,
 }: {
   products: readonly ImportProduct[];
   defaultLang: 'bn' | 'en';
+  /** Where a photo that came with the sheet can be seen, by its name. */
+  photoUrl?: (name: string) => string | undefined;
 }) {
   const { t, locale } = useLocale();
   if (!products.length) return null;
@@ -61,7 +64,9 @@ export function ProductPreview({
           const low = Math.min(...prices);
           const high = Math.max(...prices);
           const compare = p.variants.find((v) => v.price === low)?.compareAtPrice ?? null;
-          const photo = p.images[0] ?? p.variants.find((v) => v.image)?.image ?? undefined;
+          const ref = p.images[0] ?? p.variants.find((v) => v.image)?.image ?? undefined;
+          const file = ref ? photoFile(ref) : null;
+          const photo = file === null ? ref : photoUrl?.(file);
           const category = p.categories[0]?.at(-1);
           return (
             <li

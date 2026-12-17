@@ -159,6 +159,58 @@ function checkFetchUrl(url: URL): void {
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 /**
+ * Types a download site may give any file (Google Drive, Dropbox): the
+ * photo's own first bytes say what it is (generic-import-plan §4.5).
+ */
+const GENERIC_TYPES = new Set([
+  '',
+  'application/octet-stream',
+  'binary/octet-stream',
+  'application/binary',
+  'application/download',
+  'application/force-download',
+]);
+
+/** The body's first bytes, sniffed, and the body again with them still in it. */
+async function sniffBody(
+  body: ReadableStream<Uint8Array>,
+): Promise<{ type: string | null; body: ReadableStream<Uint8Array> }> {
+  const reader = body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  while (size < 16) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    size += value.byteLength;
+  }
+  const head = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    head.set(part, at);
+    at += part.byteLength;
+  }
+  const type = sniffImageType(head);
+  if (!type) await reader.cancel();
+  return {
+    type,
+    body: new ReadableStream<Uint8Array>({
+      start(controller) {
+        if (head.byteLength) controller.enqueue(head);
+      },
+      async pull(controller) {
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      },
+      cancel(reason) {
+        return reader.cancel(reason);
+      },
+    }),
+  };
+}
+
+/**
  * Fetches an image, following at most 3 redirects (each checked again),
  * refusing anything that isn't an image or is over 15 MB, and streaming the
  * bytes through without buffering them.
@@ -188,17 +240,23 @@ export async function fetchImage(input: string, fetcher: typeof fetch = fetch): 
         fields: [{ path: 'url', code: 'not_found', message: `the site answered ${res.status}` }],
       });
     }
-    const type = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
-    if (!type.startsWith('image/') || type === 'image/svg+xml') {
-      await res.body.cancel();
-      throw new AppError('unsupported_media_type');
-    }
+    let type = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
     if (Number(res.headers.get('content-length') ?? 0) > MAX_FETCH_BYTES) {
       await res.body.cancel();
       throw new AppError('payload_too_large');
     }
+    let body = res.body;
+    if (GENERIC_TYPES.has(type)) {
+      const sniffed = await sniffBody(body);
+      if (!sniffed.type) throw new AppError('unsupported_media_type');
+      type = sniffed.type;
+      body = sniffed.body;
+    } else if (!type.startsWith('image/') || type === 'image/svg+xml') {
+      await body.cancel();
+      throw new AppError('unsupported_media_type');
+    }
     let total = 0;
-    const limited = res.body.pipeThrough(
+    const limited = body.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {
           total += chunk.byteLength;

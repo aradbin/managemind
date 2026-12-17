@@ -508,8 +508,25 @@ export const catalogEn = {
   'import.notAllowed': 'Your role can’t import products.',
   'import.title': 'Import products',
   'import.dropHint':
-    'One row per product or per variant, with column names such as Name, Price and Stock, in Bangla or English. Excel (.xlsx) or CSV. Our product export works as it is.',
+    'One row per product or per variant, with column names such as Name, Price and Stock, in Bangla or English. Excel (.xlsx) or CSV. Our product export works as it is. You can add the photos (files or a .zip) with it.',
   'import.chooseFile': 'Choose a file',
+  'import.photos': 'Photos',
+  'import.photosHint':
+    'Have the photos as files? Add them, a folder or a .zip. Each is matched by the name in the photo column, else by the SKU, else by the product name.',
+  'import.photosAdded':
+    '{count} photos added. Each is matched by the name in the photo column, else by the SKU, else by the product name.',
+  'import.addPhotos': 'Add photos or a .zip',
+  'import.addPhotoFolder': 'Add a folder',
+  'import.removePhotos': 'Remove photos',
+  'import.photosReading': 'Reading photos…',
+  'import.photosUnreadable':
+    'These files couldn’t be read. Add photos (JPG, PNG or WebP) or a .zip of them.',
+  'import.photosUnused':
+    '{count} photos match no product: {names}. Name them after the product, its SKU or the photo column.',
+  'import.photosFailed': '{count} photos couldn’t be uploaded, so nothing was imported yet:',
+  'import.photosSkip': 'Import without these photos',
+  'import.uploadingPhotos': 'Uploading photos… {done} of {total}',
+  'import.noSheet': 'Add the sheet (.xlsx or .csv) together with the photos.',
   'import.unreadable': 'This file couldn’t be read. Save it as .xlsx or .csv and try again.',
   'import.recent': 'Recent imports',
   'import.open': 'Open',
@@ -689,4 +706,13 @@ export const catalogEn = {
   'importProblem.oneValueOnly': 'One value only.',
   'importProblem.notNumber': 'This isn’t a number.',
   'importProblem.databaseRefused': 'The database refused this row ({reason}).',
+  'importProblem.photoNotFound':
+    'There’s no photo named {name}. Add the photos (a folder or .zip) with the sheet.',
+  'importProblem.photoFolderLink': 'This links to a folder, not to one photo.',
+  'importProblem.facebookLink':
+    'A Facebook photo link: these stop working after a few days, so import soon.',
+  'importProblem.driveNotShared':
+    'Google Drive didn’t give the photo. Share it with “Anyone with the link”.',
+  'importProblem.photoUploadLost':
+    'Its uploaded photo is missing. Add the photos and import again.',
 } as const;

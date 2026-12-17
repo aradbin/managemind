@@ -3,6 +3,7 @@ import {
   attributeKeyFor,
   chunkProducts,
   columnId,
+  directImageUrl,
   dryRunImport,
   exportHeader,
   guessAttributeType,
@@ -21,6 +22,7 @@ import {
   matchHeaders,
   parseBooleanCell,
   parseVariantCell,
+  stagedProduct,
   VARIANT_NAME,
 } from './import';
 
@@ -734,5 +736,119 @@ describe('attributes from plain columns (generic-import-plan §4.4, F15)', () =>
     expect(attributeKeyFor('কাপড়', ['attribute', 'attribute_2'])).toBe('attribute_3');
     expect(attributeKeyFor('100% cotton', [])).toBe('a_100_cotton');
     expect(attributeKeyFor('Café', [])).toBe('cafe');
+  });
+});
+
+describe('photos (generic-import-plan §4.5)', () => {
+  const run = (rows: MappedRow[], photos?: string[]) =>
+    dryRunImport(rows, { defaultLocale: 'bn', ...(photos ? { photos } : {}) });
+
+  it('makes sharing sites’ links direct, and refuses a folder’s', () => {
+    expect(
+      directImageUrl('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing'),
+    ).toBe('https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOp');
+    expect(directImageUrl('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp')).toBe(
+      'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOp',
+    );
+    expect(directImageUrl('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp')).toBeNull();
+    expect(directImageUrl('https://www.dropbox.com/scl/fi/abc/saree.jpg?rlkey=x&dl=0')).toBe(
+      'https://www.dropbox.com/scl/fi/abc/saree.jpg?rlkey=x&raw=1',
+    );
+    expect(directImageUrl('https://www.dropbox.com/sh/abc/xyz?dl=0')).toBeNull();
+    expect(directImageUrl('https://shop.example/a.jpg')).toBe('https://shop.example/a.jpg');
+  });
+
+  it('reads links in every row, warns about Facebook’s, and gives each row’s photo to its variant', () => {
+    const size = (v: string) => ({ 'option1Name:bn': 'রং', 'option1Value:bn': v });
+    const result = run([
+      {
+        'title:bn': 'শাড়ি',
+        price: '100',
+        ...size('লাল'),
+        images: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view',
+      },
+      { 'title:bn': 'শাড়ি', price: '100', ...size('নীল'), images: 'www.shop.example/blue.jpg' },
+      {
+        'title:bn': 'কুর্তি',
+        price: '50',
+        images: 'https://scontent.fdac1-1.fna.fbcdn.net/v/k.jpg',
+      },
+      {
+        'title:bn': 'পাঞ্জাবি',
+        price: '50',
+        images: 'https://drive.google.com/drive/folders/1xyzxyzxyz1',
+      },
+    ]);
+    const [saree, kurti] = result.products;
+    expect(saree?.images).toEqual([
+      'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOp',
+      'https://www.shop.example/blue.jpg',
+    ]);
+    expect(saree?.variants.map((v) => v.image)).toEqual(saree?.images);
+    expect(kurti?.variants[0]?.image).toBeNull();
+    expect(result.warnings.map((w) => [w.row, w.key])).toEqual([[4, 'facebookLink']]);
+    expect(result.errors.map((e) => [e.row, e.column, e.key])).toEqual([
+      [5, 'images', 'photoFolderLink'],
+    ]);
+  });
+
+  it('takes dropped photos by the name in a photo cell, with or without its file type', () => {
+    const photos = ['IMG_1023.JPG', 'folder/panjabi-2.png', 'unused.jpg'];
+    const result = run(
+      [
+        { 'title:bn': 'শাড়ি', price: '100', images: 'img_1023' },
+        { 'title:bn': 'পাঞ্জাবি', price: '100', images: 'panjabi-2.png, missing.jpg' },
+      ],
+      photos,
+    );
+    expect(result.products.map((p) => p.images)).toEqual([['file:IMG_1023.JPG']]);
+    expect(result.errors.map((e) => [e.row, e.key, e.params])).toEqual([
+      [3, 'photoNotFound', { name: 'missing.jpg' }],
+    ]);
+    // A product left out uses none of its photos.
+    expect(result.unusedPhotos).toEqual(['folder/panjabi-2.png', 'unused.jpg']);
+  });
+
+  it('gives a product with no photo cells the photos named after its SKUs, else its name', () => {
+    const photos = [
+      'PNJ-M.jpg',
+      'PNJ-L.jpg',
+      'cotton saree (2).jpg',
+      'Cotton-Saree.jpg',
+      'cotton_saree_3.webp',
+      'other.jpg',
+    ];
+    const size = (v: string, sku: string) => ({
+      'option1Name:bn': 'সাইজ',
+      'option1Value:bn': v,
+      sku,
+    });
+    const result = run(
+      [
+        { 'title:bn': 'পাঞ্জাবি', price: '100', ...size('M', 'PNJ-M') },
+        { 'title:bn': 'পাঞ্জাবি', price: '100', ...size('L', 'PNJ-L') },
+        { 'title:bn': 'Cotton Saree', price: '100' },
+        { 'title:bn': 'জামা', price: '100' },
+      ],
+      photos,
+    );
+    const [panjabi, saree, jama] = result.products;
+    expect(panjabi?.images).toEqual(['file:PNJ-M.jpg', 'file:PNJ-L.jpg']);
+    expect(panjabi?.variants.map((v) => v.image)).toEqual(['file:PNJ-M.jpg', 'file:PNJ-L.jpg']);
+    expect(saree?.images).toEqual([
+      'file:Cotton-Saree.jpg',
+      'file:cotton saree (2).jpg',
+      'file:cotton_saree_3.webp',
+    ]);
+    expect(jama?.images).toEqual([]);
+    expect(result.unusedPhotos).toEqual(['other.jpg']);
+  });
+
+  it('sends the server only links and uploaded photos', () => {
+    const product = run([{ 'title:bn': 'শাড়ি', price: '100' }]).products[0];
+    const id = '01a28345-4267-737f-b46c-9adca69e0024';
+    expect(stagedProduct.safeParse({ ...product, images: [`media:${id}`] }).success).toBe(true);
+    expect(stagedProduct.safeParse({ ...product, images: ['file:a.jpg'] }).success).toBe(false);
+    expect(stagedProduct.safeParse({ ...product, images: ['media:nope'] }).success).toBe(false);
   });
 });

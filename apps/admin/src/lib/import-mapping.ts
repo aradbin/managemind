@@ -303,5 +303,11 @@ export function problemText(
   if (e.key) return say(`importProblem.${e.key}`, e.params);
   // A job's errors keep the English words: find the problem again by them.
   const known = importMessageKey(e.message);
-  return known ? say(`importProblem.${known.key}`, known.params) : e.message;
+  if (known) return say(`importProblem.${known.key}`, known.params);
+  // A photo that failed is stored as "<link>: <why>".
+  const split = e.message.indexOf(': ');
+  const why = split > 0 ? importMessageKey(e.message.slice(split + 2)) : null;
+  return why
+    ? `${e.message.slice(0, split)}: ${say(`importProblem.${why.key}`, why.params)}`
+    : e.message;
 }

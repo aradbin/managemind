@@ -501,8 +501,24 @@ export const catalogBn: Record<keyof typeof catalogEn, string> = {
   'import.notAllowed': 'আপনার ভূমিকায় পণ্য ইমপোর্ট করা যায় না।',
   'import.title': 'পণ্য ইমপোর্ট',
   'import.dropHint':
-    'প্রতি পণ্য বা ভ্যারিয়েন্টে একটি সারি, নাম, দাম, স্টকের মতো কলামের নাম সহ, বাংলা বা ইংরেজিতে। Excel (.xlsx) বা CSV। আমাদের পণ্য এক্সপোর্ট যেমন আছে তেমনই চলে।',
+    'প্রতি পণ্য বা ভ্যারিয়েন্টে একটি সারি, নাম, দাম, স্টকের মতো কলামের নাম সহ, বাংলা বা ইংরেজিতে। Excel (.xlsx) বা CSV। আমাদের পণ্য এক্সপোর্ট যেমন আছে তেমনই চলে। সঙ্গে ছবিও (ফাইল বা .zip) যোগ করতে পারেন।',
   'import.chooseFile': 'ফাইল বাছুন',
+  'import.photos': 'ছবি',
+  'import.photosHint':
+    'ছবিগুলো ফাইল হিসেবে আছে? ছবি, একটি ফোল্ডার বা একটি .zip যোগ করুন। প্রতিটি ছবি মেলানো হয় ছবির কলামের নাম দিয়ে, না পেলে এসকেইউ, তারপর পণ্যের নাম দিয়ে।',
+  'import.photosAdded':
+    '{count}টি ছবি যোগ হয়েছে। প্রতিটি ছবি মেলানো হয় ছবির কলামের নাম দিয়ে, না পেলে এসকেইউ, তারপর পণ্যের নাম দিয়ে।',
+  'import.addPhotos': 'ছবি বা .zip যোগ করুন',
+  'import.addPhotoFolder': 'ফোল্ডার যোগ করুন',
+  'import.removePhotos': 'ছবি সরান',
+  'import.photosReading': 'ছবি পড়া হচ্ছে…',
+  'import.photosUnreadable': 'এই ফাইলগুলো পড়া যায়নি। ছবি (JPG, PNG বা WebP) বা সেগুলোর একটি .zip যোগ করুন।',
+  'import.photosUnused':
+    '{count}টি ছবি কোনো পণ্যের সঙ্গে মেলেনি: {names}। পণ্যের নাম, এসকেইউ বা ছবির কলামের নাম দিয়ে ছবির নাম দিন।',
+  'import.photosFailed': '{count}টি ছবি আপলোড করা যায়নি, তাই এখনো কিছু ইমপোর্ট হয়নি:',
+  'import.photosSkip': 'এই ছবিগুলো ছাড়া ইমপোর্ট করুন',
+  'import.uploadingPhotos': 'ছবি আপলোড হচ্ছে… {total}টির মধ্যে {done}টি',
+  'import.noSheet': 'ছবির সঙ্গে শিটটিও (.xlsx বা .csv) যোগ করুন।',
   'import.unreadable': 'এই ফাইলটি পড়া যায়নি। .xlsx বা .csv হিসেবে সেভ করে আবার চেষ্টা করুন।',
   'import.recent': 'সাম্প্রতিক ইমপোর্ট',
   'import.open': 'খুলুন',
@@ -675,4 +691,10 @@ export const catalogBn: Record<keyof typeof catalogEn, string> = {
   'importProblem.oneValueOnly': 'শুধু একটি মান।',
   'importProblem.notNumber': 'এটি সংখ্যা নয়।',
   'importProblem.databaseRefused': 'ডেটাবেস এই সারিটি নেয়নি ({reason})।',
+  'importProblem.photoNotFound':
+    '{name} নামে কোনো ছবি নেই। শিটের সঙ্গে ছবিগুলো (ফোল্ডার বা .zip) যোগ করুন।',
+  'importProblem.photoFolderLink': 'এটি একটি ফোল্ডারের লিংক, একটি ছবির নয়।',
+  'importProblem.facebookLink': 'ফেসবুকের ছবির লিংক কয়েক দিন পর কাজ করে না, তাই তাড়াতাড়ি ইমপোর্ট করুন।',
+  'importProblem.driveNotShared': 'গুগল ড্রাইভ ছবিটি দেয়নি। “Anyone with the link” দিয়ে শেয়ার করুন।',
+  'importProblem.photoUploadLost': 'এর আপলোড করা ছবিটি পাওয়া যাচ্ছে না। ছবিগুলো যোগ করে আবার ইমপোর্ট করুন।',
 };

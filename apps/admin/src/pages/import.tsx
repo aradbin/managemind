@@ -17,6 +17,7 @@ import {
   IMPORT_HEADERS,
   type ImportField,
   type ImportProduct,
+  importMessage,
   type KnownAttribute,
   mapRows,
   matchAttributeColumns,
@@ -27,6 +28,12 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { FileSpreadsheet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DropZone, ImportFrame, SheetChoice } from '../components/import-frame';
+import {
+  PhotoFailures,
+  PhotoPicker,
+  UnusedPhotos,
+  usePhotoUrls,
+} from '../components/import-photos';
 import { FixProblems, ProductPreview } from '../components/import-preview';
 import { Notice } from '../components/notice';
 import { usePermission } from '../components/permission-gate';
@@ -53,6 +60,7 @@ import {
   refValue,
   rememberMapping,
 } from '../lib/import-mapping';
+import { type Photos, PhotoUploadError, readPhotos, uploadPhotos } from '../lib/import-photos';
 import { lastStore } from '../lib/store';
 import { cn } from '../lib/utils';
 import { download, toCsv } from './export';
@@ -74,6 +82,8 @@ export function ImportPage() {
   const canWrite = usePermission('catalog.write');
   const store = useQuery(storeSettingsQuery);
   const [parsed, setParsed] = useState<Parsed | null>(null);
+  // Photos added with the sheet, kept when another sheet of the file is read.
+  const [photos, setPhotos] = useState<Photos>(new Map());
   if (!canWrite) return <Notice>{t('import.notAllowed')}</Notice>;
   const defaultLang = store.data?.defaultLocale ?? 'bn';
   const score = (cells: readonly unknown[]) => headerScore(cells, defaultLang);
@@ -133,13 +143,23 @@ export function ImportPage() {
           key={parsed.sheet}
           parsed={parsed}
           score={score}
+          photos={photos}
+          onPhotos={setPhotos}
           onSheet={setParsed}
-          onCancel={() => setParsed(null)}
+          onCancel={() => {
+            setParsed(null);
+            setPhotos(new Map());
+          }}
           onStarted={(job) => navigate({ to: '/catalog/import', search: { job } })}
         />
       ) : (
         <>
-          <DropZone hint={t('import.dropHint')} onParsed={setParsed} score={score} />
+          <DropZone
+            hint={t('import.dropHint')}
+            onParsed={setParsed}
+            onPhotos={setPhotos}
+            score={score}
+          />
           <RecentImports />
         </>
       )}
@@ -240,6 +260,9 @@ interface MappingProps {
   onSheet: (p: Parsed) => void;
   onCancel: () => void;
   onStarted: (job: string) => void;
+  /** Photos added with the sheet (files, a folder or a .zip). */
+  photos: Photos;
+  onPhotos: (photos: Photos) => void;
 }
 
 /** Waits for the store's language, which the first matching of the columns needs. */
@@ -256,6 +279,8 @@ const ATTRIBUTE_TYPES = ['choice', 'multi_choice', 'number', 'text', 'boolean'] 
 function MappingForm({
   parsed,
   score,
+  photos: added,
+  onPhotos,
   onSheet,
   onCancel,
   onStarted,
@@ -297,6 +322,11 @@ function MappingForm({
   // D2: new products go live unless the seller keeps them as drafts.
   const [publish, setPublish] = useState(true);
   const [progress, setProgress] = useState<string | null>(null);
+  // §4.5: pictures in the sheet, then the photos added with it.
+  const photos: Photos = new Map([...(parsed.photos ?? []), ...added]);
+  const photoUrls = usePhotoUrls(photos);
+  const uploaded = useRef(new Map<string, string>());
+  const [skipPhotos, setSkipPhotos] = useState<ReadonlySet<string>>(new Set());
   const fileHeaders = new Map<string, string>();
   choices.forEach((choice, i) => {
     const id = choice && columnId(choice);
@@ -390,7 +420,10 @@ function MappingForm({
       defaultLocale: defaultLang,
       firstRow: parsed.firstRow,
       status: publish ? 'active' : 'draft',
+      photos: [...photos.keys()],
     });
+    setSkipPhotos(new Set());
+    start.reset();
     setDry(result);
     setEdited(false);
     match.reset();
@@ -414,9 +447,17 @@ function MappingForm({
   };
 
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (skip: ReadonlySet<string>) => {
       if (!dry) throw new Error('no dry run');
-      // F15: the new attributes first, named after their columns.
+      // §4.5: the photos that came with the sheet go first, each once, so a
+      // photo that can't be read stops the import before anything is made.
+      const products = await uploadPhotos(dry.products, photos, uploaded.current, {
+        skip,
+        onProgress: (done, total) => {
+          if (total) setProgress(t('import.uploadingPhotos', { done, total }));
+        },
+      });
+      // F15: the new attributes, named after their columns.
       for (const a of newAttributes) {
         unwrap(
           await api.POST('/v1/admin/attributes', {
@@ -431,7 +472,7 @@ function MappingForm({
       if (newAttributes.length)
         await queryClient.invalidateQueries({ queryKey: attributesQuery.queryKey });
       if (storeId) rememberMapping(storeId, 'products', parsed.header, choices);
-      const chunks = chunkProducts(dry.products, CHUNK);
+      const chunks = chunkProducts(products, CHUNK);
       setProgress(t('import.staging', { done: 0, total: chunks.length }));
       const job = unwrap(
         await api.POST('/v1/admin/imports', {
@@ -439,7 +480,7 @@ function MappingForm({
           body: {
             fileName: parsed.fileName,
             chunkCount: chunks.length,
-            total: dry.products.length,
+            total: products.length,
             stock: hasStock && canStock,
           },
         }),
@@ -569,6 +610,18 @@ function MappingForm({
           </Notice>
         )}
         {hasStock && !canStock && <Notice>{t('import.noStockPermission')}</Notice>}
+        <PhotoPicker
+          count={photos.size}
+          removable={added.size > 0}
+          onAdd={async (files) => {
+            onPhotos(new Map([...added, ...(await readPhotos(files))]));
+            changed();
+          }}
+          onClear={() => {
+            onPhotos(new Map());
+            changed();
+          }}
+        />
         {(missingTitle || missingPrice) && <Notice tone="error">{t('import.needColumns')}</Notice>}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t('import.publish')}</legend>
@@ -634,7 +687,12 @@ function MappingForm({
               {t('import.matchConflicts', { count: match.data.conflicts })}
             </Notice>
           )}
-          <ProductPreview products={dry.products} defaultLang={defaultLang} />
+          <ProductPreview
+            products={dry.products}
+            defaultLang={defaultLang}
+            photoUrl={(name) => photoUrls.get(name)}
+          />
+          <UnusedPhotos names={dry.unusedPhotos} />
           {dry.errors.length > 0 && (
             <>
               <Notice tone="error">
@@ -679,13 +737,25 @@ function MappingForm({
               </Button>
             </div>
           )}
-          {start.isError && <Notice tone="error">{saveErrorMessage(start.error, t)}</Notice>}
+          {start.error instanceof PhotoUploadError ? (
+            <PhotoFailures
+              failures={start.error.failures}
+              onSkip={() => {
+                const failed = (start.error as PhotoUploadError).failures.map((f) => f.name);
+                const skip = new Set([...skipPhotos, ...failed]);
+                setSkipPhotos(skip);
+                start.mutate(skip);
+              }}
+            />
+          ) : (
+            start.isError && <Notice tone="error">{saveErrorMessage(start.error, t)}</Notice>
+          )}
           {progress && <p role="status">{progress}</p>}
           <div className="flex flex-col gap-1">
             <div>
               <Button
                 disabled={!dry.products.length || start.isPending || edited}
-                onClick={() => start.mutate()}
+                onClick={() => start.mutate(skipPhotos)}
               >
                 {dry.errors.length
                   ? t('import.startValid', { count: dry.products.length })
@@ -916,6 +986,14 @@ export function JobProgress({
 }
 
 /** Fetches, resizes and uploads each pending image, a few at a time, and reports it to the job. */
+const isDriveLink = (url: string) => {
+  try {
+    return new URL(url).hostname === 'drive.google.com';
+  } catch {
+    return false;
+  }
+};
+
 function ImageStep({ job }: { job: ImportJob }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -943,10 +1021,11 @@ function ImageStep({ job }: { job: ImportJob }) {
       const media = await uploadImage(await prepareImage(await res.blob()));
       body = { status: 'done', mediaId: media.id };
     } catch (e) {
-      body = {
-        status: 'failed',
-        error: (e instanceof Error ? e.message : String(e)).slice(0, 400) || 'failed',
-      };
+      // Drive answers a photo that isn't shared with a sign-in page.
+      const why = isDriveLink(image.url)
+        ? importMessage('driveNotShared')
+        : (e instanceof Error ? e.message : String(e)).slice(0, 400) || 'failed';
+      body = { status: 'failed', error: why };
     }
     unwrap(
       await api.PATCH('/v1/admin/imports/{id}/images/{imageId}', {

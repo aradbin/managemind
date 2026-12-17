@@ -6,6 +6,7 @@ import { schema } from '@managemind/db';
 import { AppError, toLatinDigits, uuidv7 } from '@managemind/shared';
 import {
   BRAND_ATTRIBUTE_KEY,
+  CATALOG_LIMITS,
   isCatalogSlug,
   normalizeKey,
   type ProductAttributeInput,
@@ -203,6 +204,14 @@ export function toRowError(e: unknown, product: ImportProduct): ImportError {
       message: importMessage('skuTaken'),
     };
   }
+  if (code === '23503' && constraint === 'import_images_media_fk') {
+    return {
+      row: product.row,
+      field: 'images',
+      code: 'invalid',
+      message: importMessage('photoUploadLost'),
+    };
+  }
   if (code?.startsWith('23')) {
     return {
       row: product.row,
@@ -365,4 +374,94 @@ export async function attributeInputs(
     }
   }
   return result;
+}
+
+/** A photo the browser already uploaded (§4.5): `media:<id>`. */
+const uploadedPhoto = (ref: string) => (ref.startsWith('media:') ? ref.slice(6) : null);
+
+/**
+ * The image step's work list for one product. A link waits for the browser
+ * to fetch it; a photo the browser uploaded with the sheet is already done,
+ * and `attachUploadedPhotos` puts it on the product.
+ */
+export function importImageRows(
+  jobId: string,
+  productId: string,
+  product: ImportProduct,
+  variantIds: readonly (string | undefined)[],
+): (typeof schema.importImages.$inferInsert)[] {
+  const row = (url: string, position: number, variantId: string | null, at: number) => {
+    const mediaId = uploadedPhoto(url);
+    return {
+      jobId,
+      productId,
+      url,
+      position,
+      variantId,
+      row: at,
+      ...(mediaId ? { status: 'done' as const, mediaId } : {}),
+    };
+  };
+  return [
+    ...product.images.map((url, position) => row(url, position, null, product.row)),
+    ...product.variants.flatMap((v, i) =>
+      v.image ? [row(v.image, 0, variantIds[i] ?? null, v.row)] : [],
+    ),
+  ];
+}
+
+/**
+ * Puts the photos uploaded with the sheet on their products, after the
+ * product's own images and at most 10 in all, then on their variants, as
+ * `completeImportImage` does for a fetched one.
+ */
+export async function attachUploadedPhotos(
+  tx: TenantTx,
+  jobId: string,
+  productIds: readonly string[],
+): Promise<void> {
+  if (!productIds.length) return;
+  const ids = sql.param([...productIds]);
+  const [any] = (
+    await tx.db.execute<{ n: number }>(sql`
+      select count(*)::int as n from store.import_images
+       where job_id = ${jobId} and product_id = any(${ids}::uuid[])
+         and status = 'done' and media_id is not null`)
+  ).rows;
+  if (!any?.n) return;
+  await tx.db.execute(sql`
+    with src as (
+      select distinct on (i.product_id, i.media_id)
+             i.product_id, i.media_id, i.variant_id is not null as for_variant, i.position, i.row, i.id
+        from store.import_images i
+       where i.job_id = ${jobId} and i.product_id = any(${ids}::uuid[])
+         and i.status = 'done' and i.media_id is not null
+         and not exists (select 1 from store.product_media pm
+                          where pm.product_id = i.product_id and pm.media_id = i.media_id)
+       order by i.product_id, i.media_id, for_variant, i.position, i.row, i.id
+    ), placed as (
+      select s.product_id, s.media_id,
+             coalesce((select max(pm.position) + 1 from store.product_media pm
+                        where pm.product_id = s.product_id), 0)
+             + (row_number() over (partition by s.product_id
+                                       order by s.for_variant, s.position, s.row, s.id))::int - 1 as position
+        from src s
+    )
+    insert into store.product_media (product_id, media_id, position)
+    select product_id, media_id, position from placed where position < ${CATALOG_LIMITS.imagesPerProduct}
+    on conflict do nothing`);
+  await tx.db.execute(sql`
+    update store.variants v set image_media_id = i.media_id
+      from store.import_images i
+     where i.job_id = ${jobId} and i.product_id = any(${ids}::uuid[])
+       and i.status = 'done' and i.variant_id = v.id
+       and exists (select 1 from store.product_media pm
+                    where pm.product_id = i.product_id and pm.media_id = i.media_id)`);
+  await tx.db.execute(sql`
+    update store.media m set unused_since = null
+     where m.unused_since is not null
+       and m.id in (select media_id from store.import_images
+                     where job_id = ${jobId} and product_id = any(${ids}::uuid[])
+                       and status = 'done' and media_id is not null)
+       and exists (select 1 from store.product_media pm where pm.media_id = m.id)`);
 }

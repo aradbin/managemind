@@ -529,18 +529,32 @@ export function exportHeader(ref: ColumnRef, lang: Locale): string {
 
 // ---- Staged products: what the server validates --------------------------------
 
-const url = z
+const isHttpLink = (u: string) => {
+  try {
+    const parsed = new URL(u);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+const MEDIA_REF = /^media:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FILE_REF = /^file:[^\n]{1,255}$/u;
+
+/**
+ * A product's or variant's photo: an http(s) link the image step fetches,
+ * `media:<id>` for a photo uploaded before the import, or, in the browser
+ * only, `file:<name>` for a photo dropped with the sheet, which is uploaded
+ * and becomes `media:<id>` before anything is sent (generic-import-plan §4.5).
+ */
+const photo = z
   .string()
   .trim()
   .max(2048)
-  .refine((u) => {
-    try {
-      const parsed = new URL(u);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    } catch {
-      return false;
-    }
-  }, 'must be an http(s) link');
+  .refine((u) => isHttpLink(u) || MEDIA_REF.test(u) || FILE_REF.test(u), 'must be an http(s) link');
+
+/** A photo the browser has as a file (`file:<name>`): its name, else null. */
+export const photoFile = (ref: string): string | null =>
+  ref.startsWith('file:') ? ref.slice(5) : null;
 
 const row = z.int().min(1);
 
@@ -559,7 +573,7 @@ export const importVariant = z.object({
   lowStockThreshold: z.int().min(0).max(L.maxStock).nullable(),
   /** The new on-hand count at the default location; null leaves stock alone. */
   stock: z.int().min(0).max(L.maxStock).nullable(),
-  image: url.nullable(),
+  image: photo.nullable(),
 });
 export type ImportVariant = z.infer<typeof importVariant>;
 
@@ -594,7 +608,7 @@ export const importProduct = z
       .array(z.object({ name: perLocale(cleanString(L.nameLength)) }))
       .max(L.optionsPerProduct),
     variants: z.array(importVariant).min(1).max(L.variantsPerProduct),
-    images: z.array(url).max(L.imagesPerProduct),
+    images: z.array(photo).max(L.imagesPerProduct),
     /** Raw cell values; the server types them by each attribute's type. */
     attributes: z
       .array(
@@ -647,7 +661,19 @@ export const importProduct = z
 export type ImportProduct = z.infer<typeof importProduct>;
 
 /** One staged chunk: whole products only, so a chunk never needs another's rows. */
-export const importChunk = z.array(importProduct).min(1).max(100);
+/** A product as the server takes it: photos are links or uploaded images, never files. */
+export const stagedProduct = importProduct.superRefine((product, ctx) => {
+  const files = [
+    ...product.images.map((ref, i) => [ref, ['images', i]] as const),
+    ...product.variants.map((v, i) => [v.image ?? '', ['variants', i, 'image']] as const),
+  ];
+  for (const [ref, path] of files) {
+    if (photoFile(ref) !== null)
+      ctx.addIssue({ code: 'custom', path: [...path], message: 'must be an http(s) link' });
+  }
+});
+
+export const importChunk = z.array(stagedProduct).min(1).max(100);
 
 // ---- Cells and rows: the browser's dry run --------------------------------------
 
@@ -714,6 +740,11 @@ export const IMPORT_MESSAGES = {
   oneValueOnly: 'one value only',
   notNumber: 'not a number',
   databaseRefused: 'refused by the database ({reason})',
+  photoNotFound: 'no photo named {name}: add the photos (a folder or .zip) with the sheet',
+  photoFolderLink: 'a link to a folder, not to one photo',
+  facebookLink: 'a Facebook photo link: these stop working after a few days, so import soon',
+  driveNotShared: 'Google Drive didn’t give the photo: share it with “Anyone with the link”',
+  photoUploadLost: 'its uploaded photo is missing: add the photos and import again',
 } as const;
 export type ImportMessageKey = keyof typeof IMPORT_MESSAGES;
 
@@ -837,12 +868,20 @@ export interface DryRunResult {
   warnings: ImportRowError[];
   /** Rows that belong to a product with errors; nothing of theirs is imported. */
   skippedRows: number;
+  /** Photos dropped with the sheet that no product took (`options.photos`). */
+  unusedPhotos: string[];
 }
 
 export interface DryRunOptions {
   defaultLocale: Locale;
   /** The spreadsheet row of rows[0]: 2 when row 1 is the header. */
   firstRow?: number;
+  /**
+   * The names of photos dropped with the sheet (a folder, a .zip, or
+   * pictures in the workbook): a photo cell can name one, and a product
+   * with no photo cells takes those named after its SKU, else its name.
+   */
+  photos?: readonly string[];
   /**
    * The status of a product whose row gives none: the wizard's "publish
    * now or keep as drafts" (generic-import-plan D2). Draft by default.
@@ -851,6 +890,83 @@ export interface DryRunOptions {
 }
 
 type SheetRow = { n: number; cells: MappedRow };
+
+// ---- Photos (generic-import-plan §4.5) -------------------------------------------
+
+/**
+ * A sharing site's link as a direct download: a Google Drive file's page
+ * (`/file/d/<id>/view`, `open?id=`) and a Dropbox page (`?dl=0`). Null for
+ * a folder's link, which holds no one photo. Any other link is kept.
+ */
+export function directImageUrl(link: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return link;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host === 'drive.google.com' || host === 'docs.google.com') {
+    if (/\/folders\//.test(url.pathname)) return null;
+    const id = /\/file\/d\/([\w-]+)/.exec(url.pathname)?.[1] ?? url.searchParams.get('id');
+    return id && /^[\w-]{10,}$/.test(id)
+      ? `https://drive.google.com/uc?export=download&id=${id}`
+      : link;
+  }
+  if (host === 'dropbox.com' || host === 'www.dropbox.com') {
+    if (/^\/(sh|scl\/fo)\//.test(url.pathname)) return null;
+    url.searchParams.delete('dl');
+    url.searchParams.set('raw', '1');
+    return url.toString();
+  }
+  return link;
+}
+
+const isFacebookLink = (link: string) => {
+  try {
+    return /(^|\.)(fbcdn\.net|facebook\.com|fb\.com)$/i.test(new URL(link).hostname);
+  } catch {
+    return false;
+  }
+};
+
+/** A photo's name as a cell, SKU or product name says it: no folder or file type, case and separators aside. */
+const photoKey = (name: string) =>
+  normalizeKey(name.replace(/^.*[\\/]/u, '').replace(/\.[a-z0-9]{2,5}$/iu, ''))
+    .replace(/[\s_.-]+/gu, ' ')
+    .trim();
+/** A trailing number: "panjabi-2", "panjabi (3)" are panjabi's 2nd and 3rd photos. */
+const PHOTO_NUMBER = /\s*\(?(\d{1,2})\)?$/u;
+
+interface PhotoIndex {
+  /** By the name a cell gives ("IMG_1023", "panjabi-2.jpg"). */
+  byName: Map<string, string>;
+  /** By the SKU or product name it's named after, numbered photos in order. */
+  byBase: Map<string, string[]>;
+}
+
+function photoIndex(names: readonly string[]): PhotoIndex {
+  const byName = new Map<string, string>();
+  const based = new Map<string, { name: string; n: number }[]>();
+  const add = (key: string, name: string, n: number) => {
+    if (!key) return;
+    const list = based.get(key) ?? [];
+    if (!list.some((p) => p.name === name)) list.push({ name, n });
+    based.set(key, list);
+  };
+  for (const name of names) {
+    const key = photoKey(name);
+    if (!key) continue;
+    if (!byName.has(key)) byName.set(key, name);
+    add(key, name, 0);
+    const numbered = PHOTO_NUMBER.exec(key);
+    if (numbered?.[1]) add(key.slice(0, numbered.index), name, Number(numbered[1]));
+  }
+  const byBase = new Map(
+    [...based].map(([key, list]) => [key, list.sort((a, b) => a.n - b.n).map((p) => p.name)]),
+  );
+  return { byName, byBase };
+}
 
 const hasOptionValue = (cells: MappedRow) =>
   Object.entries(cells).some(
@@ -871,6 +987,7 @@ const hasOptionValue = (cells: MappedRow) =>
  */
 export function dryRunImport(rows: readonly MappedRow[], options: DryRunOptions): DryRunResult {
   const firstRow = options.firstRow ?? 2;
+  const photos = photoIndex(options.photos ?? []);
   const errors: ImportRowError[] = [];
   const warnings: ImportRowError[] = [];
   let groups = new Map<string, { handle: string; byTitle: boolean; rows: SheetRow[] }>();
@@ -920,7 +1037,7 @@ export function dryRunImport(rows: readonly MappedRow[], options: DryRunOptions)
   for (const group of groups.values()) {
     const before = errors.length;
     const warned = warnings.length;
-    const product = buildProduct(group, options, errors, warnings);
+    const product = buildProduct(group, options, errors, warnings, photos);
     for (const v of product?.variants ?? []) {
       if (!v.sku) continue;
       const seen = skusInFile.get(v.sku.toLowerCase());
@@ -959,7 +1076,21 @@ export function dryRunImport(rows: readonly MappedRow[], options: DryRunOptions)
     skippedRows += group.rows.length;
   }
   const byRow = (a: ImportRowError, b: ImportRowError) => a.row - b.row;
-  return { products, errors: errors.sort(byRow), warnings: warnings.sort(byRow), skippedRows };
+  const used = new Set(
+    products.flatMap((p) =>
+      [...p.images, ...p.variants.map((v) => v.image ?? '')].flatMap((ref) => {
+        const name = photoFile(ref);
+        return name === null ? [] : [name];
+      }),
+    ),
+  );
+  return {
+    products,
+    errors: errors.sort(byRow),
+    warnings: warnings.sort(byRow),
+    skippedRows,
+    unusedPhotos: (options.photos ?? []).filter((name) => !used.has(name)),
+  };
 }
 
 /**
@@ -995,6 +1126,7 @@ function buildProduct(
   options: DryRunOptions,
   errors: ImportRowError[],
   warnings: ImportRowError[],
+  photos: PhotoIndex,
 ): ImportProduct | null {
   const { handle, rows } = group;
   const defaultLocale = options.defaultLocale;
@@ -1080,10 +1212,43 @@ function buildProduct(
     error(first.n, 'tags', 'too_many', 'tooManyTags', { max: L.tagsPerProduct });
   }
 
-  const images = splitList(productCell('images'));
+  // Photos (§4.5): links, made direct where a sharing site gives a page;
+  // names of photos dropped with the sheet. Every row's: a sheet with a
+  // photo per colour row keeps them all, each also its row's variant's.
+  let warnedFacebook = false;
+  const resolvePhoto = (row: number, column: string, text: string): string | null => {
+    if (/^(https?:\/\/|www\.)/iu.test(text)) {
+      const link = directImageUrl(/^www\./iu.test(text) ? `https://${text}` : text);
+      if (link === null) {
+        error(row, column, 'invalid', 'photoFolderLink');
+        return null;
+      }
+      if (!warnedFacebook && isFacebookLink(link)) {
+        warnedFacebook = true;
+        warnings.push(problem(row, column, 'warning', 'facebookLink'));
+      }
+      return link;
+    }
+    const name = photos.byName.get(photoKey(text));
+    if (!name) {
+      error(row, column, 'invalid', 'photoNotFound', { name: text });
+      return null;
+    }
+    return `file:${name}`;
+  };
+  const rowPhotos = new Map<number, string[]>();
+  for (const { n, cells } of rows) {
+    const refs = splitList(cells.images ?? '').flatMap((text) => {
+      const ref = resolvePhoto(n, 'images', text);
+      return ref ? [ref] : [];
+    });
+    if (refs.length) rowPhotos.set(n, refs);
+  }
+  const images = [...new Set([...rowPhotos.values()].flat())];
   if (images.length > L.imagesPerProduct) {
     error(first.n, 'images', 'too_many', 'tooManyImages', { max: L.imagesPerProduct });
   }
+  const photoPerRow = rowPhotos.size > 1;
 
   // Options: the file's option columns ("Option1 value", "Size"), then the
   // ones a "Variant" column names ("Size: M / Color: Red"). Each row's value
@@ -1254,7 +1419,11 @@ function buildProduct(
       trackInventory: flag('trackInventory'),
       allowBackorder: flag('allowBackorder'),
       lowStockThreshold: whole('lowStockThreshold'),
-      image: cell('variantImage') || null,
+      image: cell('variantImage')
+        ? resolvePhoto(n, 'variantImage', cell('variantImage'))
+        : photoPerRow
+          ? (rowPhotos.get(n)?.[0] ?? null)
+          : null,
     };
     for (const values of combos) {
       variants.push({
@@ -1271,6 +1440,20 @@ function buildProduct(
   }
   // A product that can't be bought at a price isn't shown in the shop (D1, F9).
   if (unpriced && status === 'active') status = 'draft';
+
+  // No photo cells: the dropped photos named after its SKUs, else its name.
+  if (!images.length && !variants.some((v) => v.image) && photos.byBase.size) {
+    for (const v of variants) {
+      const own = v.sku ? (photos.byBase.get(photoKey(v.sku)) ?? []) : [];
+      if (own[0]) v.image = `file:${own[0]}`;
+      for (const name of own) if (!images.includes(`file:${name}`)) images.push(`file:${name}`);
+    }
+    if (!images.length) {
+      const title = translations[defaultLocale]?.title ?? '';
+      for (const name of photos.byBase.get(photoKey(title)) ?? []) images.push(`file:${name}`);
+    }
+    images.splice(L.imagesPerProduct);
+  }
 
   // Attributes: every "Attribute: <key>" column, with its language if it has one.
   const attributes: ImportProduct['attributes'] = [];
