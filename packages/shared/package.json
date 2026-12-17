@@ -30,7 +30,8 @@
     "./back-office": "./src/back-office/index.ts",
     "./channels": "./src/channels/index.ts",
     "./channels/feed": "./src/channels/feed.ts",
-    "./query": "./src/query.ts"
+    "./query": "./src/query.ts",
+    "./spreadsheet": "./src/spreadsheet.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

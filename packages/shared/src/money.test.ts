@@ -103,6 +103,10 @@ describe('parseAmount', () => {
     ['1250 টাকা', 125_000],
     ['Tk 99', 9_900],
     ['BDT 99', 9_900],
+    ['1450/-', 145_000],
+    ['১৪৫০/-', 145_000],
+    ['Tk. 3,500/=', 350_000],
+    ['3500 Taka', 350_000],
     ['0', 0],
     ['.5', null],
     ['-20', -2_000],
@@ -110,12 +114,21 @@ describe('parseAmount', () => {
     expect(parseAmount(input)).toBe(expected);
   });
 
-  it.each(['', '৳', 'abc', '12.345', '1.234,50', '12,3', '1e3', '1 2 3x', '99999999999999999'])(
-    'refuses %s',
-    (input) => {
-      expect(parseAmount(input)).toBeNull();
-    },
-  );
+  it.each([
+    '',
+    '৳',
+    '/-',
+    '14/-50',
+    'abc',
+    '12.345',
+    '1.234,50',
+    '12,3',
+    '1e3',
+    '1 2 3x',
+    '99999999999999999',
+  ])('refuses %s', (input) => {
+    expect(parseAmount(input)).toBeNull();
+  });
 
   it('round-trips through amountToDecimal', () => {
     for (const amount of [0, 5, 50, 125_000, 125_050, -2_005]) {

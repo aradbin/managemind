@@ -4,38 +4,93 @@
 // in either language; a row whose area doesn't match keeps its address as
 // text in the note and gets a warning, since couriers need the area.
 import { z } from 'zod';
-import { normalizeTag } from '../catalog/text';
+import { headerText, normalizeTag } from '../catalog/text';
 import { type Area, GEOGRAPHY, geoIndex } from '../geo/index';
 import { normalizePhone } from '../phone';
 
 export const CUSTOMER_IMPORT_LIMITS = { rows: 20_000, chunk: 500 } as const;
 
-/** Header aliases, lowercased; the first matching column wins. */
+/** Header aliases, matched as `headerText` reads them; the first matching column wins. */
 const HEADERS = {
-  name: ['name', 'full name', 'customer name', 'customer', 'নাম'],
-  firstName: ['first name', 'billing first name', 'first_name', 'billing_first_name'],
-  lastName: ['last name', 'billing last name', 'last_name', 'billing_last_name'],
+  name: [
+    'name',
+    'full name',
+    'customer name',
+    'customer full name',
+    'customer',
+    'client',
+    'client name',
+    'buyer',
+    'buyer name',
+    'contact name',
+    'নাম',
+    'পুরো নাম',
+    'ক্রেতা',
+    'ক্রেতার নাম',
+    'গ্রাহক',
+    'গ্রাহকের নাম',
+    'কাস্টমার',
+    'কাস্টমারের নাম',
+    'nam',
+    'naam',
+  ],
+  firstName: ['first name', 'billing first name', 'shipping first name'],
+  lastName: ['last name', 'billing last name', 'shipping last name'],
   phone: [
     'phone',
     'mobile',
     'phone number',
     'mobile number',
+    'phone no',
+    'mobile no',
+    'contact',
+    'contact no',
+    'contact number',
+    'cell',
+    'cell phone',
+    'whatsapp',
+    'whatsapp number',
+    'customer phone',
+    'customer mobile',
     'billing phone',
-    'billing_phone',
+    'shipping phone',
     'ফোন',
     'মোবাইল',
+    'ফোন নম্বর',
+    'ফোন নাম্বার',
+    'মোবাইল নম্বর',
+    'মোবাইল নাম্বার',
+    'মোবাইল নং',
+    'নম্বর',
+    'নাম্বার',
   ],
-  email: ['email', 'e-mail', 'email address', 'billing email', 'billing_email', 'ইমেইল'],
+  email: [
+    'email',
+    'e mail',
+    'email address',
+    'email id',
+    'mail',
+    'billing email',
+    'ইমেইল',
+    'ই মেইল',
+  ],
   address: [
     'address',
     'street',
     'address line',
     'address 1',
+    'full address',
+    'customer address',
+    'delivery address',
+    'shipping address',
+    'shipping address 1',
     'billing address 1',
-    'billing_address_1',
     'ঠিকানা',
+    'পূর্ণ ঠিকানা',
+    'বিস্তারিত ঠিকানা',
+    'ডেলিভারি ঠিকানা',
   ],
-  address2: ['address 2', 'billing address 2', 'billing_address_2'],
+  address2: ['address 2', 'billing address 2', 'shipping address 2'],
   area: [
     'area',
     'thana',
@@ -43,26 +98,33 @@ const HEADERS = {
     'police station',
     'city',
     'billing city',
-    'billing_city',
+    'shipping city',
     'থানা',
     'উপজেলা',
     'এলাকা',
   ],
-  district: ['district', 'zilla', 'billing state', 'billing_state', 'state', 'জেলা'],
+  district: ['district', 'zilla', 'zila', 'billing state', 'shipping state', 'state', 'জেলা'],
   division: ['division', 'বিভাগ'],
   tags: ['tags', 'tag', 'group', 'groups', 'ট্যাগ'],
-  note: ['note', 'notes', 'comment', 'নোট'],
+  note: ['note', 'notes', 'comment', 'comments', 'remarks', 'remark', 'নোট', 'মন্তব্য'],
 } as const;
 export type CustomerField = keyof typeof HEADERS;
+
+const HEADER_KEYS = new Map<CustomerField, ReadonlySet<string>>(
+  (Object.entries(HEADERS) as [CustomerField, readonly string[]][]).map(([field, aliases]) => [
+    field,
+    new Set(aliases.map(headerText)),
+  ]),
+);
 
 /** Which column holds each field, from the header row. */
 export function mapCustomerHeaders(
   headers: readonly string[],
 ): Partial<Record<CustomerField, number>> {
-  const lower = headers.map((h) => h.trim().toLowerCase().replace(/\s+/g, ' '));
+  const keys = headers.map((h) => headerText(String(h ?? '')));
   const out: Partial<Record<CustomerField, number>> = {};
-  for (const [field, aliases] of Object.entries(HEADERS) as [CustomerField, readonly string[]][]) {
-    const i = lower.findIndex((h) => aliases.includes(h));
+  for (const field of Object.keys(HEADERS) as CustomerField[]) {
+    const i = keys.findIndex((h) => HEADER_KEYS.get(field)?.has(h));
     if (i >= 0) out[field] = i;
   }
   return out;

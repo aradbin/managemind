@@ -10,18 +10,20 @@ import {
   type DryRunResult,
   dryRunImport,
   exportHeader,
+  headerScore,
   IMPORT_FIELDS,
   IMPORT_HEADERS,
   type ImportField,
+  type ImportMessageKey,
   isLocalizedField,
-  type MappedRow,
-  matchHeader,
+  mapRows,
+  matchHeaders,
 } from '@managemind/shared/catalog/import';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { FileSpreadsheet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { DropZone, ImportFrame } from '../components/import-frame';
+import { DropZone, ImportFrame, SheetChoice } from '../components/import-frame';
 import { Notice } from '../components/notice';
 import { usePermission } from '../components/permission-gate';
 import { Button } from '../components/ui/button';
@@ -48,8 +50,11 @@ export function ImportPage() {
   const search = useSearch({ strict: false }) as { job?: string };
   const navigate = useNavigate();
   const canWrite = usePermission('catalog.write');
+  const store = useQuery(storeSettingsQuery);
   const [parsed, setParsed] = useState<Parsed | null>(null);
   if (!canWrite) return <Notice>{t('import.notAllowed')}</Notice>;
+  const defaultLang = store.data?.defaultLocale ?? 'bn';
+  const score = (cells: readonly unknown[]) => headerScore(cells, defaultLang);
   const fields = [
     'handle',
     'title',
@@ -103,13 +108,16 @@ export function ImportPage() {
         />
       ) : parsed ? (
         <Mapping
+          key={parsed.sheet}
           parsed={parsed}
+          score={score}
+          onSheet={setParsed}
           onCancel={() => setParsed(null)}
           onStarted={(job) => navigate({ to: '/catalog/import', search: { job } })}
         />
       ) : (
         <>
-          <DropZone hint={t('import.dropHint')} onParsed={setParsed} />
+          <DropZone hint={t('import.dropHint')} onParsed={setParsed} score={score} />
           <RecentImports />
         </>
       )}
@@ -200,24 +208,65 @@ function refFrom(value: string): Choice {
   return a ? { field, locale: a as 'bn' | 'en' } : { field };
 }
 
-function Mapping({
-  parsed,
-  onCancel,
-  onStarted,
-}: {
+/**
+ * A column's name in the problem lists: the file's own header for a column
+ * it has, else the export's header in the user's language.
+ */
+export function columnLabel(
+  id: string,
+  locale: 'bn' | 'en',
+  fileHeaders?: ReadonlyMap<string, string>,
+): string {
+  const own = fileHeaders?.get(id);
+  if (own) return own;
+  if (!id) return '—';
+  const ref = refFrom(id);
+  if (!ref || !(IMPORT_FIELDS as readonly string[]).includes(ref.field)) return id;
+  if (ref.field !== 'attribute' && !(ref.field in IMPORT_HEADERS)) return id;
+  return exportHeader(ref, locale);
+}
+
+interface MappingProps {
   parsed: Parsed;
+  score: (cells: readonly unknown[]) => number;
+  onSheet: (p: Parsed) => void;
   onCancel: () => void;
   onStarted: (job: string) => void;
-}) {
-  const { t, locale } = useLocale();
-  const queryClient = useQueryClient();
+}
+
+/** Waits for the store's language, which the first matching of the columns needs. */
+function Mapping(props: MappingProps) {
+  const { t } = useLocale();
   const store = useQuery(storeSettingsQuery);
   const attributes = useQuery(attributesQuery);
+  if (store.isPending || attributes.isPending) return <p role="status">{t('loading')}</p>;
+  return <MappingForm {...props} defaultLang={store.data?.defaultLocale ?? 'bn'} />;
+}
+
+function MappingForm({
+  parsed,
+  score,
+  onSheet,
+  onCancel,
+  onStarted,
+  defaultLang,
+}: MappingProps & { defaultLang: 'bn' | 'en' }) {
+  const { t, locale } = useLocale();
+  const queryClient = useQueryClient();
+  const attributes = useQuery(attributesQuery);
   const canStock = usePermission('inventory.write');
-  const [choices, setChoices] = useState<Choice[]>(() => parsed.header.map((h) => matchHeader(h)));
+  const [choices, setChoices] = useState<Choice[]>(() =>
+    matchHeaders(parsed.header, { defaultLocale: defaultLang, rows: parsed.rows }),
+  );
   const [dry, setDry] = useState<DryRunResult | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
-  const defaultLang = store.data?.defaultLocale ?? 'bn';
+  const fileHeaders = new Map<string, string>();
+  choices.forEach((choice, i) => {
+    const id = choice && columnId(choice);
+    if (id && !fileHeaders.has(id))
+      fileHeaders.set(id, parsed.header[i] || t('import.unnamed', { n: i + 1 }));
+  });
+  const label = (id: string) => columnLabel(id, locale, fileHeaders);
   const known = new Set((attributes.data ?? []).map((a) => a.key));
   const unknownAttributes = [
     ...new Set(
@@ -250,14 +299,7 @@ function Mapping({
     ),
   ];
 
-  const mappedRows = (): MappedRow[] =>
-    parsed.rows.map((row) => {
-      const out: Record<string, string> = {};
-      choices.forEach((choice, i) => {
-        if (choice) out[columnId(choice)] = String(row[i] ?? '');
-      });
-      return out;
-    });
+  const mappedRows = () => mapRows(parsed.rows, choices);
 
   const createAttribute = useMutation({
     mutationFn: async ({ key, type }: { key: string; type: string }) =>
@@ -310,7 +352,6 @@ function Mapping({
     onSettled: () => setProgress(null),
   });
 
-  if (store.isPending || attributes.isPending) return <p role="status">{t('loading')}</p>;
   const missingTitle = !choices.some((c) => c?.field === 'title' && c.locale === defaultLang);
   const missingPrice = !choices.some((c) => c?.field === 'price');
 
@@ -323,6 +364,7 @@ function Mapping({
         <h2 id="mapping-heading" className="font-semibold">
           {t('import.mapping', { file: parsed.fileName, rows: parsed.rows.length })}
         </h2>
+        <SheetChoice parsed={parsed} onChange={onSheet} score={score} />
         <p className="text-sm text-muted-foreground">{t('import.mappingIntro')}</p>
         <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
           {parsed.header.map((header, i) => (
@@ -394,7 +436,12 @@ function Mapping({
           <Button
             disabled={missingTitle || missingPrice || unknownAttributes.length > 0}
             onClick={() =>
-              setDry(dryRunImport(mappedRows(), { defaultLocale: defaultLang, firstRow: 2 }))
+              setDry(
+                dryRunImport(mappedRows(), {
+                  defaultLocale: defaultLang,
+                  firstRow: parsed.firstRow,
+                }),
+              )
             }
           >
             {t('import.check')}
@@ -422,16 +469,35 @@ function Mapping({
               <Notice tone="error">
                 {t('import.rowErrors', { count: dry.errors.length, rows: dry.skippedRows })}
               </Notice>
-              <ErrorTable errors={dry.errors.slice(0, 100)} />
-              <div>
-                <Button
-                  variant="secondary"
-                  onClick={() => downloadErrors(parsed.fileName, dry.errors, t)}
-                >
-                  {t('import.downloadErrors')}
-                </Button>
-              </div>
+              <ErrorTable errors={dry.errors.slice(0, 100)} label={label} />
             </>
+          )}
+          {dry.warnings.length > 0 && (
+            <>
+              <Notice>{t('import.warnings', { count: dry.warnings.length })}</Notice>
+              <ErrorTable
+                errors={dry.warnings.slice(0, 100)}
+                label={label}
+                caption={t('import.changes')}
+              />
+            </>
+          )}
+          {dry.errors.length + dry.warnings.length > 0 && (
+            <div>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  downloadErrors(
+                    parsed.fileName,
+                    [...dry.errors, ...dry.warnings].sort((a, b) => a.row - b.row),
+                    t,
+                    label,
+                  )
+                }
+              >
+                {t('import.downloadErrors')}
+              </Button>
+            </div>
           )}
           {start.isError && <Notice tone="error">{saveErrorMessage(start.error, t)}</Notice>}
           {progress && <p role="status">{progress}</p>}
@@ -456,15 +522,31 @@ export type RowError = {
   column?: string;
   field?: string;
   code: string;
+  /** A product import problem, worded by the admin in the user's language. */
+  key?: ImportMessageKey;
+  params?: Record<string, string | number>;
   message: string;
 };
 
-export function ErrorTable({ errors }: { errors: RowError[] }) {
+/** A problem in the user's language when the admin has words for it, else as sent. */
+const problemText = (e: RowError, t: ReturnType<typeof useLocale>['t']) =>
+  e.key ? t(`importProblem.${e.key}`, e.params) : e.message;
+
+/** Problems (or changes) by row; `label` names a column by its ID. */
+export function ErrorTable({
+  errors,
+  label,
+  caption,
+}: {
+  errors: RowError[];
+  label?: ((column: string) => string) | undefined;
+  caption?: string | undefined;
+}) {
   const { t } = useLocale();
   return (
     <div className="max-h-96 overflow-auto rounded-md border border-border">
       <table className="w-full text-left text-sm">
-        <caption className="sr-only">{t('import.errors')}</caption>
+        <caption className="sr-only">{caption ?? t('import.errors')}</caption>
         <thead className="sticky top-0 bg-background text-muted-foreground">
           <tr>
             <th scope="col" className="p-2">
@@ -482,8 +564,10 @@ export function ErrorTable({ errors }: { errors: RowError[] }) {
           {errors.map((e, i) => (
             <tr key={i}>
               <td className="p-2">{e.row}</td>
-              <td className="p-2">{e.column ?? e.field}</td>
-              <td className="p-2">{e.message}</td>
+              <td className="p-2">
+                {label ? label(e.column ?? e.field ?? '') : (e.column ?? e.field)}
+              </td>
+              <td className="p-2">{problemText(e, t)}</td>
             </tr>
           ))}
         </tbody>
@@ -496,10 +580,14 @@ export function downloadErrors(
   fileName: string,
   errors: RowError[],
   t: ReturnType<typeof useLocale>['t'],
+  label?: ((column: string) => string) | undefined,
 ) {
   const csv = toCsv(
     [t('import.row'), t('import.column'), t('import.code'), t('import.problem')],
-    errors.map((e) => [String(e.row), e.column ?? e.field ?? '', e.code, e.message]),
+    errors.map((e) => {
+      const column = e.column ?? e.field ?? '';
+      return [String(e.row), label ? label(column) : column, e.code, problemText(e, t)];
+    }),
   );
   download(
     `${fileName.replace(/\.[^.]+$/, '')}-errors.csv`,
@@ -519,7 +607,8 @@ export function JobProgress({
   onNew: () => void;
   kind?: 'products' | 'customers';
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const label = kind === 'products' ? (id: string) => columnLabel(id, locale) : undefined;
   const queryClient = useQueryClient();
   const job = useQuery({
     queryKey: ['import', jobId],
@@ -593,11 +682,11 @@ export function JobProgress({
       {errors.data && errors.data.total > 0 && (
         <>
           <Notice tone="error">{t('import.jobErrors', { count: errors.data.total })}</Notice>
-          <ErrorTable errors={errors.data.items.slice(0, 100)} />
+          <ErrorTable errors={errors.data.items.slice(0, 100)} label={label} />
           <div>
             <Button
               variant="secondary"
-              onClick={() => downloadErrors(j.fileName, errors.data.items, t)}
+              onClick={() => downloadErrors(j.fileName, errors.data.items, t, label)}
             >
               {t('import.downloadErrors')}
             </Button>

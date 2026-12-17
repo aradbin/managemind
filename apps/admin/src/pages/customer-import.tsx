@@ -12,7 +12,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { DropZone, ImportFrame } from '../components/import-frame';
+import { DropZone, ImportFrame, SheetChoice } from '../components/import-frame';
 import { Notice } from '../components/notice';
 import { usePermission } from '../components/permission-gate';
 import { Button } from '../components/ui/button';
@@ -64,23 +64,31 @@ export function CustomerImportPage() {
         />
       ) : parsed ? (
         <Review
+          key={parsed.sheet}
           parsed={parsed}
+          onSheet={setParsed}
           onCancel={() => setParsed(null)}
           onStarted={(job) => navigate({ to: '/customers/import', search: { job } })}
         />
       ) : (
-        <DropZone hint={t('customerImport.columns')} onParsed={setParsed} />
+        <DropZone hint={t('customerImport.columns')} onParsed={setParsed} score={customerScore} />
       )}
     </ImportFrame>
   );
 }
 
+/** How many of a row's cells are customer headers: finds the header row. */
+const customerScore = (cells: readonly unknown[]) =>
+  Object.keys(mapCustomerHeaders(cells.map((c) => String(c ?? '')))).length;
+
 function Review({
   parsed,
+  onSheet,
   onCancel,
   onStarted,
 }: {
   parsed: Parsed;
+  onSheet: (p: Parsed) => void;
   onCancel: () => void;
   onStarted: (jobId: string) => void;
 }) {
@@ -93,14 +101,15 @@ function Review({
     const warnings: RowError[] = [];
     const seen = new Set<string>();
     parsed.rows.slice(0, CUSTOMER_IMPORT_LIMITS.rows).forEach((cells, i) => {
-      // Row 1 is the header, as the spreadsheet shows it.
-      const r = parseCustomerRow(cells, columns, i + 2);
-      errors.push(...r.errors.map((e) => ({ row: i + 2, ...e })));
-      warnings.push(...r.warnings.map((e) => ({ row: i + 2, ...e })));
+      // The row as the spreadsheet numbers it, below the header row.
+      const row = parsed.firstRow + i;
+      const r = parseCustomerRow(cells, columns, row);
+      errors.push(...r.errors.map((e) => ({ row, ...e })));
+      warnings.push(...r.warnings.map((e) => ({ row, ...e })));
       if (!r.customer) return;
       if (seen.has(r.customer.phone)) {
         warnings.push({
-          row: i + 2,
+          row,
           field: 'phone',
           code: 'duplicate',
           message: 'the same phone appears earlier in the file; the later row wins',
@@ -110,7 +119,7 @@ function Review({
       customers.push(r.customer);
     });
     return { customers, errors, warnings };
-  }, [parsed.rows, columns]);
+  }, [parsed.rows, parsed.firstRow, columns]);
   const missing =
     columns.phone === undefined || (columns.name === undefined && columns.firstName === undefined);
   const tooMany = parsed.rows.length > CUSTOMER_IMPORT_LIMITS.rows;
@@ -155,6 +164,7 @@ function Review({
       <p>
         {parsed.fileName} · {t('customerImport.rows', { count: parsed.rows.length })}
       </p>
+      <SheetChoice parsed={parsed} onChange={onSheet} score={customerScore} />
       <p className="text-sm text-muted-foreground">
         {t('customerImport.found', { columns: found.join(', ') || '—' })}
       </p>

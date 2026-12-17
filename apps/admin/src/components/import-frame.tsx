@@ -6,12 +6,13 @@ import { Download, FileUp } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useLocale } from '../i18n';
 import { download, toCsv } from '../lib/download';
-import { type Parsed, parseFile } from '../lib/sheet';
+import { type HeaderScore, type Parsed, parseFile, readSheet } from '../lib/sheet';
 import { cn } from '../lib/utils';
 import { Notice } from './notice';
 import { PageHeader } from './page-header';
 import { Button } from './ui/button';
 import { cardPadded } from './ui/card';
+import { Select } from './ui/select';
 
 /** Numbered steps joined by lines (.mm-steps): done ones filled, the current one ringed. */
 export function StepDots({
@@ -113,8 +114,19 @@ export function ImportFrame({
   );
 }
 
-/** The dashed box to drop a spreadsheet on, or choose one. */
-export function DropZone({ hint, onParsed }: { hint: string; onParsed: (p: Parsed) => void }) {
+/**
+ * The dashed box to drop a spreadsheet on, or choose one. `score` finds the
+ * header row below any title rows, and the sheet to read in an Excel file.
+ */
+export function DropZone({
+  hint,
+  onParsed,
+  score,
+}: {
+  hint: string;
+  onParsed: (p: Parsed) => void;
+  score?: HeaderScore;
+}) {
   const { t } = useLocale();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string>();
@@ -125,7 +137,7 @@ export function DropZone({ hint, onParsed }: { hint: string; onParsed: (p: Parse
     setBusy(true);
     setError(undefined);
     try {
-      const result = await parseFile(file);
+      const result = await parseFile(file, score);
       if (!result.rows.length) throw new Error('empty');
       onParsed(result);
     } catch {
@@ -178,5 +190,47 @@ export function DropZone({ hint, onParsed }: { hint: string; onParsed: (p: Parse
       </div>
       {error && <Notice tone="error">{error}</Notice>}
     </section>
+  );
+}
+
+/**
+ * Which sheet of an Excel file to read, when it has more than one, and the
+ * row the column names were found on when it isn't the first.
+ */
+export function SheetChoice({
+  parsed,
+  onChange,
+  score,
+}: {
+  parsed: Parsed;
+  onChange: (p: Parsed) => void;
+  score?: HeaderScore;
+}) {
+  const { t } = useLocale();
+  const headerRow = parsed.firstRow - 1;
+  if (parsed.sheets.length < 2 && headerRow <= 1) return null;
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {parsed.sheets.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span aria-hidden className="font-medium">
+            {t('import.sheet')}
+          </span>
+          <Select
+            ariaLabel={t('import.sheet')}
+            className="w-auto"
+            value={String(parsed.sheet)}
+            onChange={(next) => onChange(readSheet(parsed, Number(next), score))}
+            options={parsed.sheets.map((sheet, i) => ({
+              value: String(i),
+              label: t('import.sheetOption', { name: sheet.name, rows: sheet.table.length }),
+            }))}
+          />
+        </div>
+      )}
+      {headerRow > 1 && (
+        <p className="text-muted-foreground">{t('import.headerRow', { row: headerRow })}</p>
+      )}
+    </div>
   );
 }

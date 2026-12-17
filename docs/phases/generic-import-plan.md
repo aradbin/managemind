@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **Planned.** The owner decided D1–D3 (§6) on Dec 17 and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. D4–D6 are open. Nothing is built yet.
+- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Step 1 (§4.1) is built (Dec 17); step 2 is next.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -59,7 +59,32 @@ A probe on Dec 17 ran 11 typical product sheets and 3 customer sheets through to
 
 Each step is one PR with its tests. Estimates are the agent's guesses.
 
-### 4.1 Recognise more (1–2 days)
+### 4.1 Recognise more (1–2 days) — built Dec 17
+
+**What was built**, besides the items below:
+- the dictionary is `packages/shared/src/catalog/import-headers.ts`;
+- `matchHeaders` and `mapRows` in `catalog/import.ts` settle what headers alone can't;
+- `findHeaderRow` is in `packages/shared/src/spreadsheet.ts`;
+- the sheet picker is `SheetChoice` in `apps/admin/src/components/import-frame.tsx`, used by the product, customer, supplier and expense imports.
+
+**Beyond the plan:**
+- "Image 1", "Image 2" columns are joined.
+- Headers with the language written out ("Name (English)", "Title in Bangla") are read.
+- "Price (Tk)" counts as "Price".
+- With two price columns, the offer price is the price and the other the compare-at price; a lone "Regular price" or "MRP" is the price.
+- A row whose only price is the compare-at one (an empty sale price) sells at it.
+- The customer, supplier and expense imports match headers as loosely (`headerText`), and the customer list knows more names (`full_name`, "Mobile No.", "ক্রেতার নাম").
+
+**Left out on purpose**, as aliases that would turn good rows into errors: "VAT" (it holds a rate), "URL" (a full link, for §4.8), "Model" and "Style" (often with spaces, which SKUs can't have), "Available" (often yes/no) and "Weight" without a unit.
+
+**Moved or left for later:**
+- Guessing a variant column from short repeated values moves to §4.2, with the variant columns it fills.
+- Errors from the queued job (server side) name their column in the user's language but keep their English words; they get keys with §4.2's server changes.
+
+**Tests:** the probe's sheets are `packages/shared/src/catalog/import-sheets.test.ts`. FB4, FB5, FB8 and C2 wait there as `todo` for §4.2.
+
+**Checked in the browser:** an .xlsx with a notes sheet, then a products sheet with the shop's name above the header, Banglish headers, "1800/-" prices and two photo columns. The wizard read the right sheet from row 3 and matched every column. It swapped reversed prices with a warning and named the bad "inbox" price under the file's own header, in Bangla.
+
 
 - **F1:** a localized column without a language suffix goes to the store's default language, in `matchHeader` (given the store's locale) and in the wizard's initial choices. The sample file then imports as it is.
 - **Header dictionary** in English, Bangla and Banglish for every field, matched loosely: case, punctuation, spacing and digits ignored. Examples: name, product name, item, পণ্যের নাম, নাম; price, selling price, offer price, dam, daam, mullo, দাম, মূল্য; regular price, MRP, আগের দাম; stock, qty, quantity, poriman, পরিমাণ, স্টক; photo, image, picture, chobi, ছবি; category, ক্যাটাগরি; code, product code, কোড. Kept as data in `shared`, with a test that no alias maps to two fields.
@@ -164,14 +189,9 @@ Making files import at all comes first. Speed comes before the screens, so a sel
 | D1 | A product with no price | Imported as a hidden draft at price 0, with a warning and a "needs a price" filter. Publishing stays blocked until it has a price above zero |
 | D2 | Publish status of imported products | The wizard asks, with Publish preselected. Products that can't be published stay drafts. A Status column wins |
 | D3 | Order of work | §5: recognise, variants and re-imports, speed, screens, photos, customers. Orders and redirects were added after it |
-
-Open:
-
-| # | Question | Agent's recommendation |
-| --- | --- | --- |
-| D4 | An old order's line whose product no longer exists (every order line must point to a variant) | Create one archived product per unmatched item name, holding the line's title and price. Archived products don't count against the plan's product limit, and reports keep the item's name. The alternative, lines without a variant, changes a not-null column that many queries rely on |
-| D5 | Numbers of imported orders (order numbers are unique per store) | Keep the old number in `metadata`, searchable, and give each imported order a number from the store's counter in date order before the first new order, if the store has none yet; otherwise from the counter as it stands |
-| D6 | Where orders and redirects go in the order of work | After customers, as in §5. Earlier, after step 3, if the first client to move runs a custom store with a long order history |
+| D4 | An old order's line whose product no longer exists (every order line must point to a variant) | One archived product per unmatched item name, holding the line's title and price. Archived products don't count against the plan's product limit, and reports keep the item's name. Lines without a variant were rejected: they change a not-null column that many queries rely on |
+| D5 | Numbers of imported orders (order numbers are unique per store) | The old number is kept in `metadata`, searchable. Imported orders take numbers from the store's counter in date order, before the first new order if the store has none yet, otherwise from the counter as it stands |
+| D6 | Where orders and redirects go in the order of work | After customers, as in §5. Moved up to after step 3 if the first client to move runs a custom store with a long order history |
 
 ## 7. Later
 

@@ -16,20 +16,23 @@ export async function writeXlsx(header: string[], rows: string[][]): Promise<Blo
 }
 
 /**
- * The first sheet as text: numbers as typed (no float noise for prices),
- * dates as YYYY-MM-DD, empty cells as ''.
+ * Every sheet as text, with its name: numbers as typed (no float noise for
+ * prices), dates as YYYY-MM-DD, empty cells as ''.
  */
-export async function readXlsx(file: File): Promise<string[][]> {
-  const [sheet] = await readXlsxFile(file);
-  return (sheet?.data ?? []).map((row) =>
-    row.map((cell) => {
-      if (cell === null || cell === undefined) return '';
-      if (cell instanceof Date) return cell.toISOString().slice(0, 10);
-      if (typeof cell === 'number')
-        return Number.isInteger(cell) ? String(cell) : String(Number(cell.toFixed(6)));
-      return String(cell);
-    }),
-  );
+export async function readXlsx(file: File): Promise<{ name: string; table: string[][] }[]> {
+  const sheets = await readXlsxFile(file);
+  return sheets.map(({ sheet, data }) => ({
+    name: sheet,
+    table: data.map((row) =>
+      row.map((cell) => {
+        if (cell === null || cell === undefined) return '';
+        if (cell instanceof Date) return cell.toISOString().slice(0, 10);
+        if (typeof cell === 'number')
+          return Number.isInteger(cell) ? String(cell) : String(Number(cell.toFixed(6)));
+        return String(cell);
+      }),
+    ),
+  }));
 }
 
 /** A report cell: text, a count, or poisha shown as taka. */
