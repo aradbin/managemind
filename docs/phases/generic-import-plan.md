@@ -1,6 +1,6 @@
 # Generic import plan: spreadsheets from custom stores and Facebook sellers
 
-- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1–7 (§4.1–§4.7) are built (Dec 17); redirects from old URLs (§4.8) are next.
+- Status: **In progress.** The owner decided D1–D6 (§6) on Dec 17, and added order history, attributes from plain columns, customer addresses and old-URL redirects (§4.2, §4.4, §4.6–§4.8) the same day. Steps 1–7 (§4.1–§4.7) are built (Dec 17). On Dec 18 the owner deferred redirects from old URLs (§4.8) until a client needs them; what remains is in §4.9 and §8.
 - Date: 2026-12-17
 - Branch: `claude/pensive-gates-7jbsfc`. One PR per step of §4, in the order of §5. No PR until the owner asks.
 - Builds on the catalog import (phase-2-plan §3.7) and the customer import (phase-4-plan §3.10). The job, queue, chunk and error machinery stays as it is.
@@ -263,7 +263,12 @@ At 190 ms a trip that's about 7 minutes for 500 new products on the preview, fro
 
 **Checked in the browser:** a CSV order sheet with a title and a blank row above Bangla headers, a cell with two products, a repeat buyer, a cancelled, a returned and a pending order, and an impossible date (31/02). Every column was matched (after adding `কি নিলো`, which the first run missed), the date was fixed in place, the pending order was left out, and all 4 orders imported: the delivered one at ৳3,560 with its total shared by quantity, the returned one cancelled with a failed delivery; the repeat buyer has one delivered order and ৳3,560 spent. At 390 px the page fit the screen.
 
-### 4.8 Redirects from old URLs (1–2 days)
+### 4.8 Redirects from old URLs (1–2 days) — deferred Dec 18
+
+**Deferred** until a custom-store client keeps their domain (points it at managemind) and has real search traffic or shared links; it is built before that client moves, from their real old links. Facebook sellers have no old site, and a client who moves to a new address keeps its old links on the old server, where no redirect of ours can help. Without it, old search results show "page not found" for a few weeks while search engines read the new sitemap. managemind's own renamed links already redirect (`slug_redirects`).
+
+**As planned:**
+
 
 **F18.** Custom-store clients have old product and category links in Google and on Facebook.
 
@@ -286,7 +291,7 @@ At 190 ms a trip that's about 7 minutes for 500 new products on the preview, fro
 5. §4.5 Photos
 6. §4.6 Customers
 7. §4.7 Order history
-8. §4.8 Redirects
+8. §4.8 Redirects (deferred Dec 18, §4.8)
 
 Making files import at all comes first. Speed comes before the screens, so a seller's first import of a few hundred products takes minutes (D3). Orders follow customers, which they depend on (D6).
 
