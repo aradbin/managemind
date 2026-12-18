@@ -143,6 +143,17 @@ Each step is one PR with its tests. Estimates are the agent's guesses.
 
 At 190 ms a trip that's about 7 minutes for 500 new products on the preview, from about 58. What's left per chunk is mostly the job's own work, which was already one statement each: the transaction and job lock, the lookups, the stock ledger, the job's progress, the audit row and the outbox. New categories and attribute values still cost a few trips each, the first time a file names them.
 
+**Measured on #114's preview (Dec 18)**, with the 500-product fixture (1,500 variants) through the real queue, signed in as the E2E's desktop owner. The preview was on its direct database connection, without Hyperdrive, as a preview is after its full run (ADR 0011); production goes through Hyperdrive.
+
+| Run | Before (Oct 16, phase-2-report §3) | Now |
+|---|---|---|
+| 500 new products | about 50–58 min, some chunks stopped for CPU and retried | **16 min 9 s** (plus 78 s staging the chunks), 500 created, 0 failed |
+| The same 500 again, as updates | about the same | **12 min 56 s**, 500 updated, 0 failed |
+| 300 past orders (3 chunks of 100) | not possible | **47 s**, 300 created, 0 failed |
+| A 10-product chunk, median | about 70 s wall, 191 ms CPU | **16 s wall, 64 ms CPU** (max 212 ms) |
+
+All 103 chunks ended `ok` in Workers Observability: none was stopped for CPU. That beats the old preview by a factor of 3–4 but misses the 7 minutes above: each round trip took about 400 ms on the direct connection, not the 190 ms measured through Hyperdrive in October. Production should land between the two.
+
 **Tests:** the same 10-product file imported together and one at a time (forced by a tag the test database refuses) gives the same products, variants, options, slugs, categories, tags, attributes, images and stock, new and updated; a refused chunk fails only the refused product; the same SKU in two products of a chunk still updates the first; and the 500-product tests cap the round trips (3,000 new, 2,250 updates). Not yet measured on the preview itself.
 
 **Planned:**
