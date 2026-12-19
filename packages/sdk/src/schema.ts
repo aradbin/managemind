@@ -4355,6 +4355,7 @@ export interface paths {
                     tag?: string;
                     attributeValueId?: string;
                     lowStock?: "true" | "false";
+                    noPrice?: "true" | "false";
                     sort?: "title" | "-title" | "price" | "-price" | "variants" | "-variants" | "stock" | "-stock";
                     counts?: "true" | "false";
                     after?: string;
@@ -6533,11 +6534,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The latest imports of one kind (catalog.read, or customers.read) */
+        /** The latest imports of one kind (catalog.read, customers.read, or orders.read) */
         get: {
             parameters: {
                 query?: {
-                    kind?: "products" | "customers";
+                    kind?: "products" | "customers" | "orders";
                 };
                 header?: never;
                 path?: never;
@@ -6557,7 +6558,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create an import job (catalog.write, or customers.write; stock columns need inventory.write; accepts Idempotency-Key) */
+        /** Create an import job (catalog.write; customers.write; orders.write with customers.write; stock columns need inventory.write; accepts Idempotency-Key) */
         post: {
             parameters: {
                 query?: never;
@@ -6569,7 +6570,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        kind?: "products" | "customers";
+                        kind?: "products" | "customers" | "orders";
                         fileName: string;
                         chunkCount: number;
                         total: number;
@@ -6585,6 +6586,52 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ImportJob"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/imports/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Before an import: which of the file’s products are new and which update the store’s (catalog.read) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        products: {
+                            handle: string;
+                            title: string;
+                            skus: string[];
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description One answer per product, in order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportMatches"];
                     };
                 };
             };
@@ -19234,7 +19281,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "products" | "customers";
+            kind: "products" | "customers" | "orders";
             /** @enum {string} */
             status: "staging" | "running" | "images" | "done" | "failed" | "cancelled";
             fileName: string;
@@ -19256,6 +19303,9 @@ export interface components {
             };
             createdAt: string;
             finishedAt: string | null;
+        };
+        ImportMatches: {
+            matches: ("new" | "existing" | "conflict")[];
         };
         ThemeState: {
             draft: components["schemas"]["Theme"];

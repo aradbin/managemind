@@ -250,6 +250,8 @@ export interface ProductListQuery {
   tag?: string | undefined;
   attributeValueId?: string | undefined;
   lowStock?: boolean | undefined;
+  /** Products with a live variant at ৳0: imported without a price (generic-import-plan D1). */
+  noPrice?: boolean | undefined;
   /** A column, "-column" for the other way; newest first without it. */
   sort?: ProductSort | undefined;
   /** Also how many match in each status, for the list's tabs. */
@@ -347,6 +349,9 @@ export async function listProducts(
     );
   }
   if (query.lowStock) where.push(sql`${LOW_STOCK} `);
+  if (query.noPrice)
+    where.push(sql`exists (select 1 from store.variants nv
+      where nv.product_id = p.id and nv.archived_at is null and nv.price = 0)`);
   // The tabs' counts: every filter but the status.
   let counts: ProductStatusCounts | undefined;
   if (query.counts) {

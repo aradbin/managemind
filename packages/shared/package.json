@@ -23,6 +23,7 @@
     "./geo": "./src/geo/index.ts",
     "./orders": "./src/orders/index.ts",
     "./orders/customer-import": "./src/orders/customer-import.ts",
+    "./orders/order-import": "./src/orders/order-import.ts",
     "./geo/version": "./src/geo/version.ts",
     "./notifications": "./src/notifications/index.ts",
     "./credentials": "./src/credentials.ts",
@@ -30,7 +31,8 @@
     "./back-office": "./src/back-office/index.ts",
     "./channels": "./src/channels/index.ts",
     "./channels/feed": "./src/channels/feed.ts",
-    "./query": "./src/query.ts"
+    "./query": "./src/query.ts",
+    "./spreadsheet": "./src/spreadsheet.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

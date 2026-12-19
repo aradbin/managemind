@@ -41,6 +41,7 @@ import { Route as ShellOrdersIndexRouteImport } from './routes/_shell/orders/ind
 import { Route as ShellOrdersIdRouteImport } from './routes/_shell/orders/$id'
 import { Route as ShellOrdersConfirmRouteImport } from './routes/_shell/orders/confirm'
 import { Route as ShellOrdersCourierReturnsRouteImport } from './routes/_shell/orders/courier-returns'
+import { Route as ShellOrdersImportRouteImport } from './routes/_shell/orders/import'
 import { Route as ShellOrdersNewRouteImport } from './routes/_shell/orders/new'
 import { Route as ShellPlatformIndexRouteImport } from './routes/_shell/platform/index'
 import { Route as ShellPlatformAuditRouteImport } from './routes/_shell/platform/audit'
@@ -262,6 +263,11 @@ const ShellOrdersCourierReturnsRoute =
     path: '/orders/courier-returns',
     getParentRoute: () => ShellRoute,
   } as any)
+const ShellOrdersImportRoute = ShellOrdersImportRouteImport.update({
+  id: '/orders/import',
+  path: '/orders/import',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellOrdersNewRoute = ShellOrdersNewRouteImport.update({
   id: '/orders/new',
   path: '/orders/new',
@@ -597,6 +603,7 @@ export interface FileRoutesByFullPath {
   '/orders/$id': typeof ShellOrdersIdRoute
   '/orders/confirm': typeof ShellOrdersConfirmRoute
   '/orders/courier-returns': typeof ShellOrdersCourierReturnsRoute
+  '/orders/import': typeof ShellOrdersImportRoute
   '/orders/new': typeof ShellOrdersNewRoute
   '/platform/audit': typeof ShellPlatformAuditRoute
   '/platform/courier-areas': typeof ShellPlatformCourierAreasRoute
@@ -686,6 +693,7 @@ export interface FileRoutesByTo {
   '/orders/$id': typeof ShellOrdersIdRoute
   '/orders/confirm': typeof ShellOrdersConfirmRoute
   '/orders/courier-returns': typeof ShellOrdersCourierReturnsRoute
+  '/orders/import': typeof ShellOrdersImportRoute
   '/orders/new': typeof ShellOrdersNewRoute
   '/platform/audit': typeof ShellPlatformAuditRoute
   '/platform/courier-areas': typeof ShellPlatformCourierAreasRoute
@@ -779,6 +787,7 @@ export interface FileRoutesById {
   '/_shell/orders/$id': typeof ShellOrdersIdRoute
   '/_shell/orders/confirm': typeof ShellOrdersConfirmRoute
   '/_shell/orders/courier-returns': typeof ShellOrdersCourierReturnsRoute
+  '/_shell/orders/import': typeof ShellOrdersImportRoute
   '/_shell/orders/new': typeof ShellOrdersNewRoute
   '/_shell/platform/audit': typeof ShellPlatformAuditRoute
   '/_shell/platform/courier-areas': typeof ShellPlatformCourierAreasRoute
@@ -872,6 +881,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/orders/confirm'
     | '/orders/courier-returns'
+    | '/orders/import'
     | '/orders/new'
     | '/platform/audit'
     | '/platform/courier-areas'
@@ -961,6 +971,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/orders/confirm'
     | '/orders/courier-returns'
+    | '/orders/import'
     | '/orders/new'
     | '/platform/audit'
     | '/platform/courier-areas'
@@ -1053,6 +1064,7 @@ export interface FileRouteTypes {
     | '/_shell/orders/$id'
     | '/_shell/orders/confirm'
     | '/_shell/orders/courier-returns'
+    | '/_shell/orders/import'
     | '/_shell/orders/new'
     | '/_shell/platform/audit'
     | '/_shell/platform/courier-areas'
@@ -1351,6 +1363,13 @@ declare module '@tanstack/react-router' {
       path: '/orders/courier-returns'
       fullPath: '/orders/courier-returns'
       preLoaderRoute: typeof ShellOrdersCourierReturnsRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/orders/import': {
+      id: '/_shell/orders/import'
+      path: '/orders/import'
+      fullPath: '/orders/import'
+      preLoaderRoute: typeof ShellOrdersImportRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/orders/new': {
@@ -1857,6 +1876,7 @@ interface ShellRouteChildren {
   ShellOrdersIdRoute: typeof ShellOrdersIdRoute
   ShellOrdersConfirmRoute: typeof ShellOrdersConfirmRoute
   ShellOrdersCourierReturnsRoute: typeof ShellOrdersCourierReturnsRoute
+  ShellOrdersImportRoute: typeof ShellOrdersImportRoute
   ShellOrdersNewRoute: typeof ShellOrdersNewRoute
   ShellProductsIdRoute: typeof ShellProductsIdRoute
   ShellProductsNewRoute: typeof ShellProductsNewRoute
@@ -1916,6 +1936,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellOrdersIdRoute: ShellOrdersIdRoute,
   ShellOrdersConfirmRoute: ShellOrdersConfirmRoute,
   ShellOrdersCourierReturnsRoute: ShellOrdersCourierReturnsRoute,
+  ShellOrdersImportRoute: ShellOrdersImportRoute,
   ShellOrdersNewRoute: ShellOrdersNewRoute,
   ShellProductsIdRoute: ShellProductsIdRoute,
   ShellProductsNewRoute: ShellProductsNewRoute,

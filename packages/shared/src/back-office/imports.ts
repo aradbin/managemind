@@ -4,6 +4,7 @@
 // Bangla; each row comes back with its errors (it is left out) and its
 // warnings (it goes in, as the warning says).
 import { z } from 'zod';
+import { headerText } from '../catalog/text';
 import { toLatinDigits } from '../digits';
 import { parseAmount } from '../money';
 import { normalizePhone } from '../phone';
@@ -19,17 +20,16 @@ export interface RowIssue {
   message: string;
 }
 
-const lower = (headers: readonly string[]) =>
-  headers.map((h) => h.trim().toLowerCase().replace(/\s+/g, ' '));
-
+/** Matched as `headerText` reads headers: "Phone No.", "phone_no" and "Phone no*" are one. */
 function mapHeaders<F extends string>(
   aliases: Record<F, readonly string[]>,
   headers: readonly string[],
 ): Partial<Record<F, number>> {
-  const cells = lower(headers);
+  const cells = headers.map((h) => headerText(String(h ?? '')));
   const out: Partial<Record<F, number>> = {};
   for (const [field, names] of Object.entries(aliases) as [F, readonly string[]][]) {
-    const i = cells.findIndex((h) => names.includes(h));
+    const keys = names.map(headerText);
+    const i = cells.findIndex((h) => keys.includes(h));
     if (i >= 0) out[field] = i;
   }
   return out;

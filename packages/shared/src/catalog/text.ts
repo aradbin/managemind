@@ -1,6 +1,7 @@
 // Normalized forms of catalog text: URL slugs, tags and the keys that let
 // option labels match across products ("Red", " red " and "RED" are one key).
 // Bangla stays Bangla everywhere (Q11); only cased scripts change case.
+import { toLatinDigits } from '../digits';
 import { CATALOG_LIMITS } from './limits';
 
 /** NFC, trimmed, inner whitespace collapsed to single spaces. */
@@ -9,6 +10,17 @@ export const cleanText = (input: string): string =>
 
 /** The normalized key of an option name or value label, tag or choice label. */
 export const normalizeKey = (input: string): string => cleanText(input).toLowerCase();
+
+/**
+ * A spreadsheet header as the imports match it: lowercased, Latin digits,
+ * spaces, underscores, hyphens and dots as one space, and a trailing "*" or
+ * ":" dropped, so "Full_Name", "full-name" and "Full Name*" are one header.
+ */
+export const headerText = (input: string): string =>
+  toLatinDigits(normalizeKey(input))
+    .replace(/[\s*:]+$/u, '')
+    .replace(/[\s_.-]+/g, ' ')
+    .trim();
 
 /** A tag as stored, or null when nothing is left or it is too long. */
 export function normalizeTag(input: string): string | null {

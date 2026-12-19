@@ -61,6 +61,46 @@ export async function emit<E extends EventType>(
   return event;
 }
 
+/** Several events in one insert, for writes done in bulk (the import's chunks). */
+export async function emitMany<E extends EventType>(
+  tx: TenantTx,
+  eventType: E,
+  inputs: readonly EmitInput<E>[],
+): Promise<OutboxEvent[]> {
+  if (!inputs.length) return [];
+  const values = inputs.map((input) => {
+    const parsed = EVENTS[eventType].safeParse(input.payload);
+    if (!parsed.success) {
+      throw new AppError('internal', {
+        detail: `invalid payload for ${eventType}`,
+        cause: parsed.error,
+      });
+    }
+    return {
+      eventType,
+      aggregateType: input.aggregateType,
+      aggregateId: input.aggregateId ?? null,
+      payload: parsed.data,
+      requestId: tx.requestId ?? null,
+    };
+  });
+  const rows = await tx.db.insert(schema.outbox).values(values).returning();
+  const events = rows.map(
+    (row): OutboxEvent => ({
+      id: row.id,
+      tenantId: row.tenantId,
+      eventType,
+      aggregateType: row.aggregateType,
+      aggregateId: row.aggregateId,
+      payload: row.payload,
+      requestId: row.requestId,
+      createdAt: row.createdAt.toISOString(),
+    }),
+  );
+  tx.events.push(...events);
+  return events;
+}
+
 /** Where relayed events go: Cloudflare Queues in the Worker, a stub in tests. */
 export interface EventSink {
   send(events: readonly OutboxEvent[]): Promise<void>;

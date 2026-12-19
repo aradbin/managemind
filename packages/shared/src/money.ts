@@ -164,12 +164,14 @@ export function format(m: Money, locale: Locale, options: FormatOptions = {}): s
   return f.format(decimal as `${number}`);
 }
 
-/** Currency marks people type around a price: ৳, Tk, BDT, টাকা. */
-const CURRENCY_MARKS = /৳|টাকা|\btk\.?|\bbdt\b/giu;
+/** Currency marks people type around a price: ৳, Tk, Taka, BDT, টাকা. */
+const CURRENCY_MARKS = /৳|টাকা|\btaka\b|\btk\.?|\bbdt\b/giu;
+/** The "/-" or "/=" written after a whole amount: "1450/-". */
+const AMOUNT_END = /\/\s*[-=]\s*$/u;
 
 /**
  * Parses a typed amount into minor units: "৳১,২৫০.৫০" -> 125050. Accepts
- * Bangla digits, currency marks, spaces and thousands separators in either
+ * Bangla digits, currency marks, a closing "/-", spaces and thousands separators in either
  * grouping (1,234,567 or 12,34,567). Returns null for anything else,
  * including more decimals than the currency has: it never rounds silently.
  */
@@ -177,6 +179,7 @@ export function parseAmount(input: string, currency: CurrencyCode = 'BDT'): numb
   const digits = CURRENCIES[currency].minorUnits;
   const text = toLatinDigits(input)
     .replace(CURRENCY_MARKS, '')
+    .replace(AMOUNT_END, '')
     .replace(/\s+/g, '')
     .replace(/(?<=\d),(?=\d{2})/g, '');
   const match = /^(-)?(\d+)(?:\.(\d*))?$/.exec(text);

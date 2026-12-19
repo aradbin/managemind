@@ -4,38 +4,73 @@
 // URL, resized and uploaded here, a few at a time). The job ID is in the URL,
 // so a closed tab picks up where it stopped.
 import {
-  type ColumnRef,
+  type AttributeTypeGuess,
+  attributeKeyFor,
   chunkProducts,
   columnId,
   type DryRunResult,
   dryRunImport,
   exportHeader,
+  guessAttributeType,
+  headerScore,
   IMPORT_FIELDS,
   IMPORT_HEADERS,
   type ImportField,
-  isLocalizedField,
-  type MappedRow,
-  matchHeader,
+  type ImportProduct,
+  importMessage,
+  type KnownAttribute,
+  mapRows,
+  matchAttributeColumns,
+  matchHeaders,
 } from '@managemind/shared/catalog/import';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { FileSpreadsheet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { DropZone, ImportFrame } from '../components/import-frame';
+import { DropZone, ImportFrame, SheetChoice } from '../components/import-frame';
+import {
+  PhotoFailures,
+  PhotoPicker,
+  UnusedPhotos,
+  usePhotoUrls,
+} from '../components/import-photos';
+import { FixProblems, ProductPreview } from '../components/import-preview';
 import { Notice } from '../components/notice';
 import { usePermission } from '../components/permission-gate';
 import { Button } from '../components/ui/button';
 import { cardPadded, cardTitle } from '../components/ui/card';
+import { RadioCard } from '../components/ui/choice';
 import { useLocale } from '../i18n';
 import { ApiError, api, unwrap } from '../lib/api';
 import { attributesQuery, type ImportJob, storeSettingsQuery } from '../lib/catalog';
 import { formatDateTime } from '../lib/dates';
 import { errorMessage, saveErrorMessage } from '../lib/errors';
 import { prepareImage, uploadImage } from '../lib/images';
+import {
+  type Choice,
+  columnMenu,
+  freeSlot,
+  type MenuItem,
+  NEW_ATTRIBUTE,
+  NEW_VARIANT,
+  problemCell,
+  problemText,
+  type RowError,
+  recallMapping,
+  refFrom,
+  refValue,
+  rememberMapping,
+} from '../lib/import-mapping';
+import { type Photos, PhotoUploadError, readPhotos, uploadPhotos } from '../lib/import-photos';
+import { lastStore } from '../lib/store';
 import { cn } from '../lib/utils';
+import { customerFieldLabel } from './customer-import';
 import { download, toCsv } from './export';
+import { orderFieldLabel } from './order-import';
 
 const CHUNK = 10;
+/** Products per "new or updated" question: the API's MATCH_LIMIT. */
+const MATCH_PART = 1000;
 const IMAGE_CONCURRENCY = 3;
 
 import { Select } from '../components/ui/select';
@@ -48,8 +83,13 @@ export function ImportPage() {
   const search = useSearch({ strict: false }) as { job?: string };
   const navigate = useNavigate();
   const canWrite = usePermission('catalog.write');
+  const store = useQuery(storeSettingsQuery);
   const [parsed, setParsed] = useState<Parsed | null>(null);
+  // Photos added with the sheet, kept when another sheet of the file is read.
+  const [photos, setPhotos] = useState<Photos>(new Map());
   if (!canWrite) return <Notice>{t('import.notAllowed')}</Notice>;
+  const defaultLang = store.data?.defaultLocale ?? 'bn';
+  const score = (cells: readonly unknown[]) => headerScore(cells, defaultLang);
   const fields = [
     'handle',
     'title',
@@ -103,13 +143,26 @@ export function ImportPage() {
         />
       ) : parsed ? (
         <Mapping
+          key={parsed.sheet}
           parsed={parsed}
-          onCancel={() => setParsed(null)}
+          score={score}
+          photos={photos}
+          onPhotos={setPhotos}
+          onSheet={setParsed}
+          onCancel={() => {
+            setParsed(null);
+            setPhotos(new Map());
+          }}
           onStarted={(job) => navigate({ to: '/catalog/import', search: { job } })}
         />
       ) : (
         <>
-          <DropZone hint={t('import.dropHint')} onParsed={setParsed} />
+          <DropZone
+            hint={t('import.dropHint')}
+            onParsed={setParsed}
+            onPhotos={setPhotos}
+            score={score}
+          />
           <RecentImports />
         </>
       )}
@@ -186,97 +239,243 @@ function RecentImports() {
 
 // ---- Mapping and the dry run --------------------------------------------------------
 
-/** A mapping choice for one column: a known column, or ignored. */
-type Choice = ColumnRef | null;
-
-const refValue = (ref: Choice) => (ref ? columnId(ref) : '');
-function refFrom(value: string): Choice {
-  if (!value) return null;
-  const [field, a, b] = value.split(':') as [ImportField, string?, string?];
-  if (field === 'attribute')
-    return b
-      ? { field, attributeKey: a as string, locale: b as 'bn' | 'en' }
-      : { field, attributeKey: a as string };
-  return a ? { field, locale: a as 'bn' | 'en' } : { field };
+/**
+ * A column's name in the problem lists: the file's own header for a column
+ * it has, else the export's header in the user's language.
+ */
+export function columnLabel(
+  id: string,
+  locale: 'bn' | 'en',
+  fileHeaders?: ReadonlyMap<string, string>,
+): string {
+  const own = fileHeaders?.get(id);
+  if (own) return own;
+  if (!id) return '—';
+  const ref = refFrom(id);
+  if (!ref || !(IMPORT_FIELDS as readonly string[]).includes(ref.field)) return id;
+  if (ref.field !== 'attribute' && !(ref.field in IMPORT_HEADERS)) return id;
+  return exportHeader(ref, locale);
 }
 
-function Mapping({
-  parsed,
-  onCancel,
-  onStarted,
-}: {
+interface MappingProps {
   parsed: Parsed;
+  score: (cells: readonly unknown[]) => number;
+  onSheet: (p: Parsed) => void;
   onCancel: () => void;
   onStarted: (job: string) => void;
-}) {
-  const { t, locale } = useLocale();
-  const queryClient = useQueryClient();
+  /** Photos added with the sheet (files, a folder or a .zip). */
+  photos: Photos;
+  onPhotos: (photos: Photos) => void;
+}
+
+/** Waits for the store's language, which the first matching of the columns needs. */
+function Mapping(props: MappingProps) {
+  const { t } = useLocale();
   const store = useQuery(storeSettingsQuery);
   const attributes = useQuery(attributesQuery);
+  if (store.isPending || attributes.isPending) return <p role="status">{t('loading')}</p>;
+  return <MappingForm {...props} defaultLang={store.data?.defaultLocale ?? 'bn'} />;
+}
+
+const ATTRIBUTE_TYPES = ['choice', 'multi_choice', 'number', 'text', 'boolean'] as const;
+
+function MappingForm({
+  parsed,
+  score,
+  photos: added,
+  onPhotos,
+  onSheet,
+  onCancel,
+  onStarted,
+  defaultLang,
+}: MappingProps & { defaultLang: 'bn' | 'en' }) {
+  const { t, locale } = useLocale();
+  const say = t as (key: string, params?: Record<string, string | number>) => string;
+  const queryClient = useQueryClient();
+  const attributes = useQuery(attributesQuery);
   const canStock = usePermission('inventory.write');
-  const [choices, setChoices] = useState<Choice[]>(() => parsed.header.map((h) => matchHeader(h)));
+  const storeId = lastStore();
+  const storeAttributes: KnownAttribute[] = (attributes.data ?? []).map((a) => ({
+    key: a.key,
+    type: a.type,
+    name: a.name,
+  }));
+  const knownKeys = new Set(storeAttributes.map((a) => a.key));
+  const automatic = () =>
+    matchAttributeColumns(
+      parsed.header,
+      matchHeaders(parsed.header, { defaultLocale: defaultLang, rows: parsed.rows }),
+      storeAttributes,
+    );
+  // A file shaped like one this store imported before is matched the same way.
+  const [remembered] = useState(() =>
+    storeId ? recallMapping(storeId, 'products', parsed.header) : null,
+  );
+  const [choices, setChoices] = useState<Choice[]>(() => remembered ?? automatic());
+  const [fromMemory, setFromMemory] = useState(remembered !== null);
+  // The file's rows as the wizard has them: problems are fixed here, not in the file.
+  const [rows, setRows] = useState<string[][]>(() => parsed.rows.map((r) => [...r]));
+  const [edited, setEdited] = useState(false);
+  // New attributes (F15): names from the headers, types guessed from the cells.
+  const [attributeNames, setAttributeNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [attributeTypes, setAttributeTypes] = useState<ReadonlyMap<string, AttributeTypeGuess>>(
+    new Map(),
+  );
   const [dry, setDry] = useState<DryRunResult | null>(null);
+  // D2: new products go live unless the seller keeps them as drafts.
+  const [publish, setPublish] = useState(true);
   const [progress, setProgress] = useState<string | null>(null);
-  const defaultLang = store.data?.defaultLocale ?? 'bn';
-  const known = new Set((attributes.data ?? []).map((a) => a.key));
-  const unknownAttributes = [
+  // §4.5: pictures in the sheet, then the photos added with it.
+  const photos: Photos = new Map([...(parsed.photos ?? []), ...added]);
+  const photoUrls = usePhotoUrls(photos);
+  const uploaded = useRef(new Map<string, string>());
+  const [skipPhotos, setSkipPhotos] = useState<ReadonlySet<string>>(new Set());
+  const fileHeaders = new Map<string, string>();
+  choices.forEach((choice, i) => {
+    const id = choice && columnId(choice);
+    if (id && !fileHeaders.has(id))
+      fileHeaders.set(id, parsed.header[i] || t('import.unnamed', { n: i + 1 }));
+  });
+  const label = (id: string) => columnLabel(id, locale, fileHeaders);
+  const headerOf = (i: number) => parsed.header[i] || t('import.unnamed', { n: i + 1 });
+
+  // Attributes the file's columns name that the store doesn't have: created on import.
+  const newAttributes = [
     ...new Set(
-      choices
-        .filter((c) => c?.field === 'attribute' && !known.has(c.attributeKey ?? ''))
-        .map((c) => c?.attributeKey as string),
+      choices.flatMap((c) =>
+        c?.field === 'attribute' && !knownKeys.has(c.attributeKey ?? '')
+          ? [c.attributeKey as string]
+          : [],
+      ),
     ),
-  ];
+  ].map((key) => {
+    const columns = choices.flatMap((c, i) =>
+      c?.field === 'attribute' && c.attributeKey === key ? [i] : [],
+    );
+    // A column per language is a text; else the cells say.
+    const guess: AttributeTypeGuess = columns.some((i) => choices[i]?.locale)
+      ? 'text'
+      : guessAttributeType(rows.flatMap((r) => columns.map((i) => r[i] ?? '')));
+    return {
+      key,
+      name: attributeNames.get(key) ?? key,
+      type: attributeTypes.get(key) ?? guess,
+    };
+  });
   const hasStock = choices.some((c) => c?.field === 'stock');
 
-  // Every column the file could map to, for the choosers.
-  const targets: ColumnRef[] = [
-    ...IMPORT_FIELDS.filter((f) => f !== 'attribute').flatMap((field): ColumnRef[] =>
-      isLocalizedField(field)
-        ? [
-            { field, locale: 'bn' },
-            { field, locale: 'en' },
-          ]
-        : [{ field }],
-    ),
-    ...(attributes.data ?? []).flatMap((a): ColumnRef[] =>
-      a.key === 'brand'
-        ? []
-        : a.type === 'text'
-          ? [
-              { field: 'attribute', attributeKey: a.key, locale: 'bn' },
-              { field: 'attribute', attributeKey: a.key, locale: 'en' },
-            ]
-          : [{ field: 'attribute', attributeKey: a.key }],
-    ),
-  ];
+  const menuLabel = (item: MenuItem) => {
+    if ('text' in item.label) return item.label.text;
+    const { key, params = {} } = item.label;
+    if (key === 'import.field.exportHeader') {
+      const ref = refFrom(params.ref ?? '');
+      return ref ? exportHeader(ref, locale) : (params.ref ?? '');
+    }
+    const words = Object.fromEntries(
+      Object.entries(params).map(([k, v]) => [k, v.startsWith('import.lang.') ? say(v) : v]),
+    );
+    return say(key, words);
+  };
 
-  const mappedRows = (): MappedRow[] =>
-    parsed.rows.map((row) => {
-      const out: Record<string, string> = {};
-      choices.forEach((choice, i) => {
-        if (choice) out[columnId(choice)] = String(row[i] ?? '');
-      });
-      return out;
-    });
+  const choose = (i: number, value: string) => {
+    let next: Choice;
+    if (value === NEW_VARIANT) {
+      const slot = freeSlot(choices, i);
+      next = slot ? { field: `option${slot}Value` as ImportField, locale: defaultLang } : null;
+    } else if (value === NEW_ATTRIBUTE) {
+      const key = attributeKeyFor(parsed.header[i] ?? '', [
+        ...knownKeys,
+        ...choices.flatMap((c, j) => (j !== i && c?.attributeKey ? [c.attributeKey] : [])),
+      ]);
+      setAttributeNames(new Map(attributeNames).set(key, headerOf(i)));
+      next = { field: 'attribute', attributeKey: key };
+    } else {
+      next = refFrom(value);
+    }
+    setChoices(choices.map((c, j) => (j === i ? next : c)));
+    changed();
+  };
 
-  const createAttribute = useMutation({
-    mutationFn: async ({ key, type }: { key: string; type: string }) =>
-      unwrap(
-        await api.POST('/v1/admin/attributes', {
-          body: {
-            key,
-            type: type as never,
-            translations: { [defaultLang]: { name: key } } as never,
-          },
-        }),
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: attributesQuery.queryKey }),
+  const mappedRows = () => mapRows(rows, choices, parsed.header);
+
+  // "X new, Y updated": the server's matching, before anything is sent.
+  const match = useMutation({
+    mutationFn: async (products: ImportProduct[]) => {
+      const matches: ('new' | 'existing' | 'conflict')[] = [];
+      for (let i = 0; i < products.length; i += MATCH_PART) {
+        const part = products.slice(i, i + MATCH_PART).map((p) => ({
+          handle: p.handle,
+          title: p.translations[defaultLang]?.title ?? '',
+          skus: p.variants.flatMap((v) => (v.sku ? [v.sku] : [])),
+        }));
+        const res = unwrap(await api.POST('/v1/admin/imports/match', { body: { products: part } }));
+        matches.push(...res.matches);
+      }
+      return {
+        created: matches.filter((m) => m === 'new').length,
+        updated: matches.filter((m) => m === 'existing').length,
+        conflicts: matches.filter((m) => m === 'conflict').length,
+      };
+    },
   });
+  const check = () => {
+    const result = dryRunImport(mappedRows(), {
+      defaultLocale: defaultLang,
+      firstRow: parsed.firstRow,
+      status: publish ? 'active' : 'draft',
+      photos: [...photos.keys()],
+    });
+    setSkipPhotos(new Set());
+    start.reset();
+    setDry(result);
+    setEdited(false);
+    match.reset();
+    if (result.products.length) match.mutate(result.products);
+  };
+  const changed = () => {
+    setDry(null);
+    match.reset();
+  };
+  const edit = (row: number, col: number, value: string) => {
+    setRows(
+      rows.map((r, i) => {
+        if (i !== row) return r;
+        const next = [...r];
+        while (next.length <= col) next.push('');
+        next[col] = value;
+        return next;
+      }),
+    );
+    setEdited(true);
+  };
 
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (skip: ReadonlySet<string>) => {
       if (!dry) throw new Error('no dry run');
-      const chunks = chunkProducts(dry.products, CHUNK);
+      // §4.5: the photos that came with the sheet go first, each once, so a
+      // photo that can't be read stops the import before anything is made.
+      const products = await uploadPhotos(dry.products, photos, uploaded.current, {
+        skip,
+        onProgress: (done, total) => {
+          if (total) setProgress(t('import.uploadingPhotos', { done, total }));
+        },
+      });
+      // F15: the new attributes, named after their columns.
+      for (const a of newAttributes) {
+        unwrap(
+          await api.POST('/v1/admin/attributes', {
+            body: {
+              key: a.key,
+              type: a.type as never,
+              translations: { [defaultLang]: { name: a.name } } as never,
+            },
+          }),
+        );
+      }
+      if (newAttributes.length)
+        await queryClient.invalidateQueries({ queryKey: attributesQuery.queryKey });
+      if (storeId) rememberMapping(storeId, 'products', parsed.header, choices);
+      const chunks = chunkProducts(products, CHUNK);
       setProgress(t('import.staging', { done: 0, total: chunks.length }));
       const job = unwrap(
         await api.POST('/v1/admin/imports', {
@@ -284,7 +483,7 @@ function Mapping({
           body: {
             fileName: parsed.fileName,
             chunkCount: chunks.length,
-            total: dry.products.length,
+            total: products.length,
             stock: hasStock && canStock,
           },
         }),
@@ -310,7 +509,6 @@ function Mapping({
     onSettled: () => setProgress(null),
   });
 
-  if (store.isPending || attributes.isPending) return <p role="status">{t('loading')}</p>;
   const missingTitle = !choices.some((c) => c?.field === 'title' && c.locale === defaultLang);
   const missingPrice = !choices.some((c) => c?.field === 'price');
 
@@ -323,80 +521,141 @@ function Mapping({
         <h2 id="mapping-heading" className="font-semibold">
           {t('import.mapping', { file: parsed.fileName, rows: parsed.rows.length })}
         </h2>
-        <p className="text-sm text-muted-foreground">{t('import.mappingIntro')}</p>
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-          {parsed.header.map((header, i) => (
-            <li
-              key={`${header}-${i}`}
-              className="grid gap-2 p-3 md:grid-cols-[1fr_1fr] md:items-center"
-            >
-              <span className="text-sm">
-                <span className="font-medium">{header || t('import.unnamed', { n: i + 1 })}</span>
-                <span className="block truncate text-muted-foreground">
-                  {parsed.rows[0]?.[i] ?? ''}
-                </span>
-              </span>
-              <Select
-                ariaLabel={t('import.mapTo', { column: header || String(i + 1) })}
-                className="w-auto"
-                value={refValue(choices[i] ?? null)}
-                onChange={(next) => {
-                  setChoices(choices.map((c, j) => (j === i ? refFrom(next) : c)));
-                  setDry(null);
-                }}
-                options={[
-                  { value: '', label: t('import.ignore') },
-                  // A recognized attribute column the store doesn't have yet keeps its choice.
-                  ...(choices[i]?.field === 'attribute' &&
-                  !known.has(choices[i]?.attributeKey ?? '')
-                    ? [
-                        {
-                          value: refValue(choices[i] ?? null),
-                          label: exportHeader(choices[i] as ColumnRef, locale),
-                        },
-                      ]
-                    : []),
-                  ...targets.map((ref) => ({
-                    value: columnId(ref),
-                    label: exportHeader(ref, locale),
-                  })),
-                ]}
-              />
-            </li>
-          ))}
-        </ul>
-        {unknownAttributes.map((key) => (
-          <Notice key={key}>
+        <SheetChoice parsed={parsed} onChange={onSheet} score={score} />
+        {fromMemory ? (
+          <Notice>
             <span className="flex flex-wrap items-center gap-2">
-              {t('import.unknownAttribute', { key })}
-              {(['choice', 'multi_choice', 'number', 'text', 'boolean'] as const).map((type) => (
-                <Button
-                  key={type}
-                  variant="secondary"
-                  disabled={createAttribute.isPending}
-                  onClick={() => createAttribute.mutate({ key, type })}
-                >
-                  {t('import.createAs', { type: t(`attributes.type.${type}`) })}
-                </Button>
+              {t('import.remembered')}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setChoices(automatic());
+                  setFromMemory(false);
+                  changed();
+                }}
+              >
+                {t('import.matchAgain')}
+              </Button>
+            </span>
+          </Notice>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('import.mappingIntro')}</p>
+        )}
+        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+          {parsed.header.map((header, i) => {
+            const menu = columnMenu({
+              index: i,
+              header: headerOf(i),
+              choices,
+              defaultLang,
+              userLang: locale,
+              attributes: storeAttributes,
+              newAttributes: new Set(newAttributes.map((a) => a.key)),
+            });
+            const samples = rows
+              .map((r) => String(r[i] ?? '').trim())
+              .filter(Boolean)
+              .slice(0, 3);
+            return (
+              <li
+                key={`${header}-${i}`}
+                className="grid gap-2 p-3 md:grid-cols-[1fr_1fr] md:items-center"
+              >
+                <span className="min-w-0 text-sm">
+                  <span className="font-medium">{headerOf(i)}</span>
+                  <span className="block truncate text-muted-foreground">
+                    {samples.join(' · ')}
+                  </span>
+                </span>
+                <Select
+                  ariaLabel={t('import.mapTo', { column: header || String(i + 1) })}
+                  className="w-auto"
+                  value={refValue(choices[i] ?? null)}
+                  onChange={(next) => choose(i, next)}
+                  options={[
+                    { value: '', label: t('import.ignore') },
+                    ...menu.map((item) => ({
+                      value: item.value,
+                      label: menuLabel(item),
+                      group: say(`import.group.${item.group}`),
+                      disabled: item.disabled,
+                    })),
+                  ]}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        {newAttributes.length > 0 && (
+          <Notice>
+            <span className="flex flex-col gap-2">
+              <span>{t('import.newAttributes')}</span>
+              {newAttributes.map((a) => (
+                <span key={a.key} className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{a.name}</span>
+                  <Select
+                    ariaLabel={t('import.newAttributeType', { name: a.name })}
+                    className="w-auto"
+                    value={a.type}
+                    onChange={(type) =>
+                      setAttributeTypes(
+                        new Map(attributeTypes).set(a.key, type as AttributeTypeGuess),
+                      )
+                    }
+                    options={ATTRIBUTE_TYPES.map((type) => ({
+                      value: type,
+                      label: t(`attributes.type.${type}`),
+                    }))}
+                  />
+                </span>
               ))}
             </span>
           </Notice>
-        ))}
-        {createAttribute.isError && (
-          <Notice tone="error">{saveErrorMessage(createAttribute.error, t)}</Notice>
         )}
         {hasStock && !canStock && <Notice>{t('import.noStockPermission')}</Notice>}
+        <PhotoPicker
+          count={photos.size}
+          removable={added.size > 0}
+          onAdd={async (files) => {
+            onPhotos(new Map([...added, ...(await readPhotos(files))]));
+            changed();
+          }}
+          onClear={() => {
+            onPhotos(new Map());
+            changed();
+          }}
+        />
         {(missingTitle || missingPrice) && <Notice tone="error">{t('import.needColumns')}</Notice>}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t('import.publish')}</legend>
+          <div className="grid gap-2 md:grid-cols-2">
+            <RadioCard
+              name="publish"
+              checked={publish}
+              onChange={() => {
+                setPublish(true);
+                changed();
+              }}
+              label={t('import.publishNow')}
+              hint={t('import.publishNowHint')}
+            />
+            <RadioCard
+              name="publish"
+              checked={!publish}
+              onChange={() => {
+                setPublish(false);
+                changed();
+              }}
+              label={t('import.keepDrafts')}
+              hint={t('import.keepDraftsHint')}
+            />
+          </div>
+        </fieldset>
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" onClick={onCancel}>
             {t('action.cancel')}
           </Button>
-          <Button
-            disabled={missingTitle || missingPrice || unknownAttributes.length > 0}
-            onClick={() =>
-              setDry(dryRunImport(mappedRows(), { defaultLocale: defaultLang, firstRow: 2 }))
-            }
-          >
+          <Button disabled={missingTitle || missingPrice} onClick={check}>
             {t('import.check')}
           </Button>
         </div>
@@ -417,33 +676,95 @@ function Mapping({
               variants: dry.products.reduce((n, p) => n + p.variants.length, 0),
             })}
           </p>
+          {match.isPending && <p role="status">{t('import.matching')}</p>}
+          {match.data && (
+            <p>
+              {t('import.matchCounts', {
+                created: match.data.created,
+                updated: match.data.updated,
+              })}
+            </p>
+          )}
+          {match.data && match.data.conflicts > 0 && (
+            <Notice tone="error">
+              {t('import.matchConflicts', { count: match.data.conflicts })}
+            </Notice>
+          )}
+          <ProductPreview
+            products={dry.products}
+            defaultLang={defaultLang}
+            photoUrl={(name) => photoUrls.get(name)}
+          />
+          <UnusedPhotos names={dry.unusedPhotos} />
           {dry.errors.length > 0 && (
             <>
               <Notice tone="error">
                 {t('import.rowErrors', { count: dry.errors.length, rows: dry.skippedRows })}
               </Notice>
-              <ErrorTable errors={dry.errors.slice(0, 100)} />
-              <div>
-                <Button
-                  variant="secondary"
-                  onClick={() => downloadErrors(parsed.fileName, dry.errors, t)}
-                >
-                  {t('import.downloadErrors')}
-                </Button>
-              </div>
+              <FixProblems
+                problems={dry.errors}
+                locate={(p) => problemCell(p, choices, rows, parsed.firstRow)}
+                rows={rows}
+                label={label}
+                edited={edited}
+                onEdit={edit}
+                onCheck={check}
+              />
             </>
           )}
-          {start.isError && <Notice tone="error">{saveErrorMessage(start.error, t)}</Notice>}
+          {dry.warnings.length > 0 && (
+            <>
+              <Notice>{t('import.warnings', { count: dry.warnings.length })}</Notice>
+              <ErrorTable
+                errors={dry.warnings.slice(0, 100)}
+                label={label}
+                caption={t('import.changes')}
+              />
+            </>
+          )}
+          {dry.errors.length + dry.warnings.length > 0 && (
+            <div>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  downloadErrors(
+                    parsed.fileName,
+                    [...dry.errors, ...dry.warnings].sort((a, b) => a.row - b.row),
+                    t,
+                    label,
+                  )
+                }
+              >
+                {t('import.downloadErrors')}
+              </Button>
+            </div>
+          )}
+          {start.error instanceof PhotoUploadError ? (
+            <PhotoFailures
+              failures={start.error.failures}
+              onSkip={() => {
+                const failed = (start.error as PhotoUploadError).failures.map((f) => f.name);
+                const skip = new Set([...skipPhotos, ...failed]);
+                setSkipPhotos(skip);
+                start.mutate(skip);
+              }}
+            />
+          ) : (
+            start.isError && <Notice tone="error">{saveErrorMessage(start.error, t)}</Notice>
+          )}
           {progress && <p role="status">{progress}</p>}
-          <div>
-            <Button
-              disabled={!dry.products.length || start.isPending}
-              onClick={() => start.mutate()}
-            >
-              {dry.errors.length
-                ? t('import.startValid', { count: dry.products.length })
-                : t('import.start', { count: dry.products.length })}
-            </Button>
+          <div className="flex flex-col gap-1">
+            <div>
+              <Button
+                disabled={!dry.products.length || start.isPending || edited}
+                onClick={() => start.mutate(skipPhotos)}
+              >
+                {dry.errors.length
+                  ? t('import.startValid', { count: dry.products.length })
+                  : t('import.start', { count: dry.products.length })}
+              </Button>
+            </div>
+            {edited && <p className="text-sm text-muted-foreground">{t('import.checkFirst')}</p>}
           </div>
         </section>
       )}
@@ -451,20 +772,23 @@ function Mapping({
   );
 }
 
-export type RowError = {
-  row: number;
-  column?: string;
-  field?: string;
-  code: string;
-  message: string;
-};
+export type { RowError };
 
-export function ErrorTable({ errors }: { errors: RowError[] }) {
+/** Problems (or changes) by row; `label` names a column by its ID. */
+export function ErrorTable({
+  errors,
+  label,
+  caption,
+}: {
+  errors: RowError[];
+  label?: ((column: string) => string) | undefined;
+  caption?: string | undefined;
+}) {
   const { t } = useLocale();
   return (
     <div className="max-h-96 overflow-auto rounded-md border border-border">
       <table className="w-full text-left text-sm">
-        <caption className="sr-only">{t('import.errors')}</caption>
+        <caption className="sr-only">{caption ?? t('import.errors')}</caption>
         <thead className="sticky top-0 bg-background text-muted-foreground">
           <tr>
             <th scope="col" className="p-2">
@@ -482,8 +806,10 @@ export function ErrorTable({ errors }: { errors: RowError[] }) {
           {errors.map((e, i) => (
             <tr key={i}>
               <td className="p-2">{e.row}</td>
-              <td className="p-2">{e.column ?? e.field}</td>
-              <td className="p-2">{e.message}</td>
+              <td className="p-2">
+                {label ? label(e.column ?? e.field ?? '') : (e.column ?? e.field)}
+              </td>
+              <td className="p-2">{problemText(e, t)}</td>
             </tr>
           ))}
         </tbody>
@@ -496,10 +822,14 @@ export function downloadErrors(
   fileName: string,
   errors: RowError[],
   t: ReturnType<typeof useLocale>['t'],
+  label?: ((column: string) => string) | undefined,
 ) {
   const csv = toCsv(
     [t('import.row'), t('import.column'), t('import.code'), t('import.problem')],
-    errors.map((e) => [String(e.row), e.column ?? e.field ?? '', e.code, e.message]),
+    errors.map((e) => {
+      const column = e.column ?? e.field ?? '';
+      return [String(e.row), label ? label(column) : column, e.code, problemText(e, t)];
+    }),
   );
   download(
     `${fileName.replace(/\.[^.]+$/, '')}-errors.csv`,
@@ -517,9 +847,15 @@ export function JobProgress({
 }: {
   jobId: string;
   onNew: () => void;
-  kind?: 'products' | 'customers';
+  kind?: 'products' | 'customers' | 'orders';
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const label =
+    kind === 'products'
+      ? (id: string) => columnLabel(id, locale)
+      : kind === 'orders'
+        ? (id: string) => orderFieldLabel(id, t)
+        : (id: string) => customerFieldLabel(id, t);
   const queryClient = useQueryClient();
   const job = useQuery({
     queryKey: ['import', jobId],
@@ -545,10 +881,22 @@ export function JobProgress({
       job.data && job.data.errorCount > 0 && !['running', 'staging'].includes(job.data.status),
     ),
   });
+  // Products imported without a price wait at ৳0 as drafts (D1): the list can show them.
+  const noPrice = useQuery({
+    queryKey: ['products', 'no-price', jobId, job.data?.status],
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/v1/admin/products', {
+          params: { query: { noPrice: 'true', status: 'any', limit: 1 } },
+        }),
+      ).total,
+    enabled: kind === 'products' && job.data?.status === 'done',
+  });
   useEffect(() => {
     if (job.data?.status !== 'done') return;
-    if (kind === 'customers') {
+    if (kind !== 'products') {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+      if (kind === 'orders') queryClient.invalidateQueries({ queryKey: ['orders'] });
       return;
     }
     queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -568,6 +916,9 @@ export function JobProgress({
   }
   const j = job.data;
   const percent = j.total ? Math.round((j.processed / j.total) * 100) : 0;
+  // Warnings (code "warning") are kept with the errors: changes, not failures.
+  const problems = (errors.data?.items ?? []).filter((e) => e.code !== 'warning');
+  const changes = (errors.data?.items ?? []).filter((e) => e.code === 'warning');
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">
@@ -580,7 +931,13 @@ export function JobProgress({
           value={j.status === 'images' || j.status === 'done' ? 100 : percent}
           aria-label={t('import.progress')}
         />
-        <p role="status">{t('import.processed', { processed: j.processed, total: j.total })}</p>
+        <p role="status">
+          {kind === 'customers'
+            ? t('customerImport.processed', { processed: j.processed, total: j.total })
+            : kind === 'orders'
+              ? t('orderImport.processed', { processed: j.processed, total: j.total })
+              : t('import.processed', { processed: j.processed, total: j.total })}
+        </p>
       </div>
       <p>{t('import.counts', { created: j.created, updated: j.updated, failed: j.failed })}</p>
       {j.status === 'failed' && (
@@ -590,19 +947,27 @@ export function JobProgress({
       {j.status === 'done' && j.images.done + j.images.failed > 0 && (
         <p>{t('import.imagesDone', { done: j.images.done, failed: j.images.failed })}</p>
       )}
-      {errors.data && errors.data.total > 0 && (
+      {problems.length > 0 && (
         <>
-          <Notice tone="error">{t('import.jobErrors', { count: errors.data.total })}</Notice>
-          <ErrorTable errors={errors.data.items.slice(0, 100)} />
-          <div>
-            <Button
-              variant="secondary"
-              onClick={() => downloadErrors(j.fileName, errors.data.items, t)}
-            >
-              {t('import.downloadErrors')}
-            </Button>
-          </div>
+          <Notice tone="error">{t('import.jobErrors', { count: problems.length })}</Notice>
+          <ErrorTable errors={problems.slice(0, 100)} label={label} />
         </>
+      )}
+      {changes.length > 0 && (
+        <>
+          <Notice>{t('import.jobWarnings', { count: changes.length })}</Notice>
+          <ErrorTable errors={changes.slice(0, 100)} label={label} caption={t('import.changes')} />
+        </>
+      )}
+      {errors.data && errors.data.total > 0 && (
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => downloadErrors(j.fileName, errors.data.items, t, label)}
+          >
+            {t('import.downloadErrors')}
+          </Button>
+        </div>
       )}
       <div className="flex flex-wrap gap-2">
         {['staging', 'running', 'images'].includes(j.status) && (
@@ -615,10 +980,19 @@ export function JobProgress({
             <Button asChild variant="secondary">
               {kind === 'customers' ? (
                 <Link to="/customers">{t('import.seeCustomers')}</Link>
+              ) : kind === 'orders' ? (
+                <Link to="/orders">{t('orderImport.seeOrders')}</Link>
               ) : (
                 <Link to="/products">{t('import.seeProducts')}</Link>
               )}
             </Button>
+            {kind === 'products' && (noPrice.data ?? 0) > 0 && (
+              <Button asChild variant="secondary">
+                <Link to="/products" search={{ noPrice: true }}>
+                  {t('import.seeNoPrice')}
+                </Link>
+              </Button>
+            )}
             <Button onClick={onNew}>{t('import.another')}</Button>
           </>
         )}
@@ -628,6 +1002,14 @@ export function JobProgress({
 }
 
 /** Fetches, resizes and uploads each pending image, a few at a time, and reports it to the job. */
+const isDriveLink = (url: string) => {
+  try {
+    return new URL(url).hostname === 'drive.google.com';
+  } catch {
+    return false;
+  }
+};
+
 function ImageStep({ job }: { job: ImportJob }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -655,10 +1037,11 @@ function ImageStep({ job }: { job: ImportJob }) {
       const media = await uploadImage(await prepareImage(await res.blob()));
       body = { status: 'done', mediaId: media.id };
     } catch (e) {
-      body = {
-        status: 'failed',
-        error: (e instanceof Error ? e.message : String(e)).slice(0, 400) || 'failed',
-      };
+      // Drive answers a photo that isn't shared with a sign-in page.
+      const why = isDriveLink(image.url)
+        ? importMessage('driveNotShared')
+        : (e instanceof Error ? e.message : String(e)).slice(0, 400) || 'failed';
+      body = { status: 'failed', error: why };
     }
     unwrap(
       await api.PATCH('/v1/admin/imports/{id}/images/{imageId}', {

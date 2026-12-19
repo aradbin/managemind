@@ -21,6 +21,7 @@ export const Route = createFileRoute('/_shell/products/')({
       brandValueId: searchUuids(search.brandValueId),
       tag: searchText(search.tag, 50),
       lowStock: searchFlag(search.lowStock),
+      noPrice: searchFlag(search.noPrice),
       sort: searchOneOf(search.sort, [
         'title',
         '-title',

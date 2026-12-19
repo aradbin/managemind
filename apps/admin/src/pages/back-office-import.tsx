@@ -12,9 +12,10 @@ import {
   parseSupplierRow,
   type RowIssue,
 } from '@managemind/shared/back-office';
+import { isBlankRow } from '@managemind/shared/spreadsheet';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { DropZone, ImportFrame, type Sample } from '../components/import-frame';
+import { DropZone, ImportFrame, type Sample, SheetChoice } from '../components/import-frame';
 import { Notice } from '../components/notice';
 import { usePermission } from '../components/permission-gate';
 import { dhakaDay } from '../components/report-range';
@@ -26,6 +27,7 @@ import '../i18n/purchasing';
 import { api, unwrap } from '../lib/api';
 import { saveErrorMessage } from '../lib/errors';
 import { expenseCategoriesQuery } from '../lib/expenses';
+import type { HeaderScore } from '../lib/sheet';
 import { downloadErrors, ErrorTable, type Parsed, type RowError } from './import';
 
 type Result = { created: number; skipped: { row: number; reason: 'exists' }[] };
@@ -57,15 +59,17 @@ export function SupplierImportPage() {
     };
     const seen = new Set<string>();
     parsed.rows.slice(0, BACK_OFFICE_IMPORT_LIMITS.rows).forEach((cells, i) => {
-      // Row 1 is the header, as the spreadsheet shows it.
-      const r = parseSupplierRow(cells, columns, i + 2);
-      out.errors.push(...issues(i + 2, r.errors));
-      out.warnings.push(...issues(i + 2, r.warnings));
+      // The row as the spreadsheet numbers it, below the header row.
+      const row = parsed.firstRow + i;
+      if (isBlankRow(cells)) return;
+      const r = parseSupplierRow(cells, columns, row);
+      out.errors.push(...issues(row, r.errors));
+      out.warnings.push(...issues(row, r.warnings));
       if (!r.supplier) return;
       const key = r.supplier.name.toLowerCase();
       if (seen.has(key)) {
         out.errors.push({
-          row: i + 2,
+          row,
           field: 'name',
           code: 'duplicate',
           message: 'the same name appears earlier in the file; left out',
@@ -101,6 +105,7 @@ export function SupplierImportPage() {
       columns={t('boImport.supplierColumns')}
       missingText={t('boImport.missingSupplier')}
       allowed={allowed}
+      score={(cells) => Object.keys(mapSupplierHeaders(cells.map((c) => String(c ?? '')))).length}
       check={check}
       send={async (rows) =>
         unwrap(
@@ -132,9 +137,11 @@ export function ExpenseImportPage() {
     };
     const list = (categories.data ?? []) as ImportCategory[];
     parsed.rows.slice(0, BACK_OFFICE_IMPORT_LIMITS.rows).forEach((cells, i) => {
-      const r = parseExpenseRow(cells, columns, i + 2, list, today);
-      out.errors.push(...issues(i + 2, r.errors));
-      out.warnings.push(...issues(i + 2, r.warnings));
+      const row = parsed.firstRow + i;
+      if (isBlankRow(cells)) return;
+      const r = parseExpenseRow(cells, columns, row, list, today);
+      out.errors.push(...issues(row, r.errors));
+      out.warnings.push(...issues(row, r.warnings));
       if (r.expense) out.rows.push(r.expense);
     });
     return out;
@@ -153,6 +160,7 @@ export function ExpenseImportPage() {
       columns={t('boImport.expenseColumns')}
       missingText={t('boImport.missingExpense')}
       allowed={allowed}
+      score={(cells) => Object.keys(mapExpenseHeaders(cells.map((c) => String(c ?? '')))).length}
       check={check}
       send={async (rows) =>
         unwrap(
@@ -175,6 +183,7 @@ function ImportPage({
   columns,
   missingText,
   allowed,
+  score,
   check,
   send,
   onDone,
@@ -186,6 +195,8 @@ function ImportPage({
   columns: string;
   missingText: string;
   allowed: boolean;
+  /** How many of a row's cells are this import's headers: finds the header row. */
+  score: HeaderScore;
   check: (parsed: Parsed) => Checked<unknown>;
   send: (rows: unknown[]) => Promise<Result>;
   onDone: () => void;
@@ -221,7 +232,10 @@ function ImportPage({
         </>
       ) : parsed ? (
         <Review
+          key={parsed.sheet}
           parsed={parsed}
+          score={score}
+          onSheet={setParsed}
           checked={check(parsed)}
           missingText={missingText}
           send={send}
@@ -232,7 +246,7 @@ function ImportPage({
           }}
         />
       ) : (
-        <DropZone hint={columns} onParsed={setParsed} />
+        <DropZone hint={columns} onParsed={setParsed} score={score} />
       )}
     </ImportFrame>
   );
@@ -240,6 +254,8 @@ function ImportPage({
 
 function Review({
   parsed,
+  score,
+  onSheet,
   checked,
   missingText,
   send,
@@ -247,6 +263,8 @@ function Review({
   onDone,
 }: {
   parsed: Parsed;
+  score: HeaderScore;
+  onSheet: (p: Parsed) => void;
   checked: Checked<unknown>;
   missingText: string;
   send: (rows: unknown[]) => Promise<Result>;
@@ -280,6 +298,7 @@ function Review({
   return (
     <div className="flex flex-col gap-4">
       <p>{parsed.fileName}</p>
+      <SheetChoice parsed={parsed} onChange={onSheet} score={score} />
       <p className="text-sm text-muted-foreground">
         {t('boImport.found', { columns: checked.found.join(', ') || '—' })}
       </p>

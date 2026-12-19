@@ -16,7 +16,9 @@ import { cn } from '../../lib/utils';
 import { control } from './input';
 import {
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
   Select as ShadSelect,
@@ -26,6 +28,19 @@ export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean | undefined;
+  /** A heading the option is listed under; options with one heading stay together. */
+  group?: string | undefined;
+}
+
+/** The options in runs of the same group, in their order. */
+function runs(options: readonly SelectOption[]) {
+  const out: { group: string | undefined; options: SelectOption[] }[] = [];
+  for (const o of options) {
+    const last = out[out.length - 1];
+    if (last && last.group === o.group) last.options.push(o);
+    else out.push({ group: o.group, options: [o] });
+  }
+  return out;
 }
 
 /** Radix can't hold '' as an item's value, so "nothing" travels as this. */
@@ -97,11 +112,20 @@ function NativeSelect({
           {placeholder ?? ''}
         </option>
       )}
-      {options.map((o) => (
-        <option key={o.value} value={o.value} disabled={o.disabled} data-value={o.value}>
-          {o.label}
-        </option>
-      ))}
+      {runs(options).map((run, i) => {
+        const items = run.options.map((o) => (
+          <option key={o.value} value={o.value} disabled={o.disabled} data-value={o.value}>
+            {o.label}
+          </option>
+        ));
+        return run.group ? (
+          <optgroup key={`${run.group}-${i}`} label={run.group}>
+            {items}
+          </optgroup>
+        ) : (
+          items
+        );
+      })}
     </select>
   );
 }
@@ -154,17 +178,29 @@ function DesktopSelect({
         collisionPadding={8}
         className="max-h-[min(var(--radix-select-content-available-height),20rem)] min-w-[max(var(--radix-select-trigger-width),8rem)] rounded-lg border-border"
       >
-        {options.map((o) => (
-          <SelectItem
-            key={o.value}
-            value={toItem(o.value)}
-            {...(o.disabled ? { disabled: true } : {})}
-            data-value={o.value}
-            className="cursor-pointer rounded-md leading-5"
-          >
-            {o.label}
-          </SelectItem>
-        ))}
+        {runs(options).map((run, i) => {
+          const items = run.options.map((o) => (
+            <SelectItem
+              key={o.value}
+              value={toItem(o.value)}
+              {...(o.disabled ? { disabled: true } : {})}
+              data-value={o.value}
+              className="cursor-pointer rounded-md leading-5"
+            >
+              {o.label}
+            </SelectItem>
+          ));
+          return run.group ? (
+            <SelectGroup key={`${run.group}-${i}`}>
+              <SelectLabel className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+                {run.group}
+              </SelectLabel>
+              {items}
+            </SelectGroup>
+          ) : (
+            items
+          );
+        })}
       </SelectContent>
     </ShadSelect>
   );

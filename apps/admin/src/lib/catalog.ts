@@ -74,6 +74,7 @@ export interface ProductFilters {
   id?: string[] | undefined;
   tag?: string | undefined;
   lowStock?: boolean | undefined;
+  noPrice?: boolean | undefined;
 }
 
 export type ProductSort =
@@ -99,6 +100,7 @@ export const productsList = (
           query: compact({
             ...filters,
             lowStock: filters.lowStock ? ('true' as const) : undefined,
+            noPrice: filters.noPrice ? ('true' as const) : undefined,
             sort: more.sort,
             counts: more.counts ? ('true' as const) : undefined,
             offset,

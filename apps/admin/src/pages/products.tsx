@@ -150,7 +150,12 @@ export function ProductsPage() {
       : []),
   ];
   const filtered = Boolean(
-    search.q || search.categoryId || search.brandValueId || search.tag || search.lowStock,
+    search.q ||
+      search.categoryId ||
+      search.brandValueId ||
+      search.tag ||
+      search.lowStock ||
+      search.noPrice,
   );
   const reset = () => {
     setQ('');
@@ -160,6 +165,7 @@ export function ProductsPage() {
       brandValueId: undefined,
       tag: undefined,
       lowStock: undefined,
+      noPrice: undefined,
     });
   };
   const lowStock = canStock && (
@@ -308,18 +314,30 @@ export function ProductsPage() {
             onReset={filtered ? reset : undefined}
             showLabel={t('products.showCount', { count: products.total })}
             drawerExtra={
-              canStock && (
+              <>
+                {canStock && (
+                  <div className="flex min-h-10 items-center justify-between gap-4">
+                    <label htmlFor="products-low" className="cursor-pointer font-medium">
+                      {t('products.lowStockOnly')}
+                    </label>
+                    <Switch
+                      id="products-low"
+                      checked={Boolean(search.lowStock)}
+                      onCheckedChange={(on) => setFilter({ lowStock: on || undefined })}
+                    />
+                  </div>
+                )}
                 <div className="flex min-h-10 items-center justify-between gap-4">
-                  <label htmlFor="products-low" className="cursor-pointer font-medium">
-                    {t('products.lowStockOnly')}
+                  <label htmlFor="products-no-price" className="cursor-pointer font-medium">
+                    {t('products.noPriceOnly')}
                   </label>
                   <Switch
-                    id="products-low"
-                    checked={Boolean(search.lowStock)}
-                    onCheckedChange={(on) => setFilter({ lowStock: on || undefined })}
+                    id="products-no-price"
+                    checked={Boolean(search.noPrice)}
+                    onCheckedChange={(on) => setFilter({ noPrice: on || undefined })}
                   />
                 </div>
-              )
+              </>
             }
             extra={
               <>
@@ -342,16 +360,24 @@ export function ProductsPage() {
         <FilterChips
           filters={filters}
           onReset={reset}
-          extra={
-            search.lowStock
+          extra={[
+            ...(search.lowStock
               ? [
                   {
                     label: t('products.lowStock'),
                     onRemove: () => setFilter({ lowStock: undefined }),
                   },
                 ]
-              : []
-          }
+              : []),
+            ...(search.noPrice
+              ? [
+                  {
+                    label: t('products.noPrice'),
+                    onRemove: () => setFilter({ noPrice: undefined }),
+                  },
+                ]
+              : []),
+          ]}
         />
       </div>
       <DataList

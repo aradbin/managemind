@@ -354,6 +354,8 @@ export const CATALOG_ROUTES = {
         tag: z.string().max(50).optional(),
         attributeValueId: z.uuid().optional(),
         lowStock: flag,
+        /** Only products with a variant at ৳0, such as those imported without a price. */
+        noPrice: flag,
         /** A column, "-column" for the other way; newest first without it. */
         sort: z
           .enum(['title', '-title', 'price', '-price', 'variants', '-variants', 'stock', '-stock'])
@@ -745,11 +747,12 @@ export function registerCatalog(admin: OpenAPIHono<StaffEnv>): void {
   const write = { write: true };
 
   admin.openapi(R.products, async (c) => {
-    const { lowStock, ...query } = c.req.valid('query');
+    const { lowStock, noPrice, ...query } = c.req.valid('query');
     const result = await inStore(c, (tx) =>
       listProducts(tx, actor(c), {
         ...query,
         lowStock: lowStock === 'true',
+        noPrice: noPrice === 'true',
         counts: query.counts === 'true',
       }),
     );
